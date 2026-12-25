@@ -12,7 +12,24 @@ module MCP
   end
 
   class Client
+    class ServerError < StandardError
+      attr_reader data: Lyre::Mcp::Connection::json
+    end
+
+    class RequestHandlerError < StandardError
+      attr_reader original_error: StandardError?
+    end
+
+    class SessionExpiredError < RequestHandlerError
+    end
+
     class ValidationError < StandardError
+    end
+
+    class PaginationLimitError < StandardError
+    end
+
+    class InputRequiredError < StandardError
     end
 
     class Tool
