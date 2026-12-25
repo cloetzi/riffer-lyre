@@ -96,4 +96,13 @@ describe Lyre::Config::Merge do
       assert_equal(settings.transform_values { shared_path }, merge(settings, {}).sources)
     end
   end
+
+  describe ".leaves" do
+    it "keys each value by its dotted path, keeping arrays and empty hashes whole" do
+      assert_equal(
+        {"model" => "a/b", "outer.list" => [1, 2], "outer.empty" => {}},
+        Lyre::Config::Merge.leaves({"model" => "a/b", "outer" => {"list" => [1, 2], "empty" => {}}})
+      )
+    end
+  end
 end

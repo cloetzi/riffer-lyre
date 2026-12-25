@@ -9,7 +9,17 @@ module Lyre::Config::Merge
     shared_settings = shared || {}
     settings = merge(shared_settings, profile)
     sources = sources_of(shared_settings, shared_path).merge(sources_of(profile, profile_path))
-    Result.new(settings:, sources: sources.slice(*leaf_keys(settings)))
+    Result.new(settings:, sources: sources.slice(*leaves(settings).keys))
+  end
+
+  def leaves(settings)
+    settings
+      .flat_map do |key, value|
+        next [[key, value]] unless value.is_a?(Hash) && value.any?
+
+        leaves(value).map { |child, leaf| ["#{key}.#{child}", leaf] }
+      end
+      .to_h
   end
 
   private
@@ -25,14 +35,6 @@ module Lyre::Config::Merge
   end
 
   def sources_of(settings, path)
-    leaf_keys(settings).to_h { |key| [key, path] }
-  end
-
-  def leaf_keys(settings)
-    settings.flat_map do |key, value|
-      next [key] unless value.is_a?(Hash) && value.any?
-
-      leaf_keys(value).map { |child| "#{key}.#{child}" }
-    end
+    leaves(settings).transform_values { path }
   end
 end

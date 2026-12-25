@@ -8,13 +8,15 @@ class Lyre::Config
   end
 
   Server = Data.define(:name, :url, :headers, :allow, :ask, :timeout, :max_result)
+  Written = Data.define(:settings, :sources, :fingerprint)
   CheckResult = Data.define(:problems, :variables)
 
   DEFAULT_TIMEOUT = 60
   DEFAULT_MAX_RESULT = 50_000
 
   def self.load(profile_dir, env:)
-    settings, sources = validate(profile_dir)
+    written = read(profile_dir)
+    settings = written.settings
     servers, server_problems = resolve_servers(settings, env)
     raise Invalid, server_problems.join("\n") if server_problems.any?
 
@@ -24,9 +26,14 @@ class Lyre::Config
       disabled_extensions: settings.dig("extensions", "disabled") || [],
       servers: servers,
       settings: settings,
-      sources: sources,
-      fingerprint: fingerprint_of(settings)
+      sources: written.sources,
+      fingerprint: written.fingerprint
     )
+  end
+
+  def self.read(profile_dir)
+    settings, sources = validate(profile_dir)
+    Written.new(settings: settings, sources: sources, fingerprint: fingerprint_of(settings))
   end
 
   def self.check(profile_dir)
@@ -55,7 +62,7 @@ class Lyre::Config
     shared_path = File.join(profiles_dir, "_shared", "settings.json")
     profile_path = File.join(profile_dir, ".riffer", "settings.json")
     shared_display = "_shared/settings.json"
-    profile_display = "#{profile_name}/.riffer/settings.json"
+    profile_display = "#{profile_name}/.riffer/settings.json".force_encoding(Encoding::UTF_8)
 
     shared, shared_problems = read_optional_settings(shared_path, shared_display)
     profile = begin

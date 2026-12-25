@@ -5,7 +5,7 @@ require "stringio"
 
 describe Lyre::CLI do
   let(:fixtures) { File.expand_path("../fixtures/config", __dir__) }
-  let(:usage) { "Usage: lyre check PROFILE_DIR\n" }
+  let(:usage) { "Usage: lyre check PROFILE_DIR\n       lyre config PROFILE_DIR\n" }
 
   def fixture(name)
     File.join(fixtures, name, "example")
@@ -77,6 +77,37 @@ describe Lyre::CLI do
       profile = fixture("valid")
 
       assert_equal([0, "#{profile} is valid\n", ""], start("check", profile, env: {"CALENDAR_KEY" => "hunter2"}))
+    end
+
+    it "prints usage and returns 2 when config gets no folder" do
+      assert_equal([2, "", "lyre: config takes one profile folder\n#{usage}"], start("config"))
+    end
+
+    it "prints each problem without the refused value and returns 1 for config" do
+      assert_equal(
+        [
+          1,
+          "",
+          <<~PROBLEMS
+            example/.riffer/settings.json: "mcp.servers.calendar.url" holds a secret; name an environment variable in "auth" instead
+            example/.riffer/settings.json: "mcp.servers.calendar.headers.Cookie" holds a secret; name an environment variable in "auth" instead
+          PROBLEMS
+        ],
+        start("config", fixture("secret_problem"))
+      )
+    end
+
+    it "prints each setting and returns 0 for config, even when variables are unset" do
+      profile = fixture("missing_variables")
+      report = Lyre::Config::Report.lines(Lyre::Config.read(profile), env: {})
+
+      assert_equal([0, "#{report.join("\n")}\n", ""], start("config", profile))
+    end
+
+    it "prints the value of no variable for config" do
+      _, out, err = start("config", fixture("valid"), env: {"CALENDAR_KEY" => "hunter2"})
+
+      refute_includes(out + err, "hunter2")
     end
   end
 end
