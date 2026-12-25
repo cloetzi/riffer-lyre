@@ -1,0 +1,10 @@
+{
+  "reasoning": "high",
+  "mcp": {
+    "servers": {
+      "calendar": {
+        "url": "https://user:hunter2@calendar.example/mcp"
+      }
+    }
+  }
+}

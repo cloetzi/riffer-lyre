@@ -1,0 +1,234 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+describe Lyre::Config do
+  let(:fixtures) { File.expand_path("../fixtures/config", __dir__) }
+
+  def fixture(name)
+    File.join(fixtures, name, "example")
+  end
+
+  def load_fixture(name, env: {})
+    Lyre::Config.load(fixture(name), env:)
+  end
+
+  def assert_calendar_server(config, headers:, timeout:, max_result:)
+    calendar = config.servers.find { |server| server.name == "calendar" }
+
+    assert_equal(
+      ["https://calendar.example/mcp", headers, ["event*"], ["delete_*"], timeout, max_result],
+      [calendar.url, calendar.headers, calendar.allow, calendar.ask, calendar.timeout, calendar.max_result]
+    )
+  end
+
+  def assert_mail_server(config, timeout:, max_result:)
+    mail = config.servers.find { |server| server.name == "mail" }
+
+    assert_equal(
+      ["http://localhost:3000/mcp", {}, [], [], timeout, max_result],
+      [mail.url, mail.headers, mail.allow, mail.ask, mail.timeout, mail.max_result]
+    )
+  end
+
+  def holds_a_secret(path, key)
+    "#{path}: \"mcp.servers.calendar.#{key}\" holds a secret; name an environment variable in \"auth\" instead"
+  end
+
+  def multiple_problems_messages
+    shared = "_shared/settings.json"
+    profile = "example/.riffer/settings.json"
+    [
+      holds_a_secret(shared, "url"),
+      holds_a_secret(profile, "headers.Cookie"),
+      "#{profile}: \"model\" must be a string of the form \"provider/name\""
+    ]
+  end
+
+  describe ".load" do
+    it "raises Invalid when the profile file is missing" do
+      assert_raises_with_message(Lyre::Config::Invalid, "example/.riffer/settings.json: file is missing") do
+        load_fixture("missing_profile")
+      end
+    end
+
+    it "raises Invalid when the profile file has invalid JSON" do
+      assert_raises_with_message(Lyre::Config::Invalid, "example/.riffer/settings.json: invalid JSON") do
+        load_fixture("invalid_json")
+      end
+    end
+
+    it "raises Invalid when the profile file is not a JSON object" do
+      assert_raises_with_message(Lyre::Config::Invalid, "example/.riffer/settings.json: must be a JSON object") do
+        load_fixture("not_an_object")
+      end
+    end
+
+    it "raises Invalid when the shared file is not a JSON object" do
+      assert_raises_with_message(Lyre::Config::Invalid, "_shared/settings.json: must be a JSON object") do
+        load_fixture("shared_not_object")
+      end
+    end
+
+    it "raises Invalid listing every secret problem" do
+      assert_raises_with_message(
+        Lyre::Config::Invalid,
+        <<~MESSAGE
+          example/.riffer/settings.json: "mcp.servers.calendar.url" holds a secret; name an environment variable in "auth" instead
+          example/.riffer/settings.json: "mcp.servers.calendar.headers.Cookie" holds a secret; name an environment variable in "auth" instead
+        MESSAGE
+          .chomp
+      ) do
+        load_fixture("secret_problem")
+      end
+    end
+
+    it "raises Invalid listing every schema problem" do
+      assert_raises_with_message(
+        Lyre::Config::Invalid,
+        <<~MESSAGE
+          example/.riffer/settings.json: "reasoning" must be one of "off", "low", "medium", "high", "xhigh", "max"
+          example/.riffer/settings.json: unknown key "mcp.servers.calendar.timout"
+        MESSAGE
+          .chomp
+      ) do
+        load_fixture("schema_problem")
+      end
+    end
+
+    it "raises Invalid listing problems from both files, secrets before schema" do
+      assert_raises_with_message(Lyre::Config::Invalid, multiple_problems_messages.join("\n")) do
+        load_fixture("multiple_problems")
+      end
+    end
+
+    it "raises Invalid when environment variables are missing" do
+      assert_raises_with_message(
+        Lyre::Config::Invalid,
+        "server \"calendar\" is missing environment variables: CALENDAR_KEY, ORG_ID"
+      ) do
+        load_fixture("missing_variables")
+      end
+    end
+
+    it "loads the model from the profile file" do
+      assert_equal("anthropic/claude-sonnet-4-5", load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).model)
+    end
+
+    it "loads the reasoning from the shared file" do
+      assert_equal("high", load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).reasoning)
+    end
+
+    it "loads the disabled extensions" do
+      assert_equal(["web_search"], load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).disabled_extensions)
+    end
+
+    it "builds the calendar server with resolved headers and tool rules" do
+      config = load_fixture("valid", env: {"CALENDAR_KEY" => "secret123"})
+
+      assert_calendar_server(
+        config,
+        headers: {"Authorization" => "Bearer secret123", "Accept" => "application/json"},
+        timeout: 60,
+        max_result: 10_000
+      )
+    end
+
+    it "builds the mail server from the shared file with its timeout" do
+      config = load_fixture("valid", env: {"CALENDAR_KEY" => "secret123"})
+
+      assert_mail_server(config, timeout: 30, max_result: 50_000)
+    end
+
+    it "works without a shared file" do
+      config = load_fixture("no_shared")
+
+      assert_equal(["anthropic/claude-sonnet-4-5", "low", 1], [config.model, config.reasoning, config.servers.size])
+    end
+
+    it "keeps header values as written in the merged settings" do
+      config = load_fixture("valid", env: {"CALENDAR_KEY" => "secret123"})
+
+      assert_equal("Bearer ${key}", config.settings.dig("mcp", "servers", "calendar", "headers", "Authorization"))
+    end
+
+    it "attributes each value to the file it came from" do
+      sources = load_fixture("valid", env: {"CALENDAR_KEY" => "secret123"}).sources
+
+      assert_equal(
+        {
+          "model" => "example/.riffer/settings.json",
+          "reasoning" => "_shared/settings.json",
+          "mcp.servers.calendar.url" => "example/.riffer/settings.json",
+          "mcp.servers.mail.timeout" => "_shared/settings.json"
+        },
+        sources.slice("model", "reasoning", "mcp.servers.calendar.url", "mcp.servers.mail.timeout")
+      )
+    end
+
+    it "computes a fingerprint as a SHA-256 hex digest" do
+      assert_match(/\A[0-9a-f]{64}\z/, load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).fingerprint)
+    end
+
+    it "does not change the fingerprint when a secret changes" do
+      config1 = load_fixture("valid", env: {"CALENDAR_KEY" => "secret1"})
+      config2 = load_fixture("valid", env: {"CALENDAR_KEY" => "secret2"})
+
+      assert_equal(config1.fingerprint, config2.fingerprint)
+    end
+  end
+
+  describe ".check" do
+    it "returns no problems for a valid profile" do
+      assert_empty(Lyre::Config.check(fixture("valid")).problems)
+    end
+
+    it "returns the referenced variables for a valid profile" do
+      assert_equal(["CALENDAR_KEY"], Lyre::Config.check(fixture("valid")).variables)
+    end
+
+    it "returns no variables when no headers use placeholders" do
+      assert_empty(Lyre::Config.check(fixture("no_shared")).variables)
+    end
+
+    it "returns the referenced variables even when they are unset" do
+      assert_equal(%w[CALENDAR_KEY ORG_ID], Lyre::Config.check(fixture("missing_variables")).variables)
+    end
+
+    it "returns the problem when the profile file is missing" do
+      assert_equal(
+        ["example/.riffer/settings.json: file is missing"],
+        Lyre::Config.check(fixture("missing_profile")).problems
+      )
+    end
+
+    it "returns the problem when the JSON is invalid" do
+      assert_equal(
+        ["example/.riffer/settings.json: invalid JSON"],
+        Lyre::Config.check(fixture("invalid_json")).problems
+      )
+    end
+
+    it "returns the problem when the JSON is not an object" do
+      assert_equal(
+        ["example/.riffer/settings.json: must be a JSON object"],
+        Lyre::Config.check(fixture("not_an_object")).problems
+      )
+    end
+
+    it "returns the problem when the shared file is not an object" do
+      assert_equal(
+        ["_shared/settings.json: must be a JSON object"],
+        Lyre::Config.check(fixture("shared_not_object")).problems
+      )
+    end
+
+    it "returns secret and schema problems together" do
+      assert_equal(multiple_problems_messages, Lyre::Config.check(fixture("multiple_problems")).problems)
+    end
+
+    it "returns no variables when there are problems" do
+      assert_empty(Lyre::Config.check(fixture("multiple_problems")).variables)
+    end
+  end
+end

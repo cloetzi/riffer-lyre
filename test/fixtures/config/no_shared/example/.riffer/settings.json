@@ -1,0 +1,11 @@
+{
+  "model": "anthropic/claude-sonnet-4-5",
+  "reasoning": "low",
+  "mcp": {
+    "servers": {
+      "mail": {
+        "url": "https://mail.example/mcp"
+      }
+    }
+  }
+}
