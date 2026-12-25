@@ -1,0 +1,32 @@
+class Lyre::Mcp::Connection
+  type json = Hash[String, json] | Array[json] | String | Integer | Float | bool | nil
+
+  interface _ToolDefinition
+    def name: () -> String
+    def description: () -> String?
+    def input_schema: () -> Hash[String, json]
+  end
+
+  interface _Client
+    def connect: (client_info: { name: String, version: String }) -> Hash[String, json]?
+    def tools: () -> Array[_ToolDefinition]
+    def call_tool: (name: String, arguments: Hash[Symbol, json]) -> Hash[String, json]?
+  end
+
+  interface _Transport
+    def close: () -> void
+  end
+
+  @client: _Client
+  @transport: _Transport
+
+  def initialize: (url: String, ?headers: Hash[String, String]) -> void
+
+  def connect: () -> void
+
+  def tools: () -> Array[_ToolDefinition]
+
+  def call_tool: (String name, Hash[Symbol, json] arguments) -> Hash[String, json]
+
+  def close: () -> void
+end
