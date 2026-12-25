@@ -51,8 +51,7 @@ class Lyre::Config
   end
 
   def self.validate(profile_dir)
-    profiles_dir = File.dirname(profile_dir)
-    profile_name = File.basename(profile_dir)
+    profiles_dir, profile_name = File.split(File.absolute_path(profile_dir))
     shared_path = File.join(profiles_dir, "_shared", "settings.json")
     profile_path = File.join(profile_dir, ".riffer", "settings.json")
     shared_display = "_shared/settings.json"
@@ -95,7 +94,7 @@ class Lyre::Config
   private_class_method :validate_settings
 
   def self.read_required_settings(path, display)
-    parsed = JSON.parse(File.read(path))
+    parsed = parse_file(path)
     raise Invalid, "#{display}: must be a JSON object" unless parsed.is_a?(Hash)
 
     parsed
@@ -108,7 +107,7 @@ class Lyre::Config
   private_class_method :read_required_settings
 
   def self.read_optional_settings(path, display)
-    parsed = JSON.parse(File.read(path))
+    parsed = parse_file(path)
     return [nil, ["#{display}: must be a JSON object"]] unless parsed.is_a?(Hash)
 
     [parsed, []]
@@ -119,6 +118,15 @@ class Lyre::Config
   end
 
   private_class_method :read_optional_settings
+
+  def self.parse_file(path)
+    text = File.read(path, encoding: Encoding::UTF_8)
+    raise JSON::ParserError, "not UTF-8" unless text.valid_encoding?
+
+    JSON.parse(text)
+  end
+
+  private_class_method :parse_file
 
   def self.resolve_servers(settings, env)
     servers = settings.dig("mcp", "servers") || {}

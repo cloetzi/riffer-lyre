@@ -112,10 +112,10 @@ task(
   ]
 )
 
-desc("Build the gem into pkg/, then install it into an empty GEM_HOME and check it loads")
+desc("Build the gem into pkg/, then install it into an empty GEM_HOME and check it loads and runs")
 task(:build) do
   spec = Gem::Specification.load(GEMSPEC)
-  missing = Dir["lib/**/*.rb", "sig/**/*.rbs"] - spec.files
+  missing = Dir["exe/*", "lib/**/*.rb", "sig/**/*.rbs"] - spec.files
   abort("#{GEMSPEC} leaves out #{missing.join(", ")}") unless missing.empty?
 
   gem_file = File.join("pkg", spec.file_name)
@@ -136,6 +136,7 @@ task(:build) do
     Bundler.with_unbundled_env do
       sh(env, "gem", "install", "--local", "--no-document", gem_file)
       sh(env, RbConfig.ruby, "-e", load_every_shipped_file, verbose: false)
+      sh(env, File.join(gem_home, "bin", "lyre"), "check", "test/fixtures/config/valid/example")
     end
   end
 end

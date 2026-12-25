@@ -29,6 +29,10 @@ module Lyre::Config::Secrets
     headers.transform_values { |value| value.gsub(PLACEHOLDER) { |placeholder| secrets.fetch(placeholder[2..-2]) } }
   end
 
+  def set?(name, env)
+    !env.fetch(name, "").strip.empty?
+  end
+
   private
 
   def hash_at(settings, key)
@@ -77,7 +81,8 @@ module Lyre::Config::Secrets
   end
 
   def first_set(names, env)
-    env.values_at(*names).compact.find { |value| !value.strip.empty? }
+    name = names.find { |candidate| set?(candidate, env) }
+    env.fetch(name) if name
   end
 
   def missing_variables(server, alternatives)

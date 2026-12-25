@@ -67,6 +67,8 @@ class Lyre::Config
 
   def self.read_optional_settings: (String path, String display) -> [Hash[String, untyped]?, Array[String]]
 
+  def self.parse_file: (String path) -> untyped
+
   def self.resolve_servers: (Hash[String, untyped] settings, Hash[String, String] env) -> [Array[Server], Array[String]]
 
   def self.referenced_variables: (Hash[String, untyped] settings) -> Array[String]

@@ -12,7 +12,7 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 | `bin/test [paths]`         | Run the tests; pass files to run only those                                     |
 | `bin/lint [--fix] [paths]` | Check lint and formatting; `--fix` fixes what it can                            |
 | `bin/typecheck`            | Lint the signatures and type-check the code                                     |
-| `bin/build`                | Build the gem and check it loads                                                |
+| `bin/build`                | Build the gem and check it loads and runs                                       |
 | `bin/check`                | `bin/lint --fix`, `bin/typecheck`, `bin/test`: run before calling a change done |
 | `bin/ci`                   | Run exactly what CI runs, without fixes: run before pushing                     |
 
@@ -57,6 +57,7 @@ export PATH="$(rbenv root)/versions/$(cat .ruby-version)/bin:$PATH"
 ## Layout
 
 - **Entry point.** `lib/lyre.rb` sets up Zeitwerk (file paths match constant names) and defines `Lyre`. Code uses the compact style (`module Lyre::Some::Thing`). `lib/lyre/version.rb` assigns `Lyre::VERSION` without opening the module (Zeitwerk autoloads it), and the gemspec reads the version out of the file rather than requiring it.
+- **Command.** `exe/lyre` only passes the arguments, streams and environment to `Lyre::CLI.start` (`lib/lyre/cli.rb`), which returns the exit status.
 - **Tests.** Minitest with the spec DSL (`describe` / `it`, `assert_*`). `test/lyre/` mirrors `lib/lyre/`, shared fakes and helpers live in `test/support/`, fixtures in `test/fixtures/<topic>/`, and `test/rakelib/` covers the Rakefile's helpers in `rakelib/`. A whole run fails below 100% branch coverage of `lib/`.
 - **Signatures.** `sig/` mirrors `lib/`, as in [Ruby typing](#ruby-typing). Other gems' signatures come from `rbs collection` (`rbs_collection.yaml` plus the committed lockfile). `bin/setup` installs them, and `bin/typecheck` fails if the lockfile is stale. Bump the pinned collection revision deliberately, with `bundle exec rbs collection update`.
 - **Formatting.** `bin/rubyfmt` downloads a pinned [rv](https://github.com/spinel-coop/rv) release into `.tools/`, checks its checksum, and runs the rubyfmt inside it. RuboCop checks everything except layout.

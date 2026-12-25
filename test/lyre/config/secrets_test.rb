@@ -184,4 +184,18 @@ describe Lyre::Config::Secrets do
       assert_equal({"Accept" => "text/plain"}, resolve({}, headers: {"Accept" => "text/plain"}))
     end
   end
+
+  describe ".set?" do
+    it "is false for a variable that is not in the environment" do
+      refute(Lyre::Config::Secrets.set?("CALENDAR_KEY", {}))
+    end
+
+    it "is false for a blank variable" do
+      refute(Lyre::Config::Secrets.set?("CALENDAR_KEY", {"CALENDAR_KEY" => " \n"}))
+    end
+
+    it "is true for a variable with a value" do
+      assert(Lyre::Config::Secrets.set?("CALENDAR_KEY", {"CALENDAR_KEY" => "hunter2"}))
+    end
+  end
 end
