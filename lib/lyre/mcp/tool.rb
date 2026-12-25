@@ -1,0 +1,32 @@
+# frozen_string_literal: true
+
+module Lyre::Mcp::Tool
+  def self.build(server_name, connection, definition, timeout:, max_result:)
+    name = definition.name
+    description = definition.description.to_s
+    input_schema = definition.input_schema
+    tool = Class.new(Riffer::Tool)
+    tool.identifier("#{clean(server_name)}__#{clean(name)}")
+    tool.description(description.strip.empty? ? name : description)
+    tool.timeout(timeout)
+    tool.define_singleton_method(:parameters_schema) { |**| input_schema }
+    tool.define_method(:call) do |context:, **arguments|
+      # @type var context: Riffer::Agent::Context?
+      # @type var arguments: Hash[Symbol, Lyre::Mcp::Connection::json]
+      # @type var cancel_flag: Riffer::Rig::Runtime::CancelFlag?
+      cancel_flag = context&.[](:cancel_flag)
+      result = connection.call_tool(name, arguments) { cancel_flag&.set? }
+      next Riffer::Tools::Response.error("The call was cancelled.", type: :cancelled) unless result
+
+      Lyre::Mcp::ToolResult.to_response(result, max_result:)
+    end
+
+    tool
+  end
+
+  def self.clean(name)
+    name.gsub(/[^a-zA-Z0-9_-]/, "_")
+  end
+
+  private_class_method :clean
+end

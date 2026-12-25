@@ -7,26 +7,41 @@ class Lyre::Mcp::Connection
     def input_schema: () -> Hash[String, json]
   end
 
+  interface _Cancellation
+    def cancel: (?reason: String?) -> bool
+  end
+
   interface _Client
     def connect: (client_info: { name: String, version: String }) -> Hash[String, json]?
     def tools: () -> Array[_ToolDefinition]
-    def call_tool: (name: String, arguments: Hash[Symbol, json]) -> Hash[String, json]?
+    def call_tool: (name: String, arguments: Hash[Symbol, json], ?progress_token: String, ?cancellation: _Cancellation) -> Hash[String, json]?
   end
 
   interface _Transport
     def close: () -> void
+    def modern?: () -> bool
   end
+
+  STOP_CHECK_SECONDS: Float
+
+  HTTP_TIMEOUT_MARGIN: Float
 
   @client: _Client
   @transport: _Transport
 
-  def initialize: (url: String, ?headers: Hash[String, String]) -> void
+  def initialize: (url: String, timeout: Integer | Float, ?headers: Hash[String, String]) -> void
 
   def connect: () -> void
 
   def tools: () -> Array[_ToolDefinition]
 
-  def call_tool: (String name, Hash[Symbol, json] arguments) -> Hash[String, json]
+  def call_tool: (String name, Hash[Symbol, json] arguments) { () -> boolish } -> Hash[String, json]?
 
   def close: () -> void
+
+  private
+
+  def request_tool: (String name, Hash[Symbol, json] arguments, _Cancellation? cancellation) -> Hash[String, json]?
+
+  def result_of: (String name, Hash[String, json]? response) -> Hash[String, json]
 end

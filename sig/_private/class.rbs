@@ -1,0 +1,7 @@
+# Core RBS types every `Class.new(parent)` as a plain `Class`, which loses the
+# parent's singleton methods.
+
+class Class
+  def self.new: (singleton(Riffer::Tool) parent) -> singleton(Riffer::Tool)
+              | ...
+end
