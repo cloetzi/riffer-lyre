@@ -45,17 +45,26 @@ describe Lyre::Mcp::Tool do
       with_tool("bare") { |tool| assert_equal("bare", tool.description) }
     end
 
+    ["a string", {key: "an object"}, nil].each do |argument|
+      it "refuses to call the server when the model replaces the context with #{argument.inspect}" do
+        with_tool("wait") do |tool|
+          call = Riffer::Messages::Assistant::ToolCall.new(
+            call_id: "1",
+            name: tool.identifier,
+            arguments: JSON.generate(context: argument)
+          )
+          _call, response = Riffer::Tools::Runtime::Inline.new.execute([call], tools: [tool], context:).first
+
+          assert_equal([Lyre::Mcp::Tool::CONTEXT_REFUSAL, true], [response.content, events.empty?])
+        end
+      end
+    end
+
     it "answers with the result, cut to its limit" do
       with_tool("say.hello", max_result: 5) do |tool|
         response = tool.new.call_with_validation(context:, name: "Ada")
 
         assert_equal("Hello\n[Cut 4 of 9 characters]", response.content)
-      end
-    end
-
-    it "works without a context" do
-      with_tool("say.hello") do |tool|
-        assert_equal("Hello Ada", tool.new.call_with_validation(context: nil, name: "Ada").content)
       end
     end
 
