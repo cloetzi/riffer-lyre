@@ -1,0 +1,13 @@
+{
+  "reasoning": "medium",
+  "mcp": {
+    "servers": {
+      "notes": {
+        "url": "https://notes.example.org/mcp",
+        "tools": {
+          "allow": ["search_*", "read_*"]
+        }
+      }
+    }
+  }
+}

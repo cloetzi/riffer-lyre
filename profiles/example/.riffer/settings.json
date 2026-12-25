@@ -1,0 +1,21 @@
+{
+  "model": "anthropic/claude-sonnet-5-6",
+  "mcp": {
+    "servers": {
+      "calendar": {
+        "url": "https://calendar.example.org/mcp",
+        "auth": {
+          "key": ["CALENDAR_KEY"]
+        },
+        "headers": {
+          "Authorization": "Bearer ${key}"
+        },
+        "tools": {
+          "allow": ["list_*"],
+          "ask": ["create_*", "delete_*"]
+        },
+        "timeout": 30
+      }
+    }
+  }
+}

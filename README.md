@@ -4,15 +4,38 @@ A personal chat agent in Ruby, built on [riffer](https://github.com/janeapp/riff
 
 The design is still being worked out. So far you can check a profile's settings, see where they come from and ask the profile one question, but not hold a conversation.
 
-## Check a profile
+## The profile folder
 
-A profile is a folder with its settings in `.riffer/settings.json`. Settings that several profiles share go in `_shared/settings.json` next to the profile folders.
+A profile is a folder that holds everything one agent is set up with. [`profiles/example`](profiles/example) is a complete one to copy:
+
+```
+profiles/
+  _shared/settings.json            settings that every profile beside it starts from
+  example/
+    AGENTS.md                      who the agent is and how it should behave
+    .riffer/settings.json          this profile's settings
+    skills/weekly-plan/SKILL.md    instructions the agent loads when a task calls for them
+```
+
+Only `.riffer/settings.json` is required. A setting in the profile wins over the same one in `_shared`, and an MCP server that both name is taken whole from the profile.
+
+Each entry under `mcp.servers` is a server whose tools the agent may use. The agent only sees the tools that match a pattern under `tools.allow` or `tools.ask`. Settings never hold a secret: `auth` names the environment variable to read it from, and `headers` says where it goes. The servers in the example don't exist, so replace their URLs with your own.
+
+Three commands work on a profile. From a checkout of this repository, run them as `exe/lyre`:
+
+| Command       | What it does                                        |
+| ------------- | ---------------------------------------------------- |
+| `lyre check`  | Says whether the settings are valid                 |
+| `lyre config` | Shows every setting and the file it comes from      |
+| `lyre ask`    | Asks the profile one question and prints the answer |
+
+## Check a profile
 
 ```sh
 lyre check profiles/example
 ```
 
-From a checkout of this repository, run `exe/lyre`. The command needs no network and no secrets, so it can run in CI on every pull request to the repository that holds your profiles.
+The command needs no network and no secrets, so it can run in CI on every pull request to the repository that holds your profiles.
 
 | Exit status | Meaning                                                                                                              |
 | ----------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -29,12 +52,17 @@ lyre config profiles/example
 This prints one line per setting, sorted by name, with its value and the file it came from. The last line is a fingerprint, which changes when a setting does:
 
 ```
-mcp.servers.calendar.auth.key               ["CALENDAR_KEY"]                example/.riffer/settings.json  CALENDAR_KEY is set
-mcp.servers.calendar.headers.Authorization  "Bearer ${key}"                 example/.riffer/settings.json
-mcp.servers.calendar.url                    "https://calendar.example/mcp"  example/.riffer/settings.json
-model                                       "anthropic/claude-sonnet-4-5"   example/.riffer/settings.json
-reasoning                                   "high"                          _shared/settings.json
-fingerprint                                 b137a56b923384e3ba765362ec6a9be57533235315ddd8eab4aec423464279ea
+mcp.servers.calendar.auth.key               ["CALENDAR_KEY"]                    example/.riffer/settings.json  CALENDAR_KEY is set
+mcp.servers.calendar.headers.Authorization  "Bearer ${key}"                     example/.riffer/settings.json
+mcp.servers.calendar.timeout                30                                  example/.riffer/settings.json
+mcp.servers.calendar.tools.allow            ["list_*"]                          example/.riffer/settings.json
+mcp.servers.calendar.tools.ask              ["create_*","delete_*"]             example/.riffer/settings.json
+mcp.servers.calendar.url                    "https://calendar.example.org/mcp"  example/.riffer/settings.json
+mcp.servers.notes.tools.allow               ["search_*","read_*"]               _shared/settings.json
+mcp.servers.notes.url                       "https://notes.example.org/mcp"     _shared/settings.json
+model                                       "anthropic/claude-sonnet-5-6"       example/.riffer/settings.json
+reasoning                                   "medium"                            _shared/settings.json
+fingerprint                                 0a8d28c4ba53d001bbc1c08347feb793593e5149eec68e4d2966c6fc9d92113f
 ```
 
 Header values print as written in the file. For each `auth` entry the line names the variable Lyre would use, or says that no variable is set, but never prints a variable's value. A profile with problems gets the same messages and exit status as with `lyre check`, and unset variables don't stop the command.
