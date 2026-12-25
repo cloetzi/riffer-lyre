@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+rubocop=(--ignore-disable-comments)
+rubyfmt=(--check)
+paths=()
+for arg in "$@"; do
+  if [ "$arg" = --fix ]; then
+    rubocop+=(-a)
+    rubyfmt=()
+  else
+    paths+=("$arg")
+  fi
+done
+
+status=0
+bundle exec rake lint RUBOCOP_OPTS="${rubocop[*]} ${paths[*]-}" || status=$?
+bin/rubyfmt ${rubyfmt[@]+"${rubyfmt[@]}"} "${paths[@]-.}" || status=$?
+exit "$status"
