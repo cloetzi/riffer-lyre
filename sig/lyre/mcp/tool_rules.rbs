@@ -1,0 +1,9 @@
+module Lyre::Mcp::ToolRules
+  type decision = :allow | :ask | :hide
+
+  def self.decide: (String tool_name, ?allow: Array[String], ?ask: Array[String]) -> decision
+
+  def self.any_match?: (Array[String] patterns, String tool_name) -> bool
+
+  def self.whole_name_regexp: (String pattern) -> Regexp
+end
