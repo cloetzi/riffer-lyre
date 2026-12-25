@@ -9,6 +9,8 @@ module Lyre::Config::ReadOnly
 
   private
 
+  def first_writable_shared: (String profiles_dir, ^(String) -> bool writable) -> String?
+
   def first_writable_under: (Array[String] paths, ^(String) -> bool writable, Array[String] parents) -> String?
 
   def first_writable_inside: (String path, ^(String) -> bool writable, Array[String] parents) -> String?

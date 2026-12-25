@@ -30,12 +30,6 @@ describe Lyre::Config::ReadOnly do
       assert_nil(first_writable)
     end
 
-    it "returns nothing when there is no shared folder" do
-      FileUtils.remove_entry(shared)
-
-      assert_nil(first_writable)
-    end
-
     it "returns nothing when a link leads back to a folder above it" do
       File.symlink(profile, File.join(profile, "loop"))
 
@@ -62,7 +56,26 @@ describe Lyre::Config::ReadOnly do
       assert_equal(File.join(profile, "skills", "SKILL.md"), first_writable(File.join(profile, "skills", "SKILL.md")))
     end
 
-    it "asks the system what is writable by default" do
+    it "returns the shared folder when it is a broken link" do
+      FileUtils.remove_entry(shared)
+      File.symlink(File.join(root, "missing"), shared)
+
+      assert_equal(shared, first_writable(shared))
+    end
+
+    it "returns the folder around the profile when a shared folder could be created there" do
+      FileUtils.remove_entry(shared)
+
+      assert_equal(root, first_writable(root))
+    end
+
+    it "returns nothing when there is no shared folder and none could be created" do
+      FileUtils.remove_entry(shared)
+
+      assert_nil(first_writable)
+    end
+
+    it "refuses a folder on a writable mount by default" do
       assert_equal(profile, Lyre::Config::ReadOnly.first_writable(profile))
     end
   end
@@ -70,8 +83,9 @@ describe Lyre::Config::ReadOnly do
   describe ".problem" do
     it "names the path and how to fix it" do
       assert_equal(
-        "profiles/example: Lyre can write to this, so it could change its own settings; " \
-          "mount the profile and _shared read-only, or pass --dev while developing",
+        "profiles/example: cannot confirm that this is on a read-only mount, so Lyre might be able to change its own " \
+          "settings; on Linux, mount the folder that holds the profile and _shared read-only, " \
+          "or pass --dev while developing",
         Lyre::Config::ReadOnly.problem("profiles/example")
       )
     end
