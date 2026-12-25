@@ -1,0 +1,173 @@
+# frozen_string_literal: true
+
+module Lyre::Config::Schema
+  extend self
+
+  class Leaf
+    # @dynamic check, required
+    attr_reader :check, :required
+
+    def initialize(check:, required: false)
+      @check = check
+      @required = required
+      freeze
+    end
+  end
+
+  class Branch
+    # @dynamic children, dynamic, name_check, cross_check
+    attr_reader :children, :dynamic, :name_check, :cross_check
+
+    def initialize(children: {}, dynamic: nil, name_check: nil, cross_check: nil)
+      @children = children
+      @dynamic = dynamic
+      @name_check = name_check
+      @cross_check = cross_check
+      freeze
+    end
+  end
+
+  MODEL = %r{\A[^/\s]+/\S+\z}
+  SERVER_NAME = /\A[A-Za-z0-9_-]+\z/
+  REASONING_LEVELS = %w[off low medium high xhigh max].freeze
+
+  STRING_CHECK = -> (value) { value.is_a?(String) ? nil : "must be a string" }
+  STRING_ARRAY_CHECK = lambda do |value|
+    value.is_a?(Array) && value.all?(String) ? nil : "must be an array of strings"
+  end
+
+  BOOLEAN_CHECK = -> (value) { [true, false].include?(value) ? nil : "must be a boolean" }
+  POSITIVE_NUMBER_CHECK = lambda do |value|
+    value.is_a?(Numeric) && value.positive? ? nil : "must be a positive number"
+  end
+
+  POSITIVE_INTEGER_CHECK = lambda do |value|
+    value.is_a?(Integer) && value.positive? ? nil : "must be a positive integer"
+  end
+
+  MODEL_CHECK = lambda do |value|
+    value.is_a?(String) && MODEL.match?(value) ? nil : "must be a string of the form \"provider/name\""
+  end
+
+  REASONING_CHECK = lambda do |value|
+    known = value.is_a?(String) && REASONING_LEVELS.include?(value)
+    known ? nil : "must be one of #{REASONING_LEVELS.map(&:inspect).join(", ")}"
+  end
+
+  URL_CHECK = lambda do |value|
+    value.is_a?(String) && value.start_with?("http://", "https://") ? nil : "must be an \"http://\" or \"https://\" URL"
+  end
+
+  SERVER_NAME_CHECK = lambda do |name|
+    SERVER_NAME.match?(name) ? nil : "must use only letters, digits, \"-\" and \"_\""
+  end
+
+  HTTP_CHECK = lambda do |server|
+    url = server["url"]
+    next [] unless url.is_a?(String) && url.start_with?("http://") && server["insecure_http"] != true
+
+    [["url", "must use \"https://\" or set \"insecure_http\": true"]]
+  end
+
+  SCHEMA = Branch.new(
+    children: {
+      "model" => Leaf.new(check: MODEL_CHECK, required: true),
+      "reasoning" => Leaf.new(check: REASONING_CHECK),
+      "extensions" => Branch.new(children: {"disabled" => Leaf.new(check: STRING_ARRAY_CHECK)}),
+      "mcp" => Branch.new(
+        children: {
+          "servers" => Branch.new(
+            dynamic: Branch.new(
+              children: {
+                "url" => Leaf.new(check: URL_CHECK, required: true),
+                "insecure_http" => Leaf.new(check: BOOLEAN_CHECK),
+                "auth" => Branch.new(dynamic: Leaf.new(check: STRING_ARRAY_CHECK)),
+                "headers" => Branch.new(dynamic: Leaf.new(check: STRING_CHECK)),
+                "tools" => Branch.new(
+                  children: {
+                    "allow" => Leaf.new(check: STRING_ARRAY_CHECK),
+                    "ask" => Leaf.new(check: STRING_ARRAY_CHECK)
+                  }
+                ),
+                "timeout" => Leaf.new(check: POSITIVE_NUMBER_CHECK),
+                "max_result" => Leaf.new(check: POSITIVE_INTEGER_CHECK)
+              },
+              cross_check: HTTP_CHECK
+            ),
+            name_check: SERVER_NAME_CHECK
+          )
+        }
+      )
+    }
+  )
+
+  def check(settings, sources)
+    check_node(SCHEMA, settings, [], sources)
+  end
+
+  private
+
+  def check_node(node, value, path, sources)
+    return check_leaf(node, value, path, sources) if node.is_a?(Leaf)
+
+    check_branch(node, value, path, sources)
+  end
+
+  def check_leaf(leaf, value, path, sources)
+    problem = leaf.check.call(value)
+    return [] unless problem
+
+    report(path, problem, sources)
+  end
+
+  def check_branch(branch, value, path, sources)
+    return report(path, "must be a hash", sources) unless value.is_a?(Hash)
+
+    problems = value.flat_map do |key, child_value|
+      child_path = path + [key]
+      child = branch.children.fetch(key, nil)
+      dynamic = branch.dynamic
+      if child
+        check_node(child, child_value, child_path, sources)
+      elsif dynamic
+        name_problem = branch.name_check&.call(key)
+        # @type var name_problems: Array[String]
+        name_problems = name_problem ? report(child_path, name_problem, sources) : []
+        name_problems + check_node(dynamic, child_value, child_path, sources)
+      else
+        files_for(child_path, sources).map { |file| "#{file}: unknown key \"#{child_path.join(".")}\"" }
+      end
+    end
+
+    problems + missing(branch, value, path) + cross_checks(branch, value, path, sources)
+  end
+
+  def missing(branch, value, path)
+    branch.children.filter_map do |name, child|
+      next unless child.is_a?(Leaf)
+      next unless child.required && !value.key?(name)
+
+      "missing key \"#{(path + [name]).join(".")}\""
+    end
+  end
+
+  def cross_checks(branch, value, path, sources)
+    cross_check = branch.cross_check
+    return [] unless cross_check
+
+    cross_check.call(value).flat_map do |key, problem|
+      report(path + [key], problem, sources)
+    end
+  end
+
+  def report(path, problem, sources)
+    files_for(path, sources).map { |file| "#{file}: \"#{path.join(".")}\" #{problem}" }
+  end
+
+  def files_for(path, sources)
+    dotted = path.join(".")
+    return [sources.fetch(dotted)] if sources.key?(dotted)
+
+    sources.select { |key, _| key.start_with?("#{dotted}.") }.values.uniq
+  end
+end

@@ -1,0 +1,69 @@
+module Lyre::Config::Schema
+  extend ::Lyre::Config::Schema
+end
+
+module Lyre::Config::Schema
+  type json = Hash[String, json] | Array[json] | String | Integer | Float | bool | nil
+  type node = Leaf | Branch
+
+  class Leaf
+    attr_reader check: ^(json) -> String?
+    attr_reader required: bool
+
+    def initialize: (check: ^(json) -> String?, ?required: bool) -> void
+  end
+
+  class Branch
+    attr_reader children: Hash[String, node]
+    attr_reader dynamic: node?
+    attr_reader name_check: (^(String) -> String?)?
+    attr_reader cross_check: (^(Hash[String, json]) -> Array[[String, String]])?
+
+    def initialize: (
+      ?children: Hash[String, node],
+      ?dynamic: node?,
+      ?name_check: (^(String) -> String?)?,
+      ?cross_check: (^(Hash[String, json]) -> Array[[String, String]])?
+    ) -> void
+  end
+
+  MODEL: Regexp
+  SERVER_NAME: Regexp
+  REASONING_LEVELS: Array[String]
+
+  STRING_CHECK: ^(json) -> String?
+  STRING_ARRAY_CHECK: ^(json) -> String?
+  BOOLEAN_CHECK: ^(json) -> String?
+  POSITIVE_NUMBER_CHECK: ^(json) -> String?
+  POSITIVE_INTEGER_CHECK: ^(json) -> String?
+  MODEL_CHECK: ^(json) -> String?
+  REASONING_CHECK: ^(json) -> String?
+  URL_CHECK: ^(json) -> String?
+  SERVER_NAME_CHECK: ^(String) -> String?
+  HTTP_CHECK: ^(Hash[String, json]) -> Array[[String, String]]
+
+  SCHEMA: Branch
+
+  def check: (Hash[String, json] settings, Hash[String, String] sources) -> Array[String]
+
+  private
+
+  def check_node: (node node, json value, Array[String] path, Hash[String, String] sources) -> Array[String]
+
+  def check_leaf: (Leaf leaf, json value, Array[String] path, Hash[String, String] sources) -> Array[String]
+
+  def check_branch: (Branch branch, json value, Array[String] path, Hash[String, String] sources) -> Array[String]
+
+  def missing: (Branch branch, Hash[String, json] value, Array[String] path) -> Array[String]
+
+  def cross_checks: (
+    Branch branch,
+    Hash[String, json] value,
+    Array[String] path,
+    Hash[String, String] sources
+  ) -> Array[String]
+
+  def report: (Array[String] path, String problem, Hash[String, String] sources) -> Array[String]
+
+  def files_for: (Array[String] path, Hash[String, String] sources) -> Array[String]
+end
