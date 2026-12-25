@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 module Lyre::Mcp::Tool
+  CONTEXT_REFUSAL = "The argument \"context\" is not supported, so the tool was not called. Try without it."
+
   def self.build(server_name, connection, definition, timeout:, max_result:)
     name = definition.name
     description = definition.description.to_s
@@ -11,10 +13,14 @@ module Lyre::Mcp::Tool
     tool.timeout(timeout)
     tool.define_singleton_method(:parameters_schema) { |**| input_schema }
     tool.define_method(:call) do |context:, **arguments|
-      # @type var context: Riffer::Agent::Context?
+      # @type var context: Riffer::Agent::Context | Lyre::Mcp::Connection::json
       # @type var arguments: Hash[Symbol, Lyre::Mcp::Connection::json]
       # @type var cancel_flag: Riffer::Rig::Runtime::CancelFlag?
-      cancel_flag = context&.[](:cancel_flag)
+      # riffer lets a "context" argument from the model replace the agent's own context, and with it the
+      # cancel flag: https://github.com/cloetzi/riffer-lyre/issues/28
+      next Riffer::Tools::Response.error(CONTEXT_REFUSAL) unless context.is_a?(Riffer::Agent::Context)
+
+      cancel_flag = context[:cancel_flag]
       result = connection.call_tool(name, arguments) { cancel_flag&.set? }
       next Riffer::Tools::Response.error("The call was cancelled.", type: :cancelled) unless result
 

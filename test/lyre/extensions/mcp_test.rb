@@ -71,7 +71,10 @@ describe Lyre::Extensions::Mcp do
     it "answers a call to a tool that asks with an error, without calling the server" do
       server = run_server("delete")
       extension = Lyre::Extensions::Mcp.call(connect({"notes" => server}), [settings("notes", ask: ["delete"])])
-      response = tools_of(extension).fetch("notes__delete").new.call_with_validation(context: nil)
+      response = tools_of(extension)
+        .fetch("notes__delete")
+        .new
+        .call_with_validation(context: Riffer::Agent::Context.new)
 
       assert_equal(
         [true, Lyre::Mcp::ApprovalRequired.call_tool("delete", {})["content"].first["text"], 0],
@@ -87,7 +90,10 @@ describe Lyre::Extensions::Mcp do
           settings(name, allow: ["read"])
         }
       )
-      response = tools_of(extension).fetch("calendar__read").new.call_with_validation(context: nil)
+      response = tools_of(extension)
+        .fetch("calendar__read")
+        .new
+        .call_with_validation(context: Riffer::Agent::Context.new)
 
       assert_equal(["read ran", 0, 1], [response.content, *servers.values.map { |server| calls(server) }])
     end
@@ -96,7 +102,7 @@ describe Lyre::Extensions::Mcp do
       servers = connect({"notes" => run_server("read"), "calendar" => run_server("read")})
       limits = [settings("calendar", allow: ["read"], timeout: 2, max_result: 4), settings("notes", allow: ["read"])]
       tool = tools_of(Lyre::Extensions::Mcp.call(servers, limits)).fetch("calendar__read")
-      response = tool.new.call_with_validation(context: nil)
+      response = tool.new.call_with_validation(context: Riffer::Agent::Context.new)
 
       assert_equal([2.0, "read\n[Cut 4 of 8 characters]"], [tool.timeout, response.content])
     end
