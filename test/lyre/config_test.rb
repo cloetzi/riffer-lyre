@@ -180,6 +180,24 @@ describe Lyre::Config do
     end
   end
 
+  describe ".read" do
+    it "raises Invalid when the profile has problems" do
+      assert_raises_with_message(Lyre::Config::Invalid, multiple_problems_messages.join("\n")) do
+        Lyre::Config.read(fixture("multiple_problems"))
+      end
+    end
+
+    it "returns what a loaded profile holds, without needing its variables" do
+      written = Lyre::Config.read(fixture("valid"))
+      loaded = load_fixture("valid", env: {"CALENDAR_KEY" => "secret123"})
+
+      assert_equal(
+        [loaded.settings, loaded.sources, loaded.fingerprint],
+        [written.settings, written.sources, written.fingerprint]
+      )
+    end
+  end
+
   describe ".check" do
     it "returns no problems for a valid profile" do
       assert_empty(Lyre::Config.check(fixture("valid")).problems)
@@ -220,6 +238,19 @@ describe Lyre::Config do
         assert_equal(
           ["example/.riffer/settings.json: invalid JSON"],
           Lyre::Config.check(File.join(dir, "example")).problems
+        )
+      end
+    end
+
+    it "names a non-ASCII profile and key when the path is not marked as UTF-8" do
+      Dir.mktmpdir do |dir|
+        settings = File.join(dir, "é", ".riffer", "settings.json")
+        FileUtils.mkdir_p(File.dirname(settings))
+        File.write(settings, "{\"model\": \"a/b\", \"clé\": 1}")
+
+        assert_equal(
+          ["é/.riffer/settings.json: unknown key \"clé\""],
+          Lyre::Config.check(File.join(dir, "é").b).problems
         )
       end
     end

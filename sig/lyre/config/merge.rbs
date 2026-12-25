@@ -19,11 +19,11 @@ module Lyre::Config::Merge
     profile_path: String
   ) -> Result
 
+  def leaves: (Hash[String, json] settings) -> Hash[String, json]
+
   private
 
   def merge: (Hash[String, json] shared, Hash[String, json] profile, ?Array[String] parents) -> Hash[String, json]
 
   def sources_of: (Hash[String, json] settings, String path) -> Hash[String, String]
-
-  def leaf_keys: (Hash[String, json] settings) -> Array[String]
 end

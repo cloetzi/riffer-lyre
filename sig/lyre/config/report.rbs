@@ -1,0 +1,17 @@
+module Lyre::Config::Report
+  extend ::Lyre::Config::Report
+end
+
+module Lyre::Config::Report
+  AUTH_ENTRY: Regexp
+
+  def lines: (Lyre::Config::Written written, env: Hash[String, String]) -> Array[String]
+
+  private
+
+  def row: (String key, untyped value, String source, Hash[String, String] env) -> [String, String, String]
+
+  def variable_note: (String key, untyped value, Hash[String, String] env) -> Array[String]
+
+  def align: (Array[[String, String, String]] rows, [String, String] footer) -> Array[String]
+end

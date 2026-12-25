@@ -22,6 +22,18 @@ class Lyre::Config
     ) -> instance
   end
 
+  class Written < Data
+    attr_reader settings: Hash[String, untyped]
+    attr_reader sources: Hash[String, String]
+    attr_reader fingerprint: String
+
+    def self.new: (
+      settings: Hash[String, untyped],
+      sources: Hash[String, String],
+      fingerprint: String
+    ) -> instance
+  end
+
   class CheckResult < Data
     attr_reader problems: Array[String]
     attr_reader variables: Array[String]
@@ -33,6 +45,8 @@ class Lyre::Config
   DEFAULT_MAX_RESULT: Integer
 
   def self.load: (String profile_dir, env: Hash[String, String]) -> instance
+
+  def self.read: (String profile_dir) -> Written
 
   def self.check: (String profile_dir) -> CheckResult
 
