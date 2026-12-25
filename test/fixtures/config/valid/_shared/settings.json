@@ -1,0 +1,12 @@
+{
+  "reasoning": "high",
+  "mcp": {
+    "servers": {
+      "mail": {
+        "url": "http://localhost:3000/mcp",
+        "insecure_http": true,
+        "timeout": 30
+      }
+    }
+  }
+}

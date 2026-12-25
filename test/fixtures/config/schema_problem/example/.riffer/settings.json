@@ -1,0 +1,12 @@
+{
+  "model": "anthropic/claude-sonnet-4-5",
+  "reasoning": "maximum",
+  "mcp": {
+    "servers": {
+      "calendar": {
+        "url": "https://calendar.example/mcp",
+        "timout": 30
+      }
+    }
+  }
+}
