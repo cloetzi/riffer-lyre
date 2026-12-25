@@ -6,7 +6,7 @@ module Lyre::Config::Mounts
   def read_only?(path, read: -> (file) { File.read(file) })
     File.open(path, File::RDONLY | File::NONBLOCK) do |file|
       mount_id = read.call("/proc/self/fdinfo/#{file.fileno}")[/^mnt_id:\s*(\d+)$/, 1]
-      mount = read.call("/proc/self/mountinfo").lines.map(&:split).find { |fields| fields.first == mount_id }
+      mount = read.call("/proc/self/mountinfo").b.lines.map(&:split).find { |fields| fields.first == mount_id }
       !mount.nil? && read_only_mount?(mount)
     end
 
