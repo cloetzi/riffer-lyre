@@ -1,0 +1,3 @@
+module Lyre::Extensions::Skills
+  def self.call: (String profile_dir) -> Riffer::Rig::Extension
+end

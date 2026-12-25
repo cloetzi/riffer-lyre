@@ -1,0 +1,48 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "fileutils"
+require "tmpdir"
+
+describe Lyre::Extensions::Skills do
+  def skills_backend(extension)
+    registrar = extension.trial({})
+
+    assert_instance_of(Riffer::Rig::Registrar, registrar)
+    registrar.skill_sources.fetch(0).call
+  end
+
+  describe ".call" do
+    it "names the extension skills" do
+      Dir.mktmpdir do |dir|
+        assert_equal("skills", Lyre::Extensions::Skills.call(dir).name)
+      end
+    end
+
+    it "lists no skills when the profile has no skills folder" do
+      Dir.mktmpdir do |dir|
+        assert_empty(skills_backend(Lyre::Extensions::Skills.call(dir)).list_skills)
+      end
+    end
+
+    it "lists the skills in the profile's skills folder" do
+      Dir.mktmpdir do |dir|
+        skill = FileUtils.mkdir_p(File.join(dir, "skills", "greet")).first
+        File.write(
+          File.join(skill, "SKILL.md"),
+          <<~SKILL_MD
+            ---
+            name: greet
+            description: Greet the user
+            ---
+            Say hello.
+          SKILL_MD
+        )
+
+        backend = skills_backend(Lyre::Extensions::Skills.call(dir))
+
+        assert_equal(["greet"], backend.list_skills.map(&:name))
+      end
+    end
+  end
+end

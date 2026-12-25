@@ -1,0 +1,56 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "tmpdir"
+
+describe Lyre::Extensions::Persona do
+  def prompt_text(extension)
+    registrar = extension.trial({})
+
+    assert_instance_of(Riffer::Rig::Registrar, registrar)
+    registrar.prompts.fetch(:persona).call
+  end
+
+  describe ".call" do
+    it "names the extension persona" do
+      Dir.mktmpdir do |dir|
+        assert_equal("persona", Lyre::Extensions::Persona.call(dir).name)
+      end
+    end
+
+    it "prompts with nothing when the profile has no AGENTS.md" do
+      Dir.mktmpdir do |dir|
+        assert_nil(prompt_text(Lyre::Extensions::Persona.call(dir)))
+      end
+    end
+
+    it "ignores an AGENTS.md in the parent folder" do
+      Dir.mktmpdir do |dir|
+        File.write(File.join(dir, "AGENTS.md"), "Parent instructions.")
+        profile = File.join(dir, "profile")
+        Dir.mkdir(profile)
+
+        assert_nil(prompt_text(Lyre::Extensions::Persona.call(profile)))
+      end
+    end
+
+    it "prompts with the text of the profile's AGENTS.md" do
+      Dir.mktmpdir do |dir|
+        File.write(File.join(dir, "AGENTS.md"), "Be terse.")
+
+        assert_equal("Be terse.", prompt_text(Lyre::Extensions::Persona.call(dir)))
+      end
+    end
+
+    it "keeps the text from before an edit to AGENTS.md, because riffer-rig re-runs the prompt block every turn" do
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "AGENTS.md")
+        File.write(path, "Be terse.")
+        extension = Lyre::Extensions::Persona.call(dir)
+        File.write(path, "Be verbose.")
+
+        assert_equal("Be terse.", prompt_text(extension))
+      end
+    end
+  end
+end
