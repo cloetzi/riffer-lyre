@@ -3,17 +3,23 @@
 module Lyre::Config::ReadOnly
   extend self
 
-  def first_writable(profile_dir, writable: -> (path) { File.writable?(path) })
-    shared_dir = File.join(File.dirname(profile_dir), "_shared")
-    first_writable_under([profile_dir, shared_dir], writable, [])
+  def first_writable(profile_dir, writable: -> (path) { !Lyre::Config::Mounts.read_only?(path) })
+    first_writable_under([profile_dir], writable, []) || first_writable_shared(File.dirname(profile_dir), writable)
   end
 
   def problem(path)
-    "#{path}: Lyre can write to this, so it could change its own settings; " \
-      "mount the profile and _shared read-only, or pass --dev while developing"
+    "#{path}: cannot confirm that this is on a read-only mount, so Lyre might be able to change its own settings; " \
+      "on Linux, mount the folder that holds the profile and _shared read-only, or pass --dev while developing"
   end
 
   private
+
+  def first_writable_shared(profiles_dir, writable)
+    shared_dir = File.join(profiles_dir, "_shared")
+    return first_writable_under([shared_dir], writable, []) if File.exist?(shared_dir) || File.symlink?(shared_dir)
+
+    profiles_dir if writable.call(profiles_dir)
+  end
 
   def first_writable_under(paths, writable, parents)
     paths.lazy.filter_map { |path| writable.call(path) ? path : first_writable_inside(path, writable, parents) }.first

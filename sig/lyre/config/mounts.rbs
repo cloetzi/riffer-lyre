@@ -1,0 +1,11 @@
+module Lyre::Config::Mounts
+  extend ::Lyre::Config::Mounts
+end
+
+module Lyre::Config::Mounts
+  def read_only?: (String path, ?read: ^(String) -> String) -> bool
+
+  private
+
+  def read_only_mount?: (Array[String] fields) -> bool
+end
