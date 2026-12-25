@@ -1,0 +1,29 @@
+module Lyre::Config::Merge
+  extend ::Lyre::Config::Merge
+end
+
+module Lyre::Config::Merge
+  type json = Hash[String, json] | Array[json] | String | Integer | Float | bool | nil
+
+  class Result < Data
+    attr_reader settings: Hash[String, json]
+    attr_reader sources: Hash[String, String]
+
+    def self.new: (settings: Hash[String, json], sources: Hash[String, String]) -> instance
+  end
+
+  def call: (
+    shared: Hash[String, json]?,
+    shared_path: String,
+    profile: Hash[String, json],
+    profile_path: String
+  ) -> Result
+
+  private
+
+  def merge: (Hash[String, json] shared, Hash[String, json] profile, ?Array[String] parents) -> Hash[String, json]
+
+  def sources_of: (Hash[String, json] settings, String path) -> Hash[String, String]
+
+  def leaf_keys: (Hash[String, json] settings) -> Array[String]
+end
