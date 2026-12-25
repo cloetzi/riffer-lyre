@@ -87,6 +87,39 @@ describe Lyre::Config::Secrets do
       end
     end
 
+    [
+      ["Authorization", "Bearer hunter2${key}"],
+      ["Authorization", "Bearer ${key}hunter2"],
+      ["Authorization", "hunter2 ${key}"],
+      ["Cookie", "session=hunter2; theme=${key}"]
+    ].each do |name, value|
+      it "reports the literal text in #{name}: #{value} without repeating it" do
+        server = {"auth" => {"key" => ["CALENDAR_KEY"]}, "headers" => {name => value}}
+
+        assert_equal([holds_a_secret("headers.#{name}")], check(server))
+      end
+    end
+
+    it "reports literal text before an undeclared placeholder" do
+      assert_equal(
+        [holds_a_secret("headers.Authorization")],
+        check({"headers" => {"Authorization" => "Bearer hunter2${key}"}})
+      )
+    end
+
+    [
+      ["Authorization", "bearer ${key}"],
+      ["Authorization", "Token token=\"${key}\""],
+      ["Authorization", "${key}:${key}"],
+      ["X-Api-Key", "${key}"],
+      ["Cookie", "session=${key}; theme=${key}"],
+      ["X-Team", "team-${key}"]
+    ].each do |name, value|
+      it "accepts #{name}: #{value}" do
+        assert_empty(check({"auth" => {"key" => ["CALENDAR_KEY"]}, "headers" => {name => value}}))
+      end
+    end
+
     it "accepts a literal value in any other header" do
       assert_empty(check({"headers" => {"Accept-Language" => "en", "X-Authorization-Mode" => "strict"}}))
     end
