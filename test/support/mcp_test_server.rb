@@ -10,18 +10,20 @@ require "stringio"
 class McpTestServer
   Request = Data.define(:verb, :headers, :body)
 
+  attr_reader :port
+
   def self.json_rpc(request, **answer)
     body = JSON.generate(jsonrpc: "2.0", id: request.body["id"], **answer)
     [200, {"content-type" => "application/json"}, [body]]
   end
 
-  def self.modern(answers: {}, &)
-    new(answers:, stateless: true, stream_request_notifications: true, listen_keepalive_interval: 0.1, &)
+  def self.modern(answers: {}, port: 0, &)
+    new(answers:, port:, stateless: true, stream_request_notifications: true, listen_keepalive_interval: 0.1, &)
   end
 
-  def self.legacy(answers: {}, &)
+  def self.legacy(answers: {}, port: 0, &)
     method_not_found = -> (request) { json_rpc(request, error: {code: -32_601, message: "Method not found"}) }
-    new(answers: {"server/discover" => method_not_found, **answers}, stateless: false, &)
+    new(answers: {"server/discover" => method_not_found, **answers}, port:, stateless: false, &)
   end
 
   def self.define_wait(mcp, events)
@@ -33,7 +35,7 @@ class McpTestServer
     end
   end
 
-  def initialize(answers:, **transport_options)
+  def initialize(answers:, port:, **transport_options)
     mcp = MCP::Server.new(name: "test", version: "1.0")
     yield(mcp)
     @transport = MCP::Server::Transports::StreamableHTTPTransport.new(mcp, **transport_options)
@@ -41,7 +43,7 @@ class McpTestServer
     @requests = []
     @mutex = Mutex.new
     @puma = Puma::Server.new(self, nil, log_writer: Puma::LogWriter.null)
-    @port = @puma.add_tcp_listener("127.0.0.1", 0).addr[1]
+    @port = @puma.add_tcp_listener("127.0.0.1", port).addr[1]
     @puma.run
   end
 
@@ -56,7 +58,7 @@ class McpTestServer
     body = JSON.parse(payload) unless payload.empty?
     request = Request.new(verb: env["REQUEST_METHOD"], headers: headers(env), body:)
     @mutex.synchronize { @requests << request }
-    answer = @answers[body["method"]] if body
+    answer = @answers[body ? body["method"] : request.verb]
     return answer.call(request) if answer
 
     @transport.call(env.merge("rack.input" => StringIO.new(payload)))

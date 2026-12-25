@@ -1,0 +1,55 @@
+class Lyre::Mcp::Server
+  CONNECT_SECONDS: Integer
+
+  MAX_PAUSE_SECONDS: Integer
+
+  @name: String
+  @connection: Lyre::Mcp::Connection
+  @tools: Array[Lyre::Mcp::Connection::_ToolDefinition]
+  @clock: ^() -> Float
+  @connect_seconds: Integer | Float
+  @connected: bool
+  @failures: Integer
+  @paused_until: Float
+
+  attr_reader name: String
+  attr_reader tools: Array[Lyre::Mcp::Connection::_ToolDefinition]
+
+  def self.connect_all: (Hash[String, Lyre::Mcp::Connection] connections, clock: ^() -> Float, ?connect_seconds: Integer | Float) -> [Array[Lyre::Mcp::Server], Array[String]]
+
+  def self.start: (String name, Lyre::Mcp::Connection connection, clock: ^() -> Float, connect_seconds: Integer | Float) -> [Lyre::Mcp::Server?, String?]
+
+  def self.within: [T] (Integer | Float seconds) { (Integer | Float) -> T } -> T
+
+  def self.reason: (StandardError error) -> String
+
+  def initialize: (
+    name: String,
+    connection: Lyre::Mcp::Connection,
+    tools: Array[Lyre::Mcp::Connection::_ToolDefinition],
+    clock: ^() -> Float,
+    ?connect_seconds: Integer | Float
+  ) -> void
+
+  def call_tool: (String tool_name, Hash[Symbol, Lyre::Mcp::Connection::json] arguments) { () -> boolish } -> Hash[String, Lyre::Mcp::Connection::json]?
+
+  def close: () -> void
+
+  private
+
+  def call_connected: (String tool_name, Hash[Symbol, Lyre::Mcp::Connection::json] arguments) { () -> boolish } -> Hash[String, Lyre::Mcp::Connection::json]?
+
+  def reconnect: () { () -> boolish } -> bool
+
+  def open_session: () -> void
+
+  def end_session: () -> void
+
+  def resume: () -> void
+
+  def pause: () -> void
+
+  def failure_message: (String reason, sent: bool) -> String
+
+  def error: (String message) -> Hash[String, Lyre::Mcp::Connection::json]
+end

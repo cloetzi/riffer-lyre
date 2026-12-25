@@ -3,6 +3,7 @@
 require "mcp"
 require "riffer/rig"
 require "securerandom"
+require "timeout"
 require "zeitwerk"
 
 loader = Zeitwerk::Loader.for_gem

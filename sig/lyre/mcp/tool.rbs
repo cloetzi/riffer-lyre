@@ -1,5 +1,9 @@
 module Lyre::Mcp::Tool
-  def self.build: (String server_name, Lyre::Mcp::Connection connection, Lyre::Mcp::Connection::_ToolDefinition definition, timeout: Integer | Float, max_result: Integer) -> singleton(Riffer::Tool)
+  interface _ToolCaller
+    def call_tool: (String name, Hash[Symbol, Lyre::Mcp::Connection::json] arguments) { () -> boolish } -> Hash[String, Lyre::Mcp::Connection::json]?
+  end
+
+  def self.build: (String server_name, _ToolCaller connection, Lyre::Mcp::Connection::_ToolDefinition definition, timeout: Integer | Float, max_result: Integer) -> singleton(Riffer::Tool)
 
   def self.clean: (String name) -> String
 end
