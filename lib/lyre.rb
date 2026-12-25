@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "mcp"
+require "riffer/rig"
 require "zeitwerk"
 
 loader = Zeitwerk::Loader.for_gem
