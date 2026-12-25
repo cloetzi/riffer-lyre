@@ -1,0 +1,280 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+describe Lyre::Config::Schema do
+  let(:path) { "example/.riffer/settings.json" }
+  let(:shared_path) { "_shared/settings.json" }
+
+  def check(settings, sources)
+    Lyre::Config::Schema.check(settings, sources)
+  end
+
+  def sources_for(*keys)
+    keys.to_h { |key| [key, path] }
+  end
+
+  def check_server(server, *keys, name: "calendar")
+    settings = {"model" => "a/b", "mcp" => {"servers" => {name => server}}}
+    sources = sources_for("model", *keys.map { |key| "mcp.servers.#{name}.#{key}" })
+    check(settings, sources)
+  end
+
+  describe ".check" do
+    it "reports a plain value where a hash belongs" do
+      settings = {"model" => "a/b", "mcp" => []}
+
+      assert_equal(["#{path}: \"mcp\" must be a hash"], check(settings, sources_for("model", "mcp")))
+    end
+
+    it "reports a server that is not a hash" do
+      settings = {"model" => "a/b", "mcp" => {"servers" => {"calendar" => 42}}}
+
+      assert_equal(
+        ["#{path}: \"mcp.servers.calendar\" must be a hash"],
+        check(settings, sources_for("model", "mcp.servers.calendar"))
+      )
+    end
+
+    it "reports a hash where a plain value belongs" do
+      settings = {"model" => {"provider" => "a/b"}}
+
+      assert_equal(
+        ["#{path}: \"model\" must be a string of the form \"provider/name\""],
+        check(settings, sources_for("model.provider"))
+      )
+    end
+
+    it "reports an unknown key at the top level" do
+      settings = {"model" => "a/b", "modell" => "a/b"}
+
+      assert_equal(
+        ["#{path}: unknown key \"modell\""],
+        check(settings, sources_for("model", "modell"))
+      )
+    end
+
+    it "reports an unknown key inside a server" do
+      assert_equal(
+        ["#{path}: unknown key \"mcp.servers.calendar.timout\""],
+        check_server({"url" => "https://a.example", "timout" => 5}, "url", "timout")
+      )
+    end
+
+    it "reports an unknown key once per file that defines it" do
+      settings = {"model" => "a/b", "mcp" => {"serverz" => {"url" => "https://a.example", "timeout" => 1}}}
+      sources = {"model" => path, "mcp.serverz.url" => shared_path, "mcp.serverz.timeout" => path}
+
+      assert_equal(
+        ["#{shared_path}: unknown key \"mcp.serverz\"", "#{path}: unknown key \"mcp.serverz\""],
+        check(settings, sources)
+      )
+    end
+
+    it "reports a server name with characters outside letters, digits, - and _" do
+      assert_equal(
+        ["#{path}: \"mcp.servers.cal.endar\" must use only letters, digits, \"-\" and \"_\""],
+        check_server({"url" => "https://a.example"}, "url", name: "cal.endar")
+      )
+    end
+
+    it "reports a model that is not a string" do
+      assert_equal(
+        ["#{path}: \"model\" must be a string of the form \"provider/name\""],
+        check({"model" => 42}, sources_for("model"))
+      )
+    end
+
+    it "reports a model that is not a provider/name string, without repeating the value" do
+      assert_equal(
+        ["#{path}: \"model\" must be a string of the form \"provider/name\""],
+        check({"model" => "hunter2"}, sources_for("model"))
+      )
+    end
+
+    it "reports a reasoning that is not a string" do
+      settings = {"model" => "a/b", "reasoning" => 42}
+
+      assert_equal(
+        ["#{path}: \"reasoning\" must be one of \"off\", \"low\", \"medium\", \"high\", \"xhigh\", \"max\""],
+        check(settings, sources_for("model", "reasoning"))
+      )
+    end
+
+    it "reports a reasoning level that is not known" do
+      settings = {"model" => "a/b", "reasoning" => "maximum"}
+
+      assert_equal(
+        ["#{path}: \"reasoning\" must be one of \"off\", \"low\", \"medium\", \"high\", \"xhigh\", \"max\""],
+        check(settings, sources_for("model", "reasoning"))
+      )
+    end
+
+    it "reports an extensions.disabled that is not an array" do
+      settings = {"model" => "a/b", "extensions" => {"disabled" => "web_search"}}
+
+      assert_equal(
+        ["#{path}: \"extensions.disabled\" must be an array of strings"],
+        check(settings, sources_for("model", "extensions.disabled"))
+      )
+    end
+
+    it "reports an extensions.disabled entry that is not a string" do
+      settings = {"model" => "a/b", "extensions" => {"disabled" => ["web_search", 42]}}
+
+      assert_equal(
+        ["#{path}: \"extensions.disabled\" must be an array of strings"],
+        check(settings, sources_for("model", "extensions.disabled"))
+      )
+    end
+
+    it "reports a url that is not a string" do
+      assert_equal(
+        ["#{path}: \"mcp.servers.calendar.url\" must be an \"http://\" or \"https://\" URL"],
+        check_server({"url" => 42}, "url")
+      )
+    end
+
+    it "reports a url that is neither http nor https" do
+      assert_equal(
+        ["#{path}: \"mcp.servers.calendar.url\" must be an \"http://\" or \"https://\" URL"],
+        check_server({"url" => "ftp://a.example"}, "url")
+      )
+    end
+
+    it "reports an insecure_http that is not a boolean" do
+      assert_equal(
+        ["#{path}: \"mcp.servers.calendar.insecure_http\" must be a boolean"],
+        check_server({"url" => "https://a.example", "insecure_http" => "yes"}, "url", "insecure_http")
+      )
+    end
+
+    it "reports an auth field that is not an array of strings" do
+      assert_equal(
+        ["#{path}: \"mcp.servers.calendar.auth.key\" must be an array of strings"],
+        check_server({"url" => "https://a.example", "auth" => {"key" => "CALENDAR_KEY"}}, "url", "auth.key")
+      )
+    end
+
+    it "reports a header that is not a string" do
+      assert_equal(
+        ["#{path}: \"mcp.servers.calendar.headers.X-Team\" must be a string"],
+        check_server({"url" => "https://a.example", "headers" => {"X-Team" => 42}}, "url", "headers.X-Team")
+      )
+    end
+
+    it "reports tools lists that are not arrays of strings" do
+      assert_equal(
+        [
+          "#{path}: \"mcp.servers.calendar.tools.allow\" must be an array of strings",
+          "#{path}: \"mcp.servers.calendar.tools.ask\" must be an array of strings"
+        ],
+        check_server(
+          {"url" => "https://a.example", "tools" => {"allow" => "event*", "ask" => 42}},
+          "url",
+          "tools.allow",
+          "tools.ask"
+        )
+      )
+    end
+
+    it "reports a timeout that is not a number" do
+      assert_equal(
+        ["#{path}: \"mcp.servers.calendar.timeout\" must be a positive number"],
+        check_server({"url" => "https://a.example", "timeout" => "soon"}, "url", "timeout")
+      )
+    end
+
+    it "reports a timeout that is not positive" do
+      assert_equal(
+        ["#{path}: \"mcp.servers.calendar.timeout\" must be a positive number"],
+        check_server({"url" => "https://a.example", "timeout" => 0}, "url", "timeout")
+      )
+    end
+
+    it "reports a max_result that is not an integer" do
+      assert_equal(
+        ["#{path}: \"mcp.servers.calendar.max_result\" must be a positive integer"],
+        check_server({"url" => "https://a.example", "max_result" => 1.5}, "url", "max_result")
+      )
+    end
+
+    it "reports a max_result that is not positive" do
+      assert_equal(
+        ["#{path}: \"mcp.servers.calendar.max_result\" must be a positive integer"],
+        check_server({"url" => "https://a.example", "max_result" => 0}, "url", "max_result")
+      )
+    end
+
+    it "reports a missing model" do
+      assert_equal(["missing key \"model\""], check({"reasoning" => "high"}, sources_for("reasoning")))
+    end
+
+    it "reports a missing url" do
+      assert_equal(
+        ["missing key \"mcp.servers.calendar.url\""],
+        check_server({"timeout" => 5}, "timeout")
+      )
+    end
+
+    it "reports a plain http url without insecure_http" do
+      assert_equal(
+        ["#{path}: \"mcp.servers.calendar.url\" must use \"https://\" or set \"insecure_http\": true"],
+        check_server({"url" => "http://a.example"}, "url")
+      )
+    end
+
+    it "accepts a plain http url with insecure_http" do
+      assert_empty(check_server({"url" => "http://a.example", "insecure_http" => true}, "url", "insecure_http"))
+    end
+
+    it "reports two problems together" do
+      assert_equal(
+        [
+          "#{path}: unknown key \"mcp.servers.calendar.timout\"",
+          "#{path}: \"mcp.servers.calendar.timeout\" must be a positive number"
+        ],
+        check_server({"url" => "https://a.example", "timout" => 5, "timeout" => 0}, "url", "timout", "timeout")
+      )
+    end
+
+    it "accepts well-formed settings" do
+      settings = {
+        "model" => "anthropic/claude-sonnet-4-5",
+        "reasoning" => "high",
+        "extensions" => {"disabled" => %w[web_search bash]},
+        "mcp" => {
+          "servers" => {
+            "calendar" => {
+              "url" => "https://calendar.example/mcp",
+              "insecure_http" => false,
+              "auth" => {"key" => %w[CALENDAR_KEY SHARED_KEY]},
+              "headers" => {"Accept" => "application/json"},
+              "tools" => {"allow" => %w[event*], "ask" => %w[delete_*]},
+              "timeout" => 30,
+              "max_result" => 10_000
+            },
+            "mail" => {"url" => "http://localhost:3000/mcp", "insecure_http" => true}
+          }
+        }
+      }
+      sources = sources_for(
+        "model",
+        "reasoning",
+        "extensions.disabled",
+        "mcp.servers.calendar.url",
+        "mcp.servers.calendar.insecure_http",
+        "mcp.servers.calendar.auth.key",
+        "mcp.servers.calendar.headers.Accept",
+        "mcp.servers.calendar.tools.allow",
+        "mcp.servers.calendar.tools.ask",
+        "mcp.servers.calendar.timeout",
+        "mcp.servers.calendar.max_result",
+        "mcp.servers.mail.url",
+        "mcp.servers.mail.insecure_http"
+      )
+
+      assert_empty(check(settings, sources))
+    end
+  end
+end
