@@ -25,7 +25,7 @@ Work is tracked in GitHub issues, grouped by milestone. Links between issues say
    ```sh
    gh api "repos/cloetzi/riffer-lyre/issues?state=open&milestone=1&per_page=100" --jq '
      .[] | select(.pull_request == null and .issue_dependencies_summary.blocked_by == 0)
-         | select([.labels[].name] | index("in progress") | not)
+         | select([.labels[].name] | any(. == "in progress" or . == "upstream: riffer") | not)
          | "#\(.number) \(.title) [\([.labels[].name] | join(", "))]"'
    ```
 
@@ -39,6 +39,14 @@ Work is tracked in GitHub issues, grouped by milestone. Links between issues say
 
 3. **Do what the issue says and nothing under its "Out of scope".** If it contradicts the code or a gem, or leaves a real choice open, comment on the issue with what you found and ask, rather than guess.
 4. **Open a pull request** with `Closes #NUMBER` in its body. Merging it closes the issue and unblocks the ones that wait for it. If you stop without a pull request, remove the `in progress` label.
+
+### Bugs in riffer and riffer-rig
+
+Record a bug you find in riffer or riffer-rig as an issue in this repository, not in theirs. Label it `upstream: riffer` and give it no milestone. Say what the bug is and which versions have it, how to reproduce it, what Lyre does to work around it, and what to change here once it is fixed. A workaround in the code links to that issue in a comment.
+
+Issues with this label are not tasks to pick up: they stay open until the fix is released and the workaround is gone.
+
+### Ruby version
 
 The Ruby in `.ruby-version` is newer than what some machines ship. If `ruby -v` differs and rbenv is there, build it once. It takes a few minutes:
 
