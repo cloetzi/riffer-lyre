@@ -2,7 +2,7 @@
 
 A personal chat agent in Ruby, built on [riffer](https://github.com/janeapp/riffer) and [riffer-rig](https://github.com/bottrall/riffer-rig).
 
-The design is still being worked out. So far you can check a profile's settings and see where they come from, but not chat with it.
+The design is still being worked out. So far you can check a profile's settings, see where they come from and ask the profile one question, but not hold a conversation.
 
 ## Check a profile
 
@@ -38,6 +38,29 @@ fingerprint                                 b137a56b923384e3ba765362ec6a9be57533
 ```
 
 Header values print as written in the file. For each `auth` entry the line names the variable Lyre would use, or says that no variable is set, but never prints a variable's value. A profile with problems gets the same messages and exit status as with `lyre check`, and unset variables don't stop the command.
+
+## Ask a question
+
+```sh
+lyre ask profiles/example "What is on my calendar tomorrow?"
+```
+
+This connects to the profile's MCP servers, asks the model, prints the answer as it arrives and exits. Nothing is saved. The answer goes to the standard output. Everything else goes to the error output: the settings' fingerprint, a line for each MCP server that could not be reached, and problems. The answer then does without the missing servers' tools.
+
+Lyre refuses a profile it could write to, because it could then change its own settings. Mount the profile and `_shared` read-only, or pass `--dev` to skip this check while you work on a profile:
+
+```sh
+lyre ask --dev profiles/example "What is on my calendar tomorrow?"
+```
+
+Every environment variable that the settings need must be set, and so must the key of the model's provider, such as `ANTHROPIC_API_KEY`. A tool listed under `ask` is never called, because there is no way to approve it yet. Ctrl-C cancels the question.
+
+| Exit status | Meaning                                                                                              |
+| ----------- | ---------------------------------------------------------------------------------------------------- |
+| 0           | The model answered                                                                                   |
+| 1           | The profile has a problem, Lyre could write to it, the model failed, or the answer stopped too early |
+| 2           | The command was used wrongly, or the folder does not exist                                           |
+| 130         | Ctrl-C cancelled the question                                                                        |
 
 ## Development
 

@@ -9,4 +9,7 @@ end
 
 require_relative "../lib/lyre"
 
-exit(Lyre::CLI.start(ARGV, out: $stdout, err: $stderr, env: ENV.to_h))
+Encoding.default_external = Encoding::UTF_8
+arguments = ARGV.map { |argument| argument.dup.force_encoding(Encoding::UTF_8) }
+
+exit(Lyre::CLI.start(arguments, out: $stdout, err: $stderr, env: ENV.to_h))
