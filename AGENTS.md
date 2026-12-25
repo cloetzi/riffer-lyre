@@ -16,6 +16,38 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 | `bin/check`                | `bin/lint --fix`, `bin/typecheck`, `bin/test`: run before calling a change done |
 | `bin/ci`                   | Run exactly what CI runs, without fixes: run before pushing                     |
 
+## Picking up an issue
+
+Work is tracked in GitHub issues, grouped by milestone. Links between issues say what must be merged first.
+
+1. **Find one that is ready.** This lists the open issues that nothing blocks and nobody has claimed:
+
+   ```sh
+   gh api "repos/cloetzi/riffer-lyre/issues?state=open&milestone=1&per_page=100" --jq '
+     .[] | select(.pull_request == null and .issue_dependencies_summary.blocked_by == 0)
+         | select([.labels[].name] | index("in progress") | not)
+         | "#\(.number) \(.title) [\([.labels[].name] | join(", "))]"'
+   ```
+
+   `model: small` marks a fully specified issue. `model: strong` marks one that needs judgement about concurrency, security or design: leave it to a stronger model.
+
+2. **Claim it** before you start, so no other session takes it:
+
+   ```sh
+   gh api repos/cloetzi/riffer-lyre/issues/NUMBER/labels -f "labels[]=in progress"
+   ```
+
+3. **Do what the issue says and nothing under its "Out of scope".** If it contradicts the code or a gem, or leaves a real choice open, comment on the issue with what you found and ask, rather than guess.
+4. **Open a pull request** with `Closes #NUMBER` in its body. Merging it closes the issue and unblocks the ones that wait for it. If you stop without a pull request, remove the `in progress` label.
+
+The Ruby in `.ruby-version` is newer than what some machines ship. If `ruby -v` differs and rbenv is there, build it once. It takes a few minutes:
+
+```sh
+version=$(cat .ruby-version)
+curl -fsSL "https://cache.ruby-lang.org/pub/ruby/${version%.*}/ruby-$version.tar.gz" | tar xz -C /tmp
+(cd "/tmp/ruby-$version" && ./configure --prefix="$(rbenv root)/versions/$version" --disable-install-doc && make -j"$(nproc)" && make install)
+```
+
 ## Layout
 
 - **Entry point.** `lib/lyre.rb` sets up Zeitwerk (file paths match constant names) and defines `Lyre`. Code uses the compact style (`module Lyre::Some::Thing`). `lib/lyre/version.rb` assigns `Lyre::VERSION` without opening the module (Zeitwerk autoloads it), and the gemspec reads the version out of the file rather than requiring it.
