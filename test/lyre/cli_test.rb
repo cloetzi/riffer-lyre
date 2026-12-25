@@ -2,13 +2,27 @@
 
 require "test_helper"
 require "stringio"
+require "support/profile_folder"
 
 describe Lyre::CLI do
   let(:fixtures) { File.expand_path("../fixtures/config", __dir__) }
-  let(:usage) { "Usage: lyre check PROFILE_DIR\n       lyre config PROFILE_DIR\n" }
+  let(:usage) {
+    "Usage: lyre check PROFILE_DIR\n       lyre config PROFILE_DIR\n       lyre ask [--dev] PROFILE_DIR QUESTION\n"
+  }
+
+  let(:folders) { [] }
+
+  after { folders.each(&:remove) }
 
   def fixture(name)
     File.join(fixtures, name, "example")
+  end
+
+  def mock_profile
+    folder = ProfileFolder.new
+    folders << folder
+    folder.write_settings("model" => "mock/model")
+    folder.path
   end
 
   def start(*arguments, env: {})
@@ -121,6 +135,54 @@ describe Lyre::CLI do
       _, out, err = start("config", fixture("valid"), env: {"CALENDAR_KEY" => "hunter2"})
 
       refute_includes(out + err, "hunter2")
+    end
+
+    it "prints usage and returns 2 when ask gets no folder" do
+      assert_equal([2, "", "lyre: ask takes one profile folder and one question\n#{usage}"], start("ask", "--dev"))
+    end
+
+    it "prints usage and returns 2 when ask gets no question" do
+      assert_equal(
+        [2, "", "lyre: ask takes one profile folder and one question\n#{usage}"],
+        start("ask", "--dev", fixture("valid"))
+      )
+    end
+
+    it "prints usage and returns 2 when the question is blank" do
+      assert_equal(
+        [2, "", "lyre: ask takes one profile folder and one question\n#{usage}"],
+        start("ask", "--dev", fixture("valid"), " ")
+      )
+    end
+
+    it "prints usage and returns 2 when the question is not one argument" do
+      assert_equal(
+        [2, "", "lyre: ask takes one profile folder and one question\n#{usage}"],
+        start("ask", "--dev", fixture("valid"), "Hello", "there?")
+      )
+    end
+
+    it "prints usage and returns 2 when the folder to ask does not exist" do
+      assert_equal(
+        [2, "", "lyre: no such folder: \"no/such/profile\"\n#{usage}"],
+        start("ask", "no/such/profile", "Hello?")
+      )
+    end
+
+    it "refuses to ask a profile that Lyre can write to and returns 1" do
+      profile = mock_profile
+
+      assert_equal(
+        [1, "", "#{Lyre::Config::ReadOnly.problem(profile)}\n"],
+        start("ask", profile, "Hello?", env: {"MOCK_API_KEY" => "x"})
+      )
+    end
+
+    it "answers from a profile that Lyre can write to with --dev" do
+      profile = mock_profile
+      status, out, = start("ask", "--dev", profile, "Hello?", env: {"MOCK_API_KEY" => "x"})
+
+      assert_equal([0, "Mock response. \n"], [status, out])
     end
   end
 end

@@ -6,6 +6,7 @@ module Lyre::CLI
   USAGE = <<~TEXT
     Usage: lyre check PROFILE_DIR
            lyre config PROFILE_DIR
+           lyre ask [--dev] PROFILE_DIR QUESTION
   TEXT
 
   def start(arguments, out:, err:, env:)
@@ -17,6 +18,8 @@ module Lyre::CLI
       check(rest, out:, err:, env:)
     when "config"
       config(rest, out:, err:, env:)
+    when "ask"
+      ask(rest, out:, err:, env:)
     else
       refuse("unknown command #{command.inspect}", err)
     end
@@ -52,10 +55,38 @@ module Lyre::CLI
     1
   end
 
+  def ask(arguments, out:, err:, env:)
+    flags, positional = arguments.partition { |argument| argument == "--dev" }
+    misuse = ask_misuse(positional)
+    return refuse(misuse, err) if misuse
+
+    profile_dir = File.absolute_path(positional.fetch(0))
+    writable = Lyre::Config::ReadOnly.first_writable(profile_dir) if flags.empty?
+    if writable
+      err.puts(Lyre::Config::ReadOnly.problem(writable))
+      return 1
+    end
+
+    Lyre::CLI::Ask.call(profile_dir, positional.fetch(1), out:, err:, env:)
+  end
+
   def folder_misuse(command, arguments)
     profile_dir, *extra = arguments
     return "#{command} takes one profile folder" if profile_dir.nil? || extra.any?
 
+    missing_folder(profile_dir)
+  end
+
+  def ask_misuse(arguments)
+    profile_dir, question, *extra = arguments
+    if profile_dir.nil? || question.nil? || question.strip.empty? || extra.any?
+      return "ask takes one profile folder and one question"
+    end
+
+    missing_folder(profile_dir)
+  end
+
+  def missing_folder(profile_dir)
     "no such folder: #{profile_dir.inspect}" unless Dir.exist?(profile_dir)
   end
 

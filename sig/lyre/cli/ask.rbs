@@ -1,0 +1,22 @@
+module Lyre::CLI::Ask
+  extend ::Lyre::CLI::Ask
+end
+
+module Lyre::CLI::Ask
+  CLOCK: ^() -> Float
+
+  def call: (String profile_dir, String question, out: IO, err: IO, env: Hash[String, String]) -> Integer
+
+  private
+
+  def with_servers: (Lyre::Config config, IO err) { (Array[Lyre::Mcp::Server]) -> Integer } -> Integer
+
+  def connections: (Lyre::Config config) -> Hash[String, Lyre::Mcp::Connection]
+
+  def with_runtime: (
+    Lyre::Config config,
+    Array[Lyre::Mcp::Server] servers,
+    String profile_dir,
+    Hash[String, String] env
+  ) { (Riffer::Rig::Runtime) -> Integer } -> Integer
+end
