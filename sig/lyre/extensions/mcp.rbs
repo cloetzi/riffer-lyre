@@ -1,0 +1,11 @@
+module Lyre::Extensions::Mcp
+  type offered_tool = [String, singleton(Riffer::Tool)]
+
+  def self.call: (Array[Lyre::Mcp::Server] servers, Array[Lyre::Config::Server] settings) -> (Riffer::Rig::Extension | String)
+
+  def self.offered_tools: (Lyre::Mcp::Server server, Lyre::Config::Server settings) -> Array[offered_tool]
+
+  def self.caller_for: (Lyre::Mcp::Server server, String tool_name, Lyre::Config::Server settings) -> Lyre::Mcp::Tool::_ToolCaller?
+
+  def self.clashes: (Array[offered_tool] tools) -> Array[String]
+end

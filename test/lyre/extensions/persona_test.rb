@@ -11,6 +11,14 @@ describe Lyre::Extensions::Persona do
     registrar.prompts.fetch(:persona).call
   end
 
+  def with_default_external(encoding)
+    previous = Encoding.default_external
+    Encoding.default_external = encoding
+    yield
+  ensure
+    Encoding.default_external = previous
+  end
+
   describe ".call" do
     it "names the extension persona" do
       Dir.mktmpdir do |dir|
@@ -39,6 +47,15 @@ describe Lyre::Extensions::Persona do
         File.write(File.join(dir, "AGENTS.md"), "Be terse.")
 
         assert_equal("Be terse.", prompt_text(Lyre::Extensions::Persona.call(dir)))
+      end
+    end
+
+    it "reads AGENTS.md as UTF-8 whatever the locale's encoding" do
+      Dir.mktmpdir do |dir|
+        File.write(File.join(dir, "AGENTS.md"), "Dis café.")
+        extension = with_default_external(Encoding::US_ASCII) { Lyre::Extensions::Persona.call(dir) }
+
+        assert_equal("Dis café.", prompt_text(extension))
       end
     end
 

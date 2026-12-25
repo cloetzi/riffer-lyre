@@ -1,0 +1,3 @@
+module Lyre::Mcp::ApprovalRequired
+  def self.call_tool: (String name, Hash[Symbol, Lyre::Mcp::Connection::json] arguments) ?{ () -> boolish } -> Hash[String, Lyre::Mcp::Connection::json]
+end

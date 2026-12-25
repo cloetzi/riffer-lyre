@@ -1,0 +1,24 @@
+module Lyre::Runtime
+  class Invalid < StandardError
+  end
+
+  AGENT_NAME: String
+  ENDPOINT_VARIABLES: Array[String]
+  SETTING_VARIABLES: Array[String]
+
+  def self.build: (
+    Lyre::Config config,
+    profile_dir: String,
+    extensions: Array[Riffer::Rig::Extension],
+    host: Riffer::Rig::Hosts::_Host,
+    env: Hash[String, String]
+  ) -> Riffer::Rig::Runtime
+
+  def self.endpoint_problems: (Hash[String, String] env) -> Array[String]
+
+  def self.disabled_problems: (Lyre::Config config, Array[Riffer::Rig::Extension] extensions) -> Array[String]
+
+  def self.install_credentials: (String model, Riffer::Rig::Env rig_env) -> void
+
+  def self.refuse_broken_extensions: (Riffer::Rig::Runtime runtime) -> void
+end
