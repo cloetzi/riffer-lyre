@@ -48,6 +48,12 @@ curl -fsSL "https://cache.ruby-lang.org/pub/ruby/${version%.*}/ruby-$version.tar
 (cd "/tmp/ruby-$version" && ./configure --prefix="$(rbenv root)/versions/$version" --disable-install-doc && make -j"$(nproc)" && make install)
 ```
 
+If `ruby -v` still shows the old version afterwards, another Ruby comes first on `PATH`. Put the new one in front, in every new shell (some agents start one for each command):
+
+```sh
+export PATH="$(rbenv root)/versions/$(cat .ruby-version)/bin:$PATH"
+```
+
 ## Layout
 
 - **Entry point.** `lib/lyre.rb` sets up Zeitwerk (file paths match constant names) and defines `Lyre`. Code uses the compact style (`module Lyre::Some::Thing`). `lib/lyre/version.rb` assigns `Lyre::VERSION` without opening the module (Zeitwerk autoloads it), and the gemspec reads the version out of the file rather than requiring it.
