@@ -12,7 +12,9 @@ Gem::Specification.new do |spec|
   spec.metadata["rubygems_mfa_required"] = "true"
   spec.metadata["source_code_uri"] = spec.homepage
 
-  spec.files = Dir["lib/**/*.rb", "sig/**/*.rbs", "README.md", "LICENSE"]
+  spec.files = Dir["exe/*", "lib/**/*.rb", "sig/**/*.rbs", "README.md", "LICENSE"]
+  spec.bindir = "exe"
+  spec.executables = ["lyre"]
   spec.require_paths = ["lib"]
 
   spec.add_dependency("mcp", "~> 1.15")

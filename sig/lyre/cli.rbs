@@ -1,0 +1,15 @@
+module Lyre::CLI
+  extend ::Lyre::CLI
+end
+
+module Lyre::CLI
+  USAGE: String
+
+  def start: (Array[String] arguments, out: IO, err: IO, env: Hash[String, String]) -> Integer
+
+  private
+
+  def check: (Array[String] arguments, out: IO, err: IO, env: Hash[String, String]) -> Integer
+
+  def refuse: (String reason, IO err) -> Integer
+end

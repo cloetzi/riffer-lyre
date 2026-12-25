@@ -7,7 +7,7 @@ require "timeout"
 require "zeitwerk"
 
 loader = Zeitwerk::Loader.for_gem
-loader.inflector.inflect("version" => "VERSION")
+loader.inflector.inflect("cli" => "CLI", "version" => "VERSION")
 loader.setup
 
 module Lyre

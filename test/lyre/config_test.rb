@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "fileutils"
+require "tmpdir"
 
 describe Lyre::Config do
   let(:fixtures) { File.expand_path("../fixtures/config", __dir__) }
@@ -209,6 +211,19 @@ describe Lyre::Config do
       )
     end
 
+    it "returns the problem when the file is not UTF-8" do
+      Dir.mktmpdir do |dir|
+        settings = File.join(dir, "example", ".riffer", "settings.json")
+        FileUtils.mkdir_p(File.dirname(settings))
+        File.binwrite(settings, "{\"model\": \"a/\xFF\"}")
+
+        assert_equal(
+          ["example/.riffer/settings.json: invalid JSON"],
+          Lyre::Config.check(File.join(dir, "example")).problems
+        )
+      end
+    end
+
     it "returns the problem when the JSON is not an object" do
       assert_equal(
         ["example/.riffer/settings.json: must be a JSON object"],
@@ -225,6 +240,13 @@ describe Lyre::Config do
 
     it "returns secret and schema problems together" do
       assert_equal(multiple_problems_messages, Lyre::Config.check(fixture("multiple_problems")).problems)
+    end
+
+    it "reads the shared file next to the profile when the path ends in a dot" do
+      assert_equal(
+        multiple_problems_messages,
+        Lyre::Config.check(File.join(fixture("multiple_problems"), ".")).problems
+      )
     end
 
     it "returns no variables when there are problems" do
