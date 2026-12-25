@@ -36,6 +36,7 @@ jobs:
         with:
           # setup-ruby v1.349.0 predates Ruby 4.1.0. Bump it to the release that
           # adds 4.1.0 and delete this line, so CI runs the Ruby in .ruby-version.
+          # head still reports 4.1.0.dev, so the gemspec's minimum allows that too.
           ruby-version: head
           bundler-cache: true
       - run: bin/setup
