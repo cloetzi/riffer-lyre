@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+version=0.7.2
+case "$(uname -s)-$(uname -m)" in
+  Darwin-arm64)
+    target=aarch64-apple-darwin
+    sha256=752205153712b48e35f75013875704668a5746d9f6298d6b2360731add936804 ;;
+  Darwin-x86_64)
+    target=x86_64-apple-darwin
+    sha256=0d4d4af5dfb04086254773ba8a353ebe14b6d3a9a046489e7c6b26091a585286 ;;
+  Linux-aarch64)
+    target=aarch64-unknown-linux-musl
+    sha256=599c9b7e189af30b37412077fd3490594e78c596336a0356cb230f999feec853 ;;
+  Linux-x86_64)
+    target=x86_64-unknown-linux-musl
+    sha256=08e3405bd7f56f8544888ef8cddc7f7b4c8116152b7a4e8059ae8d6c3ed1a263 ;;
+  *)
+    echo "rv publishes no binary for $(uname -s) $(uname -m)" >&2
+    exit 1 ;;
+esac
+
+tools="$(dirname "$0")/../.tools"
+rv="$tools/rv-$version-$target/rv"
+
+if [ ! -x "$rv" ]; then
+  mkdir -p "$tools"
+  download="$(mktemp -d "$tools/download.XXXXXX")"
+  trap 'rm -rf "$download"' EXIT
+  curl -fsSL -o "$download/rv.tar.xz" \
+    "https://github.com/spinel-coop/rv/releases/download/v$version/rv-$target.tar.xz"
+  echo "$sha256  $download/rv.tar.xz" | shasum -a 256 -c - >/dev/null
+  tar -xJf "$download/rv.tar.xz" -C "$download"
+  mkdir -p "$(dirname "$rv")"
+  mv "$download/rv-$target/rv" "$rv"
+  rm -rf "$download"
+fi
+
+exec "$rv" fmt --fail-fast "$@"

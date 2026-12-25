@@ -1,0 +1,3 @@
+module Lyre
+  VERSION: String
+end

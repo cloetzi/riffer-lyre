@@ -1,0 +1,50 @@
+plugins:
+  - rubocop-bottrall
+  - rubocop-rubyfmt
+
+inherit_gem:
+  rubocop-bottrall:
+    - config/base.yml
+
+inherit_mode:
+  merge:
+    - Exclude
+
+AllCops:
+  TargetRubyVersion: 4.1
+
+# rubyfmt owns the layout. rubocop-rubyfmt switches the Layout department off,
+# but rubocop-bottrall enables these five cops by name, which wins over that.
+Layout/FirstMethodArgumentLineBreak:
+  Enabled: false
+
+Layout/FirstMethodParameterLineBreak:
+  Enabled: false
+
+Layout/MultilineMethodArgumentLineBreaks:
+  Enabled: false
+
+Layout/MultilineMethodParameterLineBreaks:
+  Enabled: false
+
+Layout/RedundantLineBreak:
+  Enabled: false
+
+# rubyfmt wraps code but leaves a long string or comment alone. This also stops
+# Style/IfUnlessModifier rejoining a modifier `if` that rubyfmt broke up.
+Layout/LineLength:
+  Enabled: true
+
+# Both require rbs-inline annotations, and this repo's types live in sig/.
+# `rake rbs:lint_inline` and `rake rbs:lint_data` check what replaces them.
+Bottrall/RbsInlineForm:
+  Enabled: false
+
+Bottrall/DataDefine:
+  Exclude:
+    - "lib/**/*"
+
+Bottrall/NoMocking:
+  # The gem's own code, which tests fake by injection rather than patching.
+  OwnedNamespaces:
+    - Lyre
