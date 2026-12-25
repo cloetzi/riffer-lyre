@@ -97,6 +97,19 @@ describe Lyre::CLI do
       )
     end
 
+    it "refuses a secret next to a placeholder without printing it for config" do
+      assert_equal(
+        [
+          1,
+          "",
+          <<~PROBLEMS
+            example/.riffer/settings.json: "mcp.servers.calendar.headers.Authorization" holds a secret; name an environment variable in "auth" instead
+          PROBLEMS
+        ],
+        start("config", fixture("secret_beside_placeholder"))
+      )
+    end
+
     it "prints each setting and returns 0 for config, even when variables are unset" do
       profile = fixture("missing_variables")
       report = Lyre::Config::Report.lines(Lyre::Config.read(profile), env: {})

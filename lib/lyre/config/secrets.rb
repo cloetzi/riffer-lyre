@@ -6,6 +6,11 @@ module Lyre::Config::Secrets
   CREDENTIAL_HEADER = /\A(?:proxy-)?authorization\z|\Acookie\z|key|token|secret/i
   CREDENTIAL_PARAMETER = /key|token|secret/i
   PLACEHOLDER = /\$\{([^}]*)\}/
+  SEPARATORS = /[ :;,"]*/
+  WITHOUT_LITERAL_SECRET = /
+    \A(?:(?:bearer|basic|digest|token|apikey)[ ])?#{SEPARATORS}
+    (?:(?:[\w.-]+="?)?#{PLACEHOLDER}#{SEPARATORS})+\z
+  /ix
   URL_USER_INFO = %r{\A[^/?#]*//[^/?#]+@}
   VARIABLE_NAME = /\A[A-Z][A-Z0-9_]*\z/
   USE_A_VARIABLE = "holds a secret; name an environment variable in \"auth\" instead"
@@ -63,17 +68,16 @@ module Lyre::Config::Secrets
     headers.filter_map do |name, value|
       next unless value.is_a?(String)
 
-      problem = header_problem(name, placeholders(value), auth)
+      problem = header_problem(name, value, auth)
       ["headers.#{name}", problem] if problem
     end
   end
 
-  def header_problem(name, fields, auth)
-    if fields.empty?
-      USE_A_VARIABLE if name.match?(CREDENTIAL_HEADER)
-    elsif fields.any? { |field| Array(auth[field]).empty? }
-      "has a placeholder for which \"auth\" names no environment variable"
-    end
+  def header_problem(name, value, auth)
+    return USE_A_VARIABLE if name.match?(CREDENTIAL_HEADER) && !value.match?(WITHOUT_LITERAL_SECRET)
+    return unless placeholders(value).any? { |field| Array(auth[field]).empty? }
+
+    "has a placeholder for which \"auth\" names no environment variable"
   end
 
   def placeholders(value)
