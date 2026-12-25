@@ -1,0 +1,187 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+describe Lyre::Config::Secrets do
+  let(:path) { "example/.riffer/settings.json" }
+
+  def check(server)
+    Lyre::Config::Secrets.check({"mcp" => {"servers" => {"calendar" => server}}}, path)
+  end
+
+  def holds_a_secret(key)
+    "#{path}: \"mcp.servers.calendar.#{key}\" holds a secret; name an environment variable in \"auth\" instead"
+  end
+
+  def undeclared(key)
+    "#{path}: \"mcp.servers.calendar.#{key}\" has a placeholder for which \"auth\" names no environment variable"
+  end
+
+  def not_a_variable_name(key)
+    "#{path}: \"mcp.servers.calendar.#{key}\" must list only environment variable names, such as CALENDAR_KEY"
+  end
+
+  describe ".check" do
+    it "skips an `mcp` that is not a hash" do
+      assert_empty(Lyre::Config::Secrets.check({"mcp" => []}, path))
+    end
+
+    it "skips `servers` that is not a hash" do
+      assert_empty(Lyre::Config::Secrets.check({"mcp" => {"servers" => "hunter2"}}, path))
+    end
+
+    it "skips a server that is not a hash" do
+      assert_empty(check("hunter2"))
+    end
+
+    it "skips a url that is not a string" do
+      assert_empty(check({"url" => ["https://user:hunter2@example.com"]}))
+    end
+
+    it "accepts a url without credentials" do
+      assert_empty(check({"url" => "https://example.com/@me?user=a@b&sort=key#token=1"}))
+    end
+
+    %w[
+      https://user:hunter2@example.com/mcp
+      https://hunter2@example.com
+      https://example.com/mcp?api_key=hunter2
+      https://example.com/mcp?page=1&accessToken=hunter2
+      https://example.com/mcp?CLIENT_SECRET=hunter2#top
+    ]
+      .each do |url|
+        it "reports the credentials in #{url} without repeating them" do
+          assert_equal([holds_a_secret("url")], check({"url" => url}))
+        end
+      end
+
+    it "skips `auth` that is not a hash" do
+      assert_empty(check({"auth" => "hunter2"}))
+    end
+
+    it "skips an `auth` field that is not an array" do
+      assert_empty(check({"auth" => {"key" => "hunter2"}}))
+    end
+
+    it "skips an `auth` entry that is not a string" do
+      assert_empty(check({"auth" => {"key" => [42, "CALENDAR_KEY"]}}))
+    end
+
+    %W[hunter2 1PASSWORD CALENDAR-KEY CALENDAR_KEY\nhunter2].each do |entry|
+      it "reports the `auth` entry #{entry.inspect} without repeating it" do
+        assert_equal([not_a_variable_name("auth.key")], check({"auth" => {"key" => ["CALENDAR_KEY", entry]}}))
+      end
+    end
+
+    it "skips `headers` that is not a hash" do
+      assert_empty(check({"headers" => ["hunter2"]}))
+    end
+
+    it "skips a header that is not a string" do
+      assert_empty(check({"headers" => {"Authorization" => 42}}))
+    end
+
+    %w[Authorization proxy-authorization Cookie X-API-Key X-Auth-Token Client-Secret].each do |name|
+      it "reports a literal #{name} header without repeating it" do
+        assert_equal([holds_a_secret("headers.#{name}")], check({"headers" => {name => "Bearer hunter2"}}))
+      end
+    end
+
+    it "accepts a literal value in any other header" do
+      assert_empty(check({"headers" => {"Accept-Language" => "en", "X-Authorization-Mode" => "strict"}}))
+    end
+
+    it "reports a placeholder `auth` does not declare without repeating it" do
+      server = {"auth" => {"key" => ["CALENDAR_KEY"]}, "headers" => {"X-Team" => "${key} ${hunter2}"}}
+
+      assert_equal([undeclared("headers.X-Team")], check(server))
+    end
+
+    it "reports a placeholder whose `auth` field lists no variable" do
+      server = {"auth" => {"key" => []}, "headers" => {"Authorization" => "Bearer ${key}"}}
+
+      assert_equal([undeclared("headers.Authorization")], check(server))
+    end
+
+    it "accepts a placeholder `auth` declares" do
+      server = {"auth" => {"key" => ["CALENDAR_KEY"]}, "headers" => {"Authorization" => "Bearer ${key}"}}
+
+      assert_empty(check(server))
+    end
+
+    it "reports every problem of every server" do
+      settings = {
+        "mcp" => {
+          "servers" => {
+            "calendar" => {
+              "url" => "https://hunter2@example.com",
+              "auth" => {"key" => ["hunter2"]},
+              "headers" => {"Cookie" => "hunter2"}
+            },
+            "mail" => {"headers" => {"Cookie" => "hunter2"}}
+          }
+        }
+      }
+
+      assert_equal(
+        [
+          holds_a_secret("url"),
+          not_a_variable_name("auth.key"),
+          holds_a_secret("headers.Cookie"),
+          holds_a_secret("headers.Cookie").sub("calendar", "mail")
+        ],
+        Lyre::Config::Secrets.check(settings, path)
+      )
+    end
+  end
+
+  describe ".resolve_headers" do
+    let(:headers) { {"Authorization" => "Bearer ${key}"} }
+    let(:auth) { {"key" => %w[CALENDAR_KEY SHARED_KEY]} }
+
+    def resolve(env, headers: self.headers(), auth: self.auth())
+      Lyre::Config::Secrets.resolve_headers(server: "calendar", headers:, auth:, env:)
+    end
+
+    it "names the server and every variable that is missing" do
+      assert_equal(
+        "server \"calendar\" is missing environment variables: CALENDAR_KEY or SHARED_KEY, ORG_ID",
+        resolve(
+          {"USER_ID" => "7"},
+          headers: {"Authorization" => "${key}", "X-Org" => "${user}/${org}", "X-Key" => "${key}"},
+          auth: {**auth, "user" => ["USER_ID"], "org" => ["ORG_ID"]}
+        )
+      )
+    end
+
+    it "treats a blank variable as missing" do
+      assert_equal(
+        "server \"calendar\" is missing environment variables: CALENDAR_KEY or SHARED_KEY",
+        resolve({"CALENDAR_KEY" => "", "SHARED_KEY" => " \n"})
+      )
+    end
+
+    it "does not repeat an `auth` entry that is not a variable name" do
+      assert_equal(
+        "server \"calendar\" is missing environment variables: CALENDAR_KEY or (not a variable name)",
+        resolve({}, auth: {"key" => %w[CALENDAR_KEY hunter2]})
+      )
+    end
+
+    it "takes the first variable listed when several are set" do
+      assert_equal({"Authorization" => "Bearer first"}, resolve({"SHARED_KEY" => "second", "CALENDAR_KEY" => "first"}))
+    end
+
+    it "passes over a blank variable for the next one" do
+      assert_equal({"Authorization" => "Bearer second"}, resolve({"CALENDAR_KEY" => " ", "SHARED_KEY" => "second"}))
+    end
+
+    it "fills in a secret exactly as it is" do
+      assert_equal({"Authorization" => "Bearer \\0${key}"}, resolve({"CALENDAR_KEY" => "\\0${key}"}))
+    end
+
+    it "ignores a missing variable that no header uses" do
+      assert_equal({"Accept" => "text/plain"}, resolve({}, headers: {"Accept" => "text/plain"}))
+    end
+  end
+end
