@@ -4,8 +4,6 @@ module Lyre::Config::Schema
   extend self
 
   class Leaf
-    # Steep can't see attr_reader as a method implementation without @dynamic:
-    # https://github.com/soutaro/steep/issues/1036
     # @dynamic check, required
     attr_reader :check, :required
 
@@ -17,8 +15,6 @@ module Lyre::Config::Schema
   end
 
   class Branch
-    # Steep can't see attr_reader as a method implementation without @dynamic:
-    # https://github.com/soutaro/steep/issues/1036
     # @dynamic children, dynamic, name_check, cross_check
     attr_reader :children, :dynamic, :name_check, :cross_check
 
