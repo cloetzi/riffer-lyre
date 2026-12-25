@@ -1,0 +1,15 @@
+module Lyre::Config::ReadOnly
+  extend ::Lyre::Config::ReadOnly
+end
+
+module Lyre::Config::ReadOnly
+  def first_writable: (String profile_dir, ?writable: ^(String) -> bool) -> String?
+
+  def problem: (String path) -> String
+
+  private
+
+  def first_writable_under: (Array[String] paths, ^(String) -> bool writable, Array[String] parents) -> String?
+
+  def first_writable_inside: (String path, ^(String) -> bool writable, Array[String] parents) -> String?
+end
