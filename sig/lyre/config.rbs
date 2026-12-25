@@ -8,7 +8,7 @@ class Lyre::Config
     attr_reader headers: Hash[String, String]
     attr_reader allow: Array[String]
     attr_reader ask: Array[String]
-    attr_reader timeout: Numeric
+    attr_reader timeout: Integer | Float
     attr_reader max_result: Integer
 
     def self.new: (
@@ -17,7 +17,7 @@ class Lyre::Config
       headers: Hash[String, String],
       allow: Array[String],
       ask: Array[String],
-      timeout: Numeric,
+      timeout: Integer | Float,
       max_result: Integer
     ) -> instance
   end
