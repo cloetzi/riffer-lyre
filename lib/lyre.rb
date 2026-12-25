@@ -2,6 +2,7 @@
 
 require "mcp"
 require "riffer/rig"
+require "securerandom"
 require "zeitwerk"
 
 loader = Zeitwerk::Loader.for_gem

@@ -1,0 +1,5 @@
+module Lyre::Mcp::Tool
+  def self.build: (String server_name, Lyre::Mcp::Connection connection, Lyre::Mcp::Connection::_ToolDefinition definition, timeout: Integer | Float, max_result: Integer) -> singleton(Riffer::Tool)
+
+  def self.clean: (String name) -> String
+end

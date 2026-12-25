@@ -16,18 +16,27 @@ class McpTestServer
   end
 
   def self.modern(answers: {}, &)
-    new(stateless: true, answers:, &)
+    new(answers:, stateless: true, stream_request_notifications: true, listen_keepalive_interval: 0.1, &)
   end
 
   def self.legacy(answers: {}, &)
     method_not_found = -> (request) { json_rpc(request, error: {code: -32_601, message: "Method not found"}) }
-    new(stateless: false, answers: {"server/discover" => method_not_found, **answers}, &)
+    new(answers: {"server/discover" => method_not_found, **answers}, stateless: false, &)
   end
 
-  def initialize(stateless:, answers:)
+  def self.define_wait(mcp, events)
+    mcp.define_tool(name: "wait", description: "Waits", input_schema: {type: "object"}) do |server_context:|
+      events << :started
+      sleep(0.01) until server_context.cancelled? || events.closed?
+      events << :cancelled if server_context.cancelled?
+      MCP::Tool::Response.new([{type: "text", text: "waited"}])
+    end
+  end
+
+  def initialize(answers:, **transport_options)
     mcp = MCP::Server.new(name: "test", version: "1.0")
     yield(mcp)
-    @transport = MCP::Server::Transports::StreamableHTTPTransport.new(mcp, stateless:)
+    @transport = MCP::Server::Transports::StreamableHTTPTransport.new(mcp, **transport_options)
     @answers = answers
     @requests = []
     @mutex = Mutex.new

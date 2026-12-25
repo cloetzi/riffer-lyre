@@ -2,6 +2,15 @@
 # this stubs the client surface Lyre uses.
 
 module MCP
+  interface _Cancellation
+    def cancel: (?reason: String?) -> bool
+  end
+
+  class Cancellation
+    def initialize: () -> void
+    def cancel: (?reason: String?) -> bool
+  end
+
   class Client
     class ValidationError < StandardError
     end
@@ -13,13 +22,14 @@ module MCP
     end
 
     class HTTP
-      def initialize: (url: String, ?headers: Hash[String, String]) -> void
+      def initialize: (url: String, ?headers: Hash[String, String], ?max_reconnection_wait: Integer | Float) ?{ (Faraday::Connection) -> void } -> void
+      def modern?: () -> bool
       def close: () -> void
     end
 
     def initialize: (transport: HTTP) -> void
     def connect: (?client_info: { name: String, version: String }?) -> Hash[String, untyped]?
     def tools: () -> Array[Tool]
-    def call_tool: (?name: String?, ?arguments: Hash[Symbol, untyped]?) -> Hash[String, untyped]?
+    def call_tool: (?name: String?, ?arguments: Hash[Symbol, untyped]?, ?progress_token: String?, ?cancellation: _Cancellation?) -> Hash[String, untyped]?
   end
 end
