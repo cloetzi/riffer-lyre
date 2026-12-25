@@ -1,2 +1,77 @@
-module Lyre::Config
+class Lyre::Config
+  class Invalid < StandardError
+  end
+
+  class Server < Data
+    attr_reader name: String
+    attr_reader url: String
+    attr_reader headers: Hash[String, String]
+    attr_reader allow: Array[String]
+    attr_reader ask: Array[String]
+    attr_reader timeout: Numeric
+    attr_reader max_result: Integer
+
+    def self.new: (
+      name: String,
+      url: String,
+      headers: Hash[String, String],
+      allow: Array[String],
+      ask: Array[String],
+      timeout: Numeric,
+      max_result: Integer
+    ) -> instance
+  end
+
+  class CheckResult < Data
+    attr_reader problems: Array[String]
+    attr_reader variables: Array[String]
+
+    def self.new: (problems: Array[String], variables: Array[String]) -> instance
+  end
+
+  DEFAULT_TIMEOUT: Integer
+  DEFAULT_MAX_RESULT: Integer
+
+  def self.load: (String profile_dir, env: Hash[String, String]) -> instance
+
+  def self.check: (String profile_dir) -> CheckResult
+
+  attr_reader model: String
+  attr_reader reasoning: String?
+  attr_reader disabled_extensions: Array[String]
+  attr_reader servers: Array[Server]
+  attr_reader settings: Hash[String, untyped]
+  attr_reader sources: Hash[String, String]
+  attr_reader fingerprint: String
+
+  def initialize: (
+    model: String,
+    reasoning: String?,
+    disabled_extensions: Array[String],
+    servers: Array[Server],
+    settings: Hash[String, untyped],
+    sources: Hash[String, String],
+    fingerprint: String
+  ) -> void
+
+  def self.validate: (String profile_dir) -> [Hash[String, untyped], Hash[String, String]]
+
+  def self.validate_settings: (
+    Hash[String, untyped]? shared,
+    Hash[String, untyped] profile,
+    String shared_display,
+    String profile_display
+  ) -> [Hash[String, untyped], Hash[String, String]]
+
+  def self.read_required_settings: (String path, String display) -> Hash[String, untyped]
+
+  def self.read_optional_settings: (String path, String display) -> [Hash[String, untyped]?, Array[String]]
+
+  def self.resolve_servers: (Hash[String, untyped] settings, Hash[String, String] env) -> [Array[Server], Array[String]]
+
+  def self.referenced_variables: (Hash[String, untyped] settings) -> Array[String]
+
+  def self.fingerprint_of: (Hash[String, untyped] settings) -> String
+
+  def self.canonicalize: (untyped value) -> untyped
 end

@@ -1,0 +1,25 @@
+{
+  "model": "anthropic/claude-sonnet-4-5",
+  "extensions": {
+    "disabled": ["web_search"]
+  },
+  "mcp": {
+    "servers": {
+      "calendar": {
+        "url": "https://calendar.example/mcp",
+        "auth": {
+          "key": ["CALENDAR_KEY"]
+        },
+        "headers": {
+          "Authorization": "Bearer ${key}",
+          "Accept": "application/json"
+        },
+        "tools": {
+          "allow": ["event*"],
+          "ask": ["delete_*"]
+        },
+        "max_result": 10000
+      }
+    }
+  }
+}

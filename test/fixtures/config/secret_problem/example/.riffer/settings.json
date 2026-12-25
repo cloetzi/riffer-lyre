@@ -1,0 +1,13 @@
+{
+  "model": "anthropic/claude-sonnet-4-5",
+  "mcp": {
+    "servers": {
+      "calendar": {
+        "url": "https://user:hunter2@calendar.example/mcp",
+        "headers": {
+          "Cookie": "session=hunter2"
+        }
+      }
+    }
+  }
+}

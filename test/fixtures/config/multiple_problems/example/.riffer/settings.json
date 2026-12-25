@@ -1,0 +1,13 @@
+{
+  "model": 42,
+  "mcp": {
+    "servers": {
+      "calendar": {
+        "url": "https://calendar.example/mcp",
+        "headers": {
+          "Cookie": "hunter2"
+        }
+      }
+    }
+  }
+}
