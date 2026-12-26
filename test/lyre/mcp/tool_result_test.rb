@@ -51,8 +51,32 @@ describe Lyre::Mcp::ToolResult do
       )
     end
 
-    it "says that it left out a structured result without a text" do
-      response = respond([], structuredContent: {"sum" => 3})
+    it "gives a structured result as JSON when the answer has no content" do
+      response = Lyre::Mcp::ToolResult.to_response({"structuredContent" => {"sum" => 3}}, max_result: 100)
+
+      assert_equal([false, "{\"sum\":3}"], outcome(response))
+    end
+
+    [[], [{"type" => "text", "text" => ""}]].each do |content|
+      it "gives a structured result as JSON when the content is #{content}" do
+        assert_equal("{\"sum\":3}", respond(content, structuredContent: {"sum" => 3}).content)
+      end
+    end
+
+    it "gives a structured result and says what it left out beside it" do
+      response = respond([{"type" => "image"}], structuredContent: {"sum" => 3})
+
+      assert_equal("{\"sum\":3}\n[Left out, because only text is supported: 1 image]", response.content)
+    end
+
+    it "cuts a long structured result" do
+      response = respond([], max_result: 5, structuredContent: {"sum" => 3})
+
+      assert_equal("{\"sum\n[Cut 4 of 9 characters]", response.content)
+    end
+
+    it "says that it left out a structured result that is not an object" do
+      response = respond([], structuredContent: [3])
 
       assert_equal("[Left out, because only text is supported: 1 structured content]", response.content)
     end
@@ -65,8 +89,20 @@ describe Lyre::Mcp::ToolResult do
       assert_equal([true, "no such city"], outcome(respond([text("no such city")], isError: true)))
     end
 
+    it "is an error with the structured result when the tool failed without a text" do
+      response = respond([], structuredContent: {"code" => 404}, isError: true)
+
+      assert_equal([true, "{\"code\":404}"], outcome(response))
+    end
+
     it "cuts a long error too" do
       assert_equal("abcde\n[Cut 1 of 6 characters]", respond([text("abcdef")], max_result: 5, isError: true).content)
+    end
+
+    it "is an error when a structured result can't be written as JSON" do
+      response = respond([], structuredContent: {"name" => "x\xFF"})
+
+      assert_equal([true, "The server's structured answer can't be written as JSON."], outcome(response))
     end
   end
 end
