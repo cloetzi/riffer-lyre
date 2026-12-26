@@ -18,6 +18,7 @@ class Lyre::State::Journal
     @mutex = Mutex.new
     @incoming = Lyre::State::Journal::Incoming.new
     @outgoing = Lyre::State::Journal::Outgoing.new
+    @recent = Lyre::State::Journal::Recent.new(kept: longest / 2)
     @length = 0
     Lyre::State::Lines.read(path).each { |line| apply(line) } if File.exist?(path)
   end
@@ -44,9 +45,15 @@ class Lyre::State::Journal
 
   def texts = @mutex.synchronize { @outgoing.texts }
 
-  def arrive(id)
-    @mutex.synchronize { add({type: "arrived", id:}) }
+  def arrive(id, shown)
+    @mutex.synchronize do
+      room = @outgoing.room_of(id)
+      shown.each { |part| add(Lyre::State::Journal::Recent.line_of(part.id, room, part.text)) }
+      add({type: "arrived", id:})
+    end
   end
+
+  def piece_of(id, room) = @mutex.synchronize { @recent.piece_of(id, room) }
 
   def answer(id)
     @mutex.synchronize { add({type: "answered", id:}) }
@@ -75,10 +82,11 @@ class Lyre::State::Journal
     @position = line.fetch(:position) if line.fetch(:type) == "position"
     @incoming.apply(line)
     @outgoing.apply(line)
+    @recent.apply(line)
   end
 
   def shorten
-    lines = [*@incoming.lines, *@outgoing.lines, {type: "position", position: @position}]
+    lines = [*@recent.lines, *@incoming.lines, *@outgoing.lines, {type: "position", position: @position}]
     @writes.share { Lyre::State::Lines.replace(@path, lines) }
     @length = lines.size
   end

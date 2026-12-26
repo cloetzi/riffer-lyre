@@ -38,7 +38,8 @@ describe Lyre::Daemon::Outbox do
         sender: "@owner",
         text: "Hello?",
         id:,
-        sent_at: Time.at(0)
+        sent_at: Time.at(0),
+        reply_to: nil
       )
     )
   end

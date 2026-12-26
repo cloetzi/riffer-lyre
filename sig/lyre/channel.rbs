@@ -5,7 +5,7 @@ module Lyre::Channel
       broken: ^(String problem) -> void,
       moved: ^(String position) -> void
     ) { (Message) -> void } -> void
-    def send_text: (String room, String text, id: String) -> void
+    def send_text: (String room, String text, id: String) -> Array[Shown]
     def show_typing: (String room, bool active) -> void
     def stop: () -> void
     def close: () -> void
@@ -18,6 +18,7 @@ module Lyre::Channel
     attr_reader text: String
     attr_reader id: String
     attr_reader sent_at: Time
+    attr_reader reply_to: String?
 
     def self.new: (
       channel: String,
@@ -25,8 +26,16 @@ module Lyre::Channel
       sender: String,
       text: String,
       id: String,
-      sent_at: Time
+      sent_at: Time,
+      reply_to: String?
     ) -> instance
+  end
+
+  class Shown < Data
+    attr_reader id: String
+    attr_reader text: String
+
+    def self.new: (id: String, text: String) -> instance
   end
 
   class NotSent < StandardError

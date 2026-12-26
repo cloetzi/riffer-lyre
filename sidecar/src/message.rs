@@ -13,7 +13,7 @@ use matrix_sdk::{
 #[derive(Debug, PartialEq)]
 pub enum Reading {
     Nothing,
-    Text { sender: OwnedUserId, id: OwnedEventId, sent_at_ms: u64, text: String },
+    Text { sender: OwnedUserId, id: OwnedEventId, sent_at_ms: u64, text: String, reply_to: Option<OwnedEventId> },
     Verification { sender: OwnedUserId, id: OwnedEventId },
     NotText,
     KeyMissing,
@@ -64,7 +64,11 @@ fn content(message: OriginalSyncRoomMessageEvent) -> Reading {
     if matches!(message.content.relates_to, Some(Relation::Replacement(_))) {
         return Reading::Nothing;
     }
-    let text = match message.content.msgtype {
+    let reply_to = match message.content.relates_to {
+        Some(Relation::Reply(reply)) => Some(reply.in_reply_to.event_id),
+        _ => None,
+    };
+    let body = match message.content.msgtype {
         MessageType::Text(text) => text.body,
         MessageType::Emote(emote) => emote.body,
         MessageType::Notice(_) => return Reading::Nothing,
@@ -73,12 +77,26 @@ fn content(message: OriginalSyncRoomMessageEvent) -> Reading {
         }
         _ => return Reading::NotText,
     };
+    let text = if reply_to.is_some() { without_copy(&body).to_owned() } else { body };
     Reading::Text {
         sender: message.sender,
         id: message.event_id,
         sent_at_ms: message.origin_server_ts.get().into(),
         text,
+        reply_to,
     }
+}
+
+fn without_copy(reply: &str) -> &str {
+    if !reply.starts_with("> <") && !reply.starts_with("> * <") {
+        return reply;
+    }
+    let mut rest = reply;
+    while rest.starts_with('>') {
+        let Some((_, after)) = rest.split_once('\n') else { return reply };
+        rest = after;
+    }
+    rest.strip_prefix('\n').unwrap_or(rest)
 }
 
 async fn verified(client: &Client, info: &EncryptionInfo) -> bool {

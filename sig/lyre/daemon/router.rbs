@@ -55,6 +55,8 @@ class Lyre::Daemon::Router
 
   def admit: (Lyre::Channel::Message message) -> void
 
+  def prompt_of: (Lyre::Channel::Message message) -> Lyre::Prompt
+
   def tell_skipped: (Array[Lyre::Channel::Message] messages) -> void
 
   def output_for: (Lyre::State::Journal::cause cause) -> Lyre::Daemon::RoomOutput

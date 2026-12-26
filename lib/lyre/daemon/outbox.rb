@@ -41,8 +41,6 @@ class Lyre::Daemon::Outbox
       case entry
       when Lyre::State::Journal::Outgoing::Text
         return unless settled?(entry)
-
-        @journal.arrive(entry.id)
       else
         @journal.finish(entry.cause)
       end
@@ -63,12 +61,13 @@ class Lyre::Daemon::Outbox
   end
 
   def settle(text)
-    @channel.send_text(@room, text.text, id: text.id)
+    @journal.arrive(text.id, @channel.send_text(@room, text.text, id: text.id))
     true
   rescue Lyre::Channel::NotSent
     false
   rescue Lyre::Channel::RoomGone => e
     @log.call("a text was dropped, because it can never arrive: #{e.message}")
+    @journal.arrive(text.id, [])
     true
   end
 end

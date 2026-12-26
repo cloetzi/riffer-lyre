@@ -17,6 +17,8 @@ class Lyre::State::Journal::Outgoing
 
   def texts: () -> Array[Text]
 
+  def room_of: (String id) -> String
+
   def apply: (Lyre::State::Journal::line line) -> void
 
   def lines: () -> Array[Lyre::State::Journal::line]

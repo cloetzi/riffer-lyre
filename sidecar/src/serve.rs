@@ -8,8 +8,8 @@ use matrix_sdk::{
     Client, Room, RoomState,
     deserialized_responses::{TimelineEvent, TimelineEventKind},
     ruma::{
-        OwnedRoomId, OwnedTransactionId, OwnedUserId, RoomId, events::room::encrypted::OriginalSyncRoomEncryptedEvent,
-        serde::Raw,
+        OwnedEventId, OwnedRoomId, OwnedTransactionId, OwnedUserId, RoomId,
+        events::room::encrypted::OriginalSyncRoomEncryptedEvent, serde::Raw,
     },
     sync::SyncResponse,
 };
@@ -80,7 +80,7 @@ async fn obey(client: &Client, allowed: &BTreeSet<OwnedUserId>, mut commands: Co
                 let (client, allowed, events) = (client.clone(), allowed.clone(), events.clone());
                 tokio::spawn(async move {
                     let _ = events.send(match answer(&client, &allowed, &room, &text, transaction).await {
-                        Ok(Outcome::Sent) => Event::Sent { request },
+                        Ok(Outcome::Sent(id)) => Event::Sent { request, id },
                         Ok(Outcome::RoomGone(problem)) => Event::NotSent { request, problem, room_gone: true },
                         Err(error) => Event::NotSent { request, problem: format!("{error:#}"), room_gone: false },
                     });
@@ -97,7 +97,7 @@ async fn obey(client: &Client, allowed: &BTreeSet<OwnedUserId>, mut commands: Co
 
 #[derive(Debug, PartialEq)]
 pub enum Outcome {
-    Sent,
+    Sent(OwnedEventId),
     RoomGone(String),
 }
 
@@ -122,8 +122,7 @@ pub async fn answer(
         room::leave(&room, &trouble).await?;
         return Ok(Outcome::RoomGone(format!("Lyre left the room, because {}", trouble.reason())));
     }
-    room::send(&room, text, transaction).await?;
-    Ok(Outcome::Sent)
+    Ok(Outcome::Sent(room::send(&room, text, transaction).await?))
 }
 
 #[derive(Default)]
@@ -247,10 +246,10 @@ impl Inbox {
         }
         match message::read(&self.client, event).await {
             Reading::Nothing | Reading::Verification { .. } => {}
-            Reading::Text { sender, id, sent_at_ms, text } => {
+            Reading::Text { sender, id, sent_at_ms, text, reply_to } => {
                 self.told.remove(room.room_id());
                 let room = room.room_id().to_owned();
-                self.events.send(Event::Message { room, sender, id: id.to_string(), sent_at_ms, text })?;
+                self.events.send(Event::Message { room, sender, id: id.to_string(), sent_at_ms, text, reply_to })?;
             }
             Reading::NotText => self.tell(room, event, NOT_TEXT),
             Reading::KeyMissing if since.elapsed() < KEY_WAIT => {

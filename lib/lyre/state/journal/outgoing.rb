@@ -11,6 +11,8 @@ class Lyre::State::Journal::Outgoing
 
   def texts = @texts.values
 
+  def room_of(id) = @texts.fetch(id).room
+
   def apply(line)
     case line.fetch(:type)
     when "text"

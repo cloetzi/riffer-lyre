@@ -30,8 +30,8 @@ class FakeChannel
 
   def wait_until_started = @started.pop(timeout: WAIT_SECONDS)
 
-  def say(text, room: "!home", sender: "@owner:example.org", id: "$#{@said += 1}", sent_at: Time.now)
-    @on_message.call(Lyre::Channel::Message.new(channel: "matrix", room:, sender:, text:, id:, sent_at:))
+  def say(text, room: "!home", sender: "@owner:example.org", id: "$#{@said += 1}", sent_at: Time.now, reply_to: nil)
+    @on_message.call(Lyre::Channel::Message.new(channel: "matrix", room:, sender:, text:, id:, sent_at:, reply_to:))
   end
 
   def move_to(position) = @moved.call(position)
@@ -42,6 +42,7 @@ class FakeChannel
 
     @ids << id
     @sent << [room, text]
+    [Lyre::Channel::Shown.new(id: "$shown-#{@ids.size}", text:)]
   end
 
   def refuse(count) = @refused = count

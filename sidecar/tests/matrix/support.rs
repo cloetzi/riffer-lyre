@@ -9,7 +9,7 @@ use matrix_sdk::{
     Client, Room,
     encryption::EncryptionSettings,
     ruma::{
-        DeviceId, EventId, OwnedUserId, RoomId, UserId, device_id,
+        DeviceId, EventId, OwnedEventId, OwnedUserId, RoomId, UserId, device_id,
         events::{
             AnySyncTimelineEvent,
             key::verification::VerificationMethod,
@@ -201,11 +201,15 @@ impl World {
     }
 
     pub fn messages(&mut self) -> Vec<String> {
+        self.replies().into_iter().map(|(text, _)| text).collect()
+    }
+
+    pub fn replies(&mut self) -> Vec<(String, Option<OwnedEventId>)> {
         let mut found = Vec::new();
         while let Ok(event) = self.events.try_recv() {
-            if let Event::Message { text, sender, .. } = event {
+            if let Event::Message { text, sender, reply_to, .. } = event {
                 assert_eq!(sender, owner_id());
-                found.push(text);
+                found.push((text, reply_to));
             }
         }
         found

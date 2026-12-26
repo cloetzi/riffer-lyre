@@ -1,6 +1,6 @@
 use std::{collections::BTreeSet, path::PathBuf};
 
-use matrix_sdk::ruma::{OwnedRoomId, OwnedTransactionId, OwnedUserId};
+use matrix_sdk::ruma::{OwnedEventId, OwnedRoomId, OwnedTransactionId, OwnedUserId};
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 
@@ -45,20 +45,54 @@ pub struct Emoji {
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum Event {
     PasswordNeeded,
-    IdentityLost { user: OwnedUserId },
-    SignedIn { user: OwnedUserId },
-    VerificationNeeded { user: OwnedUserId },
-    Compare { user: OwnedUserId, emoji: Vec<Emoji> },
-    Verified { user: OwnedUserId },
-    VerificationFailed { user: OwnedUserId, problem: String },
+    IdentityLost {
+        user: OwnedUserId,
+    },
+    SignedIn {
+        user: OwnedUserId,
+    },
+    VerificationNeeded {
+        user: OwnedUserId,
+    },
+    Compare {
+        user: OwnedUserId,
+        emoji: Vec<Emoji>,
+    },
+    Verified {
+        user: OwnedUserId,
+    },
+    VerificationFailed {
+        user: OwnedUserId,
+        problem: String,
+    },
     Done,
     Ready,
-    Message { room: OwnedRoomId, sender: OwnedUserId, id: String, sent_at_ms: u64, text: String },
-    Position { position: String },
-    Sent { request: u64 },
-    NotSent { request: u64, problem: String, room_gone: bool },
-    Note { text: String },
-    Failed { problem: String },
+    Message {
+        room: OwnedRoomId,
+        sender: OwnedUserId,
+        id: String,
+        sent_at_ms: u64,
+        text: String,
+        reply_to: Option<OwnedEventId>,
+    },
+    Position {
+        position: String,
+    },
+    Sent {
+        request: u64,
+        id: OwnedEventId,
+    },
+    NotSent {
+        request: u64,
+        problem: String,
+        room_gone: bool,
+    },
+    Note {
+        text: String,
+    },
+    Failed {
+        problem: String,
+    },
 }
 
 pub type Events = mpsc::UnboundedSender<Event>;

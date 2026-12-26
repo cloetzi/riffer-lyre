@@ -90,7 +90,8 @@ class Lyre::State::Journal::Incoming
       sender: line.fetch(:sender),
       text: line.fetch(:text),
       id: line.fetch(:id),
-      sent_at: time_from(line)
+      sent_at: time_from(line),
+      reply_to: line.fetch(:reply_to)
     )
   end
 

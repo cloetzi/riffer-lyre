@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use anyhow::{Context, Result, bail};
 use matrix_sdk::{
     Client, Room, RoomMemberships,
-    ruma::{OwnedTransactionId, OwnedUserId, events::room::message::RoomMessageEventContent},
+    ruma::{OwnedEventId, OwnedTransactionId, OwnedUserId, events::room::message::RoomMessageEventContent},
 };
 
 use crate::markdown;
@@ -54,14 +54,15 @@ pub async fn leave(room: &Room, trouble: &Trouble) -> Result<()> {
     room.leave().await.context("leaving a room failed")
 }
 
-pub async fn send(room: &Room, text: &str, transaction: OwnedTransactionId) -> Result<()> {
+pub async fn send(room: &Room, text: &str, transaction: OwnedTransactionId) -> Result<OwnedEventId> {
     if !encrypted(room).await? {
         bail!("the room is not encrypted");
     }
-    room.send(RoomMessageEventContent::text_html(text, markdown::to_html(text)))
+    let sent = room
+        .send(RoomMessageEventContent::text_html(text, markdown::to_html(text)))
         .with_transaction_id(transaction)
         .await?;
-    Ok(())
+    Ok(sent.response.event_id)
 }
 
 async fn encrypted(room: &Room) -> Result<bool> {
