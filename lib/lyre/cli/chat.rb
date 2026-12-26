@@ -12,7 +12,13 @@ module Lyre::CLI::Chat
       Lyre::Agent.open(profile, env:, clock: Lyre::CLI::Ask::CLOCK, allow_writable: dev) do |agent|
         err.puts("fingerprint #{agent.fingerprint}")
         episodes = state.episodes(CONVERSATION, settings: agent.episodes, fingerprint: agent.fingerprint, clock:)
-        converse(Lyre::Conversation.new(agent:, episodes:, clock:), input, Lyre::CLI::Terminal.new(out:, err:), err)
+        converse(
+          Lyre::Conversation.new(agent:, episodes:, clock:),
+          input,
+          Lyre::CLI::Terminal.new(out:, err:),
+          err,
+          clock
+        )
       end
     end
 
@@ -26,12 +32,12 @@ module Lyre::CLI::Chat
 
   private
 
-  def converse(conversation, input, output, err)
+  def converse(conversation, input, output, err, clock)
     reader = Thread.current
     broken = -> (problem) { reader.raise Lyre::Invalid, [problem] }
     actor = Lyre::Actor.new(conversation, log: -> (line) { err.puts(line) }, broken:)
     begin
-      ended = until_left(actor, output) { post_lines(actor, input, output) }
+      ended = until_left(actor, output) { post_lines(actor, input, output, clock) }
       until_left(actor, output) { actor.finish } if ended
     ensure
       actor.close
@@ -46,11 +52,11 @@ module Lyre::CLI::Chat
     false
   end
 
-  def post_lines(actor, input, output)
+  def post_lines(actor, input, output, clock)
     input.each_line(chomp: true) do |line|
       next if line.scrub.strip.empty?
 
-      actor.post(Lyre::Prompt.new(text: line, source: "owner", ref: SecureRandom.uuid_v7, said: nil), output)
+      actor.post(Lyre::TimeStamp.owner_prompt(line, sent_at: clock.call, ref: SecureRandom.uuid_v7), output)
     end
   end
 end

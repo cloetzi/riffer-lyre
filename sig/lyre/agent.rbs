@@ -10,6 +10,8 @@ class Lyre::Agent
     ?allow_writable: bool
   ) { (Lyre::Agent) -> T } -> T
 
+  def self.with_servers: [T] (Lyre::Config config, ^() -> Float clock) { (Array[Lyre::Mcp::Server]) -> T } -> T
+
   def self.connections: (Lyre::Config config) -> Hash[String, Lyre::Mcp::Connection]
 
   def initialize: (

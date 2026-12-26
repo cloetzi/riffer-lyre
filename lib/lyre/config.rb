@@ -31,7 +31,7 @@ class Lyre::Config
 
     servers, problems = resolve_servers(settings, env)
     providers, provider_problems = resolve_providers(settings, env)
-    problems += provider_problems
+    problems += provider_problems + Lyre::TimeZone.problems(settings.values_at("timezone").compact)
     raise Lyre::Invalid, problems if problems.any?
 
     new(written:, servers:, providers:, env:)
@@ -82,6 +82,8 @@ class Lyre::Config
       reasoning: own.fetch("reasoning") { settings["reasoning"] }
     )
   end
+
+  def timezone = @written.settings["timezone"]
 
   def max_steps = @written.settings.fetch("max_steps", DEFAULT_MAX_STEPS)
 

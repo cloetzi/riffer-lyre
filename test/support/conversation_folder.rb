@@ -3,6 +3,7 @@
 require "fileutils"
 require "support/profile_folder"
 require "support/scripted_provider"
+require "support/time_stamps"
 require "tmpdir"
 
 class ConversationFolder
@@ -41,7 +42,9 @@ class ConversationFolder
     Lyre::Agent.open(profile, env:, clock: Lyre::CLI::Ask::CLOCK, allow_writable: true, &)
   end
 
-  def self.texts(messages) = messages.map { |message| Riffer::Messages::Base.from_hash(message).content.strip }
+  def self.texts(messages)
+    messages.map { |message| TimeStamps.remove(Riffer::Messages::Base.from_hash(message).content).strip }
+  end
 
   def episodes(id = "room")
     by_id = sessions.list.to_h { |header| [header.id, sessions.read(header.id)] }

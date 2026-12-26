@@ -25,7 +25,9 @@ describe Lyre::History do
 
   describe ".last_said" do
     def last_said(entries, count = 6)
-      Lyre::History.last_said(entries, count).map { |entry| entry.message.fetch(:content) }
+      Lyre::History.last_said(entries, count).map { |entry|
+        entry.message.fetch(:said) { entry.message.fetch(:content) }
+      }
     end
 
     it "is empty when nothing is to be carried" do
@@ -53,13 +55,21 @@ describe Lyre::History do
       )
     end
 
-    it "takes the owner's own words and the id of their message" do
-      message = entry("owner", "[20:15] First", said: "First", ref: "$1")
+    it "takes the owner's own words, with their time, and the id of their message" do
+      message = entry("owner", "In reply to: Zero\n[Fri 2026-01-02 03:03] First", said: "First", ref: "$1")
+      carried = Lyre::TimeZone.use("Asia/Tokyo") { Lyre::History.last_said([message], 1) }
+      content = "[Fri 2026-01-02 12:04] First"
 
       assert_equal(
-        [{role: "user", content: "First", source: "owner", ref: "$1", carried: true}],
-        Lyre::History.last_said([message], 1).map(&:message)
+        [{role: "user", content:, source: "owner", ref: "$1", said: "First", carried: true}],
+        carried.map(&:message)
       )
+    end
+
+    it "puts the time in front of a message once, however often it is carried" do
+      once = Lyre::History.last_said([owner("First")], 1)
+
+      assert_equal(once, Lyre::History.last_said(once, 1))
     end
 
     it "takes a line of Lyre as something that it said, also a second time" do

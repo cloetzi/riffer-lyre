@@ -26,7 +26,7 @@ FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a63
 
 ENV LANG=C.UTF-8 BUNDLE_FROZEN=1 BUNDLE_WITHOUT=development:test
 RUN apt-get update \
-  && apt-get install --yes --no-install-recommends ca-certificates libffi8 libgmp10 libssl3t64 libyaml-0-2 zlib1g \
+  && apt-get install --yes --no-install-recommends ca-certificates libffi8 libgmp10 libssl3t64 libyaml-0-2 tzdata zlib1g \
   && rm -r /var/lib/apt/lists/* \
   && install --directory --mode=700 --owner=10001 --group=10001 /state
 COPY --from=gems /usr/local /usr/local

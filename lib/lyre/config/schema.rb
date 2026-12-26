@@ -86,6 +86,11 @@ module Lyre::Config::Schema
     known ? nil : "must be one of #{REASONING_LEVELS.map(&:inspect).join(", ")}"
   end
 
+  TIME_ZONE_CHECK = lambda do |value|
+    known = value.is_a?(String) && Lyre::TimeZone::FORM.match?(value)
+    known ? nil : "must be the name of a time zone, such as \"America/New_York\""
+  end
+
   URL_CHECK = lambda do |value|
     value.is_a?(String) && http_url?(value) ? nil : "must be an \"http://\" or \"https://\" URL"
   end
@@ -152,6 +157,7 @@ module Lyre::Config::Schema
       "model" => Leaf.new(check: MODEL_CHECK, required: true),
       "reasoning" => Leaf.new(check: REASONING_CHECK),
       "models" => Branch.new(children: ROLES.to_h { |role| [role, ROLE] }),
+      "timezone" => Leaf.new(check: TIME_ZONE_CHECK),
       "max_steps" => Leaf.new(check: POSITIVE_INTEGER_CHECK),
       "episodes" => Branch.new(
         children: {

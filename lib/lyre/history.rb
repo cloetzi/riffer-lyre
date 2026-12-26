@@ -48,7 +48,13 @@ module Lyre::History
     content = saved[:said] || message.content
     return if content.strip.empty?
 
-    copy({role: message.role.to_s, content:, **saved.slice(:source, :ref, :job)}, recorded_at)
+    origin = saved.slice(:source, :ref, :job)
+    if origin.fetch(:source) == "owner"
+      origin = {**origin, said: content}
+      content = Lyre::TimeStamp.add(content, Time.new(recorded_at.to_s))
+    end
+
+    copy({role: message.role.to_s, content:, **origin}, recorded_at)
   end
 
   def copy(message, recorded_at)

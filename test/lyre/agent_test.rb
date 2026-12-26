@@ -215,6 +215,15 @@ describe Lyre::Agent do
       Riffer::Providers::Repository.unregister("local")
     end
 
+    it "tells the model the date in the time zone of the profile" do
+      dates = %w[Pacific/Kiritimati Pacific/Pago_Pago].map do |timezone|
+        write_settings("timezone" => timezone)
+        text_sent[/\d{4}-\d\d-\d\d/]
+      end
+
+      refute_equal(*dates)
+    end
+
     it "keeps the skills from before an edit" do
       write_settings
       profile.write_skill("greet", body: "Say hello.")

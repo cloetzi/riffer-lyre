@@ -1,0 +1,5 @@
+module Lyre::TimeStamp
+  def self.owner_prompt: (String text, sent_at: Time, ref: String?) -> Lyre::Prompt
+
+  def self.add: (String text, Time time) -> String
+end

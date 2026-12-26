@@ -50,6 +50,7 @@ module Lyre::Config::Schema
 
   MODEL_CHECK: ^(json) -> String?
   REASONING_CHECK: ^(json) -> String?
+  TIME_ZONE_CHECK: ^(json) -> String?
   URL_CHECK: ^(json) -> String?
   HEADER_NAME_CHECK: ^(String) -> String?
   HEADER_VALUE_CHECK: ^(json) -> String?
