@@ -1,6 +1,7 @@
 class Lyre::State
   MIGRATIONS: Array[Lyre::State::Upgrade::migration]
 
+  @path: String
   @runtime: String
   @writes: Lyre::State::WriteLock
 
@@ -28,6 +29,8 @@ class Lyre::State
   ) -> Lyre::State::Episodes
 
   def journal: (String channel) -> Lyre::State::Journal
+
+  def learned: (clock: ^() -> Time) -> Lyre::State::Learned
 
   private
 

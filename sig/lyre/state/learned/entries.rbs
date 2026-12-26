@@ -1,0 +1,25 @@
+module Lyre::State::Learned::Entries
+  extend ::Lyre::State::Learned::Entries
+end
+
+module Lyre::State::Learned::Entries
+  BLANK_LINES: Regexp
+
+  def parse: (String file, String content) -> Array[String]
+
+  def render: (Array[String] entries) -> String
+
+  def differences: (String file, Array[String] before, Array[String] after) -> Array[Lyre::State::Learned::Edit]
+
+  def tidy: (Lyre::State::Learned::Edit edit) -> Lyre::State::Learned::Edit
+
+  def apply: (Array[String] entries, Lyre::State::Learned::Edit edit) -> (Array[String] | Lyre::State::Learned::Refused)
+
+  def over_limit: (String file, Array[String] before, Array[String] after, Integer? max_chars) -> Lyre::State::Learned::Refused?
+
+  private
+
+  def memory?: (String file) -> bool
+
+  def refuse: (String reason) -> Lyre::State::Learned::Refused
+end

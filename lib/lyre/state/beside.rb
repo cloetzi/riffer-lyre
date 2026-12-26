@@ -8,4 +8,6 @@ class Lyre::State::Beside
   end
 
   def hold_writes = @writes.alone { yield(@path) }
+
+  def learned(clock:) = Lyre::State::Learned.new(File.join(@path, "learned"), @writes, clock:)
 end

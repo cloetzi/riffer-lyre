@@ -1,0 +1,17 @@
+class Lyre::State::Learned::Change < Data
+  attr_reader id: Integer
+  attr_reader at: String
+  attr_reader source: String
+  attr_reader episode: String?
+  attr_reader undoes: Integer?
+  attr_reader edits: Array[Lyre::State::Learned::Edit]
+
+  def self.new: (
+    id: Integer,
+    at: String,
+    source: String,
+    episode: String?,
+    undoes: Integer?,
+    edits: Array[Lyre::State::Learned::Edit]
+  ) -> instance
+end

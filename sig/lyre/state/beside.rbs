@@ -5,4 +5,6 @@ class Lyre::State::Beside
   def initialize: (String path, Lyre::State::WriteLock writes) -> void
 
   def hold_writes: [T] () { (String path) -> T } -> T
+
+  def learned: (clock: ^() -> Time) -> Lyre::State::Learned
 end

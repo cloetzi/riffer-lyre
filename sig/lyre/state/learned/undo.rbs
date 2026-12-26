@@ -1,0 +1,19 @@
+module Lyre::State::Learned::Undo
+  extend ::Lyre::State::Learned::Undo
+end
+
+module Lyre::State::Learned::Undo
+  type change = Lyre::State::Learned::Change
+
+  def refusal: (Array[change] changes, Integer id) -> String?
+
+  def edits: (Array[Lyre::State::Learned::Edit] made) -> Array[Lyre::State::Learned::Edit]
+
+  private
+
+  def in_the_way?: (Array[change] changes, change made, change change) -> bool
+
+  def standing?: (Array[change] changes, change change) -> bool
+
+  def same_text?: (Lyre::State::Learned::Edit edit, Lyre::State::Learned::Edit other) -> bool
+end

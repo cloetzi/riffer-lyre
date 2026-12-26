@@ -1,0 +1,38 @@
+class Lyre::State::Learned
+  USER: String
+  MEMORY: String
+  MEMORY_FILES: Array[String]
+  NAMED_FILES: Regexp
+  OWNER: String
+  FRACTION_DIGITS: Integer
+
+  @files: Lyre::State::Learned::Files
+  @writes: Lyre::State::WriteLock
+  @clock: ^() -> Time
+
+  def self.note: (String episode) -> String
+
+  def self.skill: (String name) -> String
+
+  def initialize: (String dir, Lyre::State::WriteLock writes, clock: ^() -> Time) -> void
+
+  def entries: (String file) -> Array[String]
+
+  def changes: () -> Array[Change]
+
+  def change: (Array[Edit] edits, source: String, episode: String?, max_chars: Integer) -> (Change | Refused)
+
+  def undo: (Integer id, source: String) -> (Change | Refused)
+
+  private
+
+  def saved_entries: (String file) -> Array[String]
+
+  def notice: (Array[String] files) -> void
+
+  def make: (Array[Edit] edits, source: String, episode: String?, undoes: Integer?, max_chars: Integer?) -> (Change | Refused)
+
+  def apply: (Hash[String, Array[String]] before, Array[Edit] edits) -> (Hash[String, Array[String]] | Refused)
+
+  def build: (Array[Edit] edits, source: String, episode: String?, undoes: Integer?) -> Change
+end
