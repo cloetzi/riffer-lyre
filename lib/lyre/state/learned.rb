@@ -19,6 +19,8 @@ class Lyre::State::Learned
     freeze
   end
 
+  def files = MEMORY_FILES + @files.names.grep(NAMED_FILES).sort
+
   def entries(file)
     @writes.alone do
       notice([file])

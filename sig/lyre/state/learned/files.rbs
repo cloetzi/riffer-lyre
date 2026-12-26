@@ -7,6 +7,8 @@ class Lyre::State::Learned::Files
 
   def initialize: (String dir) -> void
 
+  def names: () -> Array[String]
+
   def read: (String file) -> String
 
   def known: (String file) -> String

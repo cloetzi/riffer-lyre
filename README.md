@@ -227,7 +227,7 @@ On the day the clocks go forward, a run in the hour that is left out doesn't tak
 
 In `lyre chat` and `lyre serve`, the model can keep a lasting fact for every later conversation, such as "I'm vegetarian, by the way". Lyre tells you about each change in one line of its own, `Noted: …` or `Removed: …`, and the model can't leave that out. A change needs a quote from the same chat, and Lyre checks that it was said there: by you for a fact about you, by you or the model for anything else. A web page or another tool result can't be quoted.
 
-The facts are in the state folder, one paragraph each, in `learned/memory/USER.md` (about you) and `learned/memory/MEMORY.md` (the rest). You can edit both by hand. All rooms share them, and the model gets them at the start of an episode. `learned/log.jsonl` lists every change.
+The facts are in the state folder, one paragraph each, in `learned/memory/USER.md` (about you) and `learned/memory/MEMORY.md` (the rest). You can edit both by hand. All rooms share them, and the model gets them at the start of an episode. [`lyre learned`](#see-what-lyre-learned) shows them and every change, and takes a change back.
 
 ```json
 "learning": { "memory": "auto" },
@@ -236,7 +236,7 @@ The facts are in the state folder, one paragraph each, in `learned/memory/USER.m
 
 With `"memory": "off"`, or with the `memory` extension disabled, Lyre neither reads nor writes these files. `max_chars` is the most that each of them may hold; when one is full, the model has to shorten or remove something first.
 
-Eight commands work on a profile. From a checkout of this repository, run them as `exe/lyre`:
+Nine commands work on a profile or its state folder. From a checkout of this repository, run them as `exe/lyre`:
 
 | Command        | What it does                                           |
 | -------------- | ------------------------------------------------------ |
@@ -248,6 +248,7 @@ Eight commands work on a profile. From a checkout of this repository, run them a
 | `lyre serve`   | Connects chat apps to conversations, as a daemon       |
 | `lyre backup`  | Writes the state and the profile to one encrypted file |
 | `lyre restore` | Fills an empty state folder from a backup              |
+| `lyre learned` | Shows and takes back what Lyre learned                 |
 
 ## Check a profile
 
@@ -445,6 +446,24 @@ After each turn, one line of JSON goes to the standard output. It never holds th
 | 2           | The command was used wrongly, or the folder does not exist |
 | 130         | Ctrl-C ended Lyre before it had started                    |
 
+## See what Lyre learned
+
+```sh
+lyre learned --state /state
+lyre learned --state /state log
+lyre learned --state /state undo 12
+```
+
+The first form shows everything that Lyre has learned, each with the day and the number of its last change. `log` lists the changes, the newest first: the number, the time, who made it, and the text before and after. `owner` stands for you, also when you edited a file by hand. `undo` takes one change back. That is a change too, so it can be undone in turn. When a later change has touched the same text, Lyre refuses and names that change.
+
+The command needs no profile and works while Lyre runs. A conversation notices an undo when its next episode starts.
+
+| Exit status | Meaning                                                                                 |
+| ----------- | --------------------------------------------------------------------------------------- |
+| 0           | The command did what you asked                                                          |
+| 1           | It could not, for the reason on the error output, such as a later change in the way     |
+| 2           | The command was used wrongly                                                            |
+
 ## Back up
 
 ```sh
@@ -537,7 +556,7 @@ docker compose run --rm -T lyre restore --state /state /profiles/example < lyre.
    docker compose up --detach
    ```
 
-`docker compose logs` shows what Lyre reports. The other commands work in the container too, but only one Lyre can use the state volume at a time: run `docker compose stop` before `lyre login` or `lyre chat`. Only [`lyre backup`](#back-up) works beside a running Lyre.
+`docker compose logs` shows what Lyre reports. The other commands work in the container too, but only one Lyre can use the state volume at a time: run `docker compose stop` before `lyre login` or `lyre chat`. Only [`lyre backup`](#back-up) and [`lyre learned`](#see-what-lyre-learned) work beside a running Lyre.
 
 ## Development
 

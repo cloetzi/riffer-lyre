@@ -16,6 +16,8 @@ class Lyre::State::Learned
 
   def initialize: (String dir, Lyre::State::WriteLock writes, clock: ^() -> Time) -> void
 
+  def files: () -> Array[String]
+
   def entries: (String file) -> Array[String]
 
   def changes: () -> Array[Change]

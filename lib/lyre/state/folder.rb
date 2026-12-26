@@ -11,7 +11,7 @@ module Lyre::State::Folder
   LOCK = "lock"
 
   def refusal(path, profile:, stat: -> (existing) { File.stat(existing) })
-    if inside_settings?(path, profile)
+    if profile && inside_settings?(path, profile)
       return "the state folder cannot be inside the profile or #{Lyre::Profile::SHARED}, " \
         "because Lyre may not write to them"
     end

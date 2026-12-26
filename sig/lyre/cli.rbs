@@ -4,6 +4,7 @@ end
 
 module Lyre::CLI
   USAGE: String
+  CHANGE: Regexp
 
   def start: (
     Array[String] arguments,
@@ -18,6 +19,8 @@ module Lyre::CLI
   def check: (Array[String] arguments, out: IO, err: IO, env: Hash[String, String]) -> Integer
 
   def config: (Array[String] arguments, out: IO, err: IO, env: Hash[String, String], ?now: Time) -> Integer
+
+  def learned: (Array[String] arguments, out: IO, err: IO) -> Integer
 
   def ask: (Array[String] arguments, out: IO, err: IO, env: Hash[String, String]) -> Integer
 
