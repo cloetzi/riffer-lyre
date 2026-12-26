@@ -30,6 +30,8 @@ class Lyre::State::Journal::Incoming
 
   def known?(id) = @known.include?(id) || @entries.key?(id)
 
+  def any_known? = @known.any?
+
   def apply(line)
     case line.fetch(:type)
     when "received"

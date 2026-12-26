@@ -69,7 +69,7 @@ class Lyre::State::Journal
 
   def move_to(position)
     @mutex.synchronize do
-      add({type: "position", position:})
+      add({type: "position", position:}) if position != @position || @incoming.any_known?
       shorten if @length > @longest
     end
   end

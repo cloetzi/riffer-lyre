@@ -72,6 +72,21 @@ describe Lyre::State::Journal do
     assert_equal([true, false, "s1"], [before, reopened.known?("$1"), reopened.position])
   end
 
+  it "writes the same position only once" do
+    200.times { journal.move_to("s1") }
+
+    assert_equal([1, "s1"], [File.readlines(path).size, reopened.position])
+  end
+
+  it "moves past a message also when the position stays the same" do
+    journal.move_to("s1")
+    journal.receive(received("$1"))
+    journal.finish("$1")
+    journal.move_to("s1")
+
+    refute(reopened.known?("$1"))
+  end
+
   it "finds what a reply is about, whoever wrote it, also after it got long" do
     fill
     journal.finish("$1")
