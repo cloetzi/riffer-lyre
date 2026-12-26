@@ -8,6 +8,7 @@ class Lyre::Config
   Written = Data.define(:settings, :sources, :fingerprint)
   CheckResult = Data.define(:problems, :variables)
 
+  DEFAULT_MAX_STEPS = 50
   DEFAULT_TIMEOUT = 60
   DEFAULT_MAX_RESULT = 50_000
 
@@ -20,6 +21,7 @@ class Lyre::Config
     new(
       model: settings.fetch("model"),
       reasoning: settings["reasoning"],
+      max_steps: settings.fetch("max_steps", DEFAULT_MAX_STEPS),
       disabled_extensions: settings.dig("extensions", "disabled") || [],
       servers: servers,
       settings: settings,
@@ -40,12 +42,13 @@ class Lyre::Config
     CheckResult.new(problems: problems, variables: problems.any? ? [] : referenced_variables(merged.settings))
   end
 
-  # @dynamic model, reasoning, disabled_extensions, servers, settings, sources, fingerprint
-  attr_reader :model, :reasoning, :disabled_extensions, :servers, :settings, :sources, :fingerprint
+  # @dynamic model, reasoning, max_steps, disabled_extensions, servers, settings, sources, fingerprint
+  attr_reader :model, :reasoning, :max_steps, :disabled_extensions, :servers, :settings, :sources, :fingerprint
 
-  def initialize(model:, reasoning:, disabled_extensions:, servers:, settings:, sources:, fingerprint:)
+  def initialize(model:, reasoning:, max_steps:, disabled_extensions:, servers:, settings:, sources:, fingerprint:)
     @model = model
     @reasoning = reasoning
+    @max_steps = max_steps
     @disabled_extensions = disabled_extensions
     @servers = servers
     @settings = settings

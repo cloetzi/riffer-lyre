@@ -90,6 +90,8 @@ lyre ask --dev profiles/example "What is on my calendar tomorrow?"
 
 Every environment variable that the settings need must be set, and so must the key of the model's provider, such as `ANTHROPIC_API_KEY`. A tool listed under `ask` is never called, because there is no way to approve it yet. Ctrl-C cancels the question.
 
+A turn stops after 50 steps, where a step is one request to the model, and `lyre ask` then says that the answer is not complete. Set `max_steps` in the settings to change the limit.
+
 | Exit status | Meaning                                                                                              |
 | ----------- | ---------------------------------------------------------------------------------------------------- |
 | 0           | The model answered                                                                                   |
