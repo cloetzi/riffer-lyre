@@ -26,10 +26,13 @@ class Lyre::Mcp::Connection
 
   HTTP_TIMEOUT_MARGIN: Float
 
+  @secrets: Array[String]
   @client: _Client
   @transport: _Transport
 
-  def initialize: (url: String, timeout: Integer | Float, ?headers: Hash[String, String]) -> void
+  attr_reader secrets: Array[String]
+
+  def initialize: (url: String, timeout: Integer | Float, ?headers: Hash[String, String], ?secrets: Array[String]) -> void
 
   def connect: () -> void
 

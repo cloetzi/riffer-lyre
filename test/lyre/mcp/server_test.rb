@@ -110,6 +110,88 @@ describe Lyre::Mcp::Server do
     end
   end
 
+  describe "with secrets" do
+    let(:secret) { "s3/cr et+é" }
+    let(:encoded) { "s3%2Fcr%20et%2B%C3%A9" }
+    let(:in_query) { "s3%2Fcr+et%2B%C3%A9" }
+    let(:traces) { %w[s3 header-key] }
+
+    def connect_with_secrets(server)
+      connection = Lyre::Mcp::Connection.new(
+        url: "#{server.url}/#{encoded}?api_key=#{encoded}",
+        timeout: 5,
+        headers: {"X-Key" => "header-key"},
+        secrets: [secret, "header-key"]
+      )
+      Lyre::Mcp::Server.connect_all({"calendar" => connection}, clock:, connect_seconds: 5)
+    end
+
+    def refuse(message:, data: nil)
+      -> (request) { McpTestServer.json_rpc(request, error: {code: -32_602, message:, data:}) }
+    end
+
+    def refused_without_traces?(text)
+      text.include?("Connection refused") && traces.none? { |trace| text.include?(trace) }
+    end
+
+    it "sends the secrets in the path and in a parameter" do
+      server = run_server
+      connect_with_secrets(server)
+
+      assert_equal([["/mcp/#{encoded}", "api_key=#{in_query}"]], server.targets.uniq)
+    end
+
+    it "does not print them when the connection is refused" do
+      dead = run_server
+      kill(dead)
+      _connected, problems = connect_with_secrets(dead)
+
+      assert(refused_without_traces?(problems.join))
+    end
+
+    it "puts [secret] in their place when connecting answers with a status 500" do
+      server = run_server(answers: {"tools/list" => status(500)})
+      _connected, problems = connect_with_secrets(server)
+
+      assert_equal(
+        [
+          "MCP server \"calendar\" could not be connected, so its tools are missing: the server responded with " \
+            "status 500 for POST #{server.url}/[secret]?api_key=[secret]"
+        ],
+        problems
+      )
+    end
+
+    it "puts [secret] in their place when a call answers with a status 500" do
+      server = run_server(answers: {"tools/call" => status(500)})
+      text = greet(connect_with_secrets(server).first.fetch(0))
+
+      assert_match(%r{status 500 for POST #{server.url}/\[secret\]\?api_key=\[secret\]\z}, text)
+    end
+
+    it "does not print them when the connection for a call is refused" do
+      server = run_server
+      connected = connect_with_secrets(server).first.fetch(0)
+      kill(server)
+
+      assert(refused_without_traces?(greet(connected)))
+    end
+
+    it "puts [secret] in their place when a JSON-RPC error repeats them" do
+      answer = refuse(message: "no user #{secret}", data: "/mcp/#{encoded} with header-key")
+      connected = connect_with_secrets(run_server(answers: {"tools/call" => answer})).first.fetch(0)
+
+      assert_equal("no user [secret]: /mcp/[secret] with [secret]", greet(connected))
+    end
+
+    it "leaves no part of a secret where a long message is cut" do
+      answer = refuse(message: "#{"x" * 298}#{secret}")
+      connected = connect_with_secrets(run_server(answers: {"tools/call" => answer})).first.fetch(0)
+
+      assert_equal("#{"x" * 298}[s", greet(connected))
+    end
+  end
+
   describe ".one_line" do
     it "replaces bytes that are not valid text" do
       assert_equal("a\u{FFFD}b", Lyre::Mcp::Server.one_line("a\xFFb"))

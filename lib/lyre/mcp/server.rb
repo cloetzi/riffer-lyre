@@ -24,7 +24,7 @@ class Lyre::Mcp::Server
     MCP::Client::ServerError,
     MCP::Client::PaginationLimitError,
     Timeout::Error => e
-    [nil, "MCP server \"#{name}\" could not be connected, so its tools are missing: #{reason(e)}"]
+    [nil, "MCP server \"#{name}\" could not be connected, so its tools are missing: #{reason(e, connection.secrets)}"]
   end
 
   private_class_method :start
@@ -33,9 +33,9 @@ class Lyre::Mcp::Server
     Timeout.timeout(seconds, nil, "no answer within #{seconds} seconds", &)
   end
 
-  def self.reason(error)
+  def self.reason(error, secrets)
     cause = error.original_error if error.is_a?(MCP::Client::RequestHandlerError)
-    one_line((cause || error).message)
+    one_line(Lyre::Mcp::Redaction.call((cause || error).message, secrets))
   end
 
   def self.one_line(text)
@@ -67,12 +67,13 @@ class Lyre::Mcp::Server
     result
   rescue MCP::Client::ServerError => e
     resume
-    error(Lyre::Mcp::Server.one_line([e.message, e.data].grep(String).join(": ")))
+    text = [e.message, e.data].grep(String).join(": ")
+    error(Lyre::Mcp::Server.one_line(Lyre::Mcp::Redaction.call(text, @connection.secrets)))
   rescue MCP::Client::InputRequiredError
     resume
     error("The tool asks for user input, which is not supported.")
   rescue MCP::Client::RequestHandlerError, MCP::Client::ValidationError, Timeout::Error => e
-    message = failure_message(Lyre::Mcp::Server.reason(e), sent: @connected)
+    message = failure_message(Lyre::Mcp::Server.reason(e, @connection.secrets), sent: @connected)
     pause
     error(message)
   end

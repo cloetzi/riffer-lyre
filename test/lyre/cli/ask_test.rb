@@ -124,6 +124,28 @@ describe Lyre::CLI::Ask do
       assert_includes(text_sent, "Plans a week")
     end
 
+    it "never prints or tells the model a key that a server takes in its url" do
+      failing = McpTestServer.modern(answers: {"tools/call" => -> (_request) { [500, {}, []] }}) do |mcp|
+        mcp.define_tool(name: "greet", description: "Greets", input_schema: {type: "object"}) { nil }
+      end
+
+      running << failing
+      server = {
+        "url" => "#{failing.url}/${key}?api_key=${key}",
+        "auth" => {"key" => ["GREETER_KEY"]},
+        "tools" => {"allow" => ["greet"]}
+      }
+      write_settings(servers: {"greeter" => server, "broken" => {**server, "url" => "http://127.0.0.1:9/${key}"}})
+      provider = ScriptedProvider.answer_with({tool_calls: [greeting]}, {content: "Sorry."})
+      printed = ask(env: {**ScriptedProvider::ENVIRONMENT, "GREETER_KEY" => "hunter2"}).drop(1).join
+      told = provider.calls.last.fetch(:messages).filter_map { |message| message[:content] }.join
+
+      assert_equal(
+        [true, false],
+        [told.include?("#{failing.url}/[secret]?api_key=[secret]"), (printed + told).include?("hunter2")]
+      )
+    end
+
     it "prints a problem with the settings and returns 1" do
       write_settings(
         servers: {

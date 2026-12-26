@@ -41,6 +41,7 @@ class McpTestServer
     @transport = MCP::Server::Transports::StreamableHTTPTransport.new(mcp, **transport_options)
     @answers = answers
     @requests = []
+    @targets = []
     @mutex = Mutex.new
     @puma = Puma::Server.new(self, nil, log_writer: Puma::LogWriter.null)
     @port = @puma.add_tcp_listener("127.0.0.1", port).addr[1]
@@ -53,11 +54,19 @@ class McpTestServer
     @mutex.synchronize { @requests.dup }
   end
 
+  def targets
+    @mutex.synchronize { @targets.dup }
+  end
+
   def call(env)
     payload = env["rack.input"].read
     body = JSON.parse(payload) unless payload.empty?
     request = Request.new(verb: env["REQUEST_METHOD"], headers: headers(env), body:)
-    @mutex.synchronize { @requests << request }
+    @mutex.synchronize do
+      @requests << request
+      @targets << env.values_at("PATH_INFO", "QUERY_STRING")
+    end
+
     answer = @answers[body ? body["method"] : request.verb]
     return answer.call(request) if answer
 

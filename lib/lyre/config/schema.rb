@@ -127,7 +127,7 @@ module Lyre::Config::Schema
   def http_url?(value)
     return false unless value.match?(HTTP_SCHEME)
 
-    !URI.parse(value).host.to_s.empty?
+    !URI.parse(value.gsub(Lyre::Config::Secrets::PLACEHOLDER, "1")).host.to_s.empty?
   rescue URI::InvalidURIError
     false
   end

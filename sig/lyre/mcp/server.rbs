@@ -23,7 +23,7 @@ class Lyre::Mcp::Server
 
   def self.within: [T] (Integer | Float seconds) { (Integer | Float) -> T } -> T
 
-  def self.reason: (StandardError error) -> String
+  def self.reason: (StandardError error, Array[String] secrets) -> String
 
   def self.one_line: (String text) -> String
 

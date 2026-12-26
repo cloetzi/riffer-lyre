@@ -4,7 +4,11 @@ class Lyre::Mcp::Connection
   STOP_CHECK_SECONDS = 0.05
   HTTP_TIMEOUT_MARGIN = 1.1
 
-  def initialize(url:, timeout:, headers: {})
+  # @dynamic secrets
+  attr_reader :secrets
+
+  def initialize(url:, timeout:, headers: {}, secrets: [])
+    @secrets = secrets
     http_timeout = timeout * HTTP_TIMEOUT_MARGIN
     transport = MCP::Client::HTTP.new(url:, headers:, max_reconnection_wait: http_timeout) do |http|
       http.options.timeout = http_timeout
