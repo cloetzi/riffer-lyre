@@ -2,7 +2,7 @@
 
 class Lyre::State::Journal
   Text = Data.define(:text, :last)
-  Entry = Data.define(:message, :prompt, :texts)
+  Entry = Data.define(:message, :prompt, :texts, :answered)
 
   LONGEST = 1000
 
@@ -41,6 +41,17 @@ class Lyre::State::Journal
 
   def texts(id) = @mutex.synchronize { @entries.fetch(id).texts }
 
+  def answer(id)
+    @mutex.synchronize { add({type: "answered", id:}) }
+  end
+
+  def answered?(id)
+    @mutex.synchronize do
+      entry = @entries.fetch(id)
+      entry.answered || entry.texts.any?(&:last)
+    end
+  end
+
   def finish(id)
     @mutex.synchronize { add({type: "done", id:}) }
   end
@@ -69,6 +80,8 @@ class Lyre::State::Journal
     when "text"
       text = Text.new(text: line.fetch(:text), last: line.fetch(:last))
       change(line) { |entry| entry.with(texts: [*entry.texts, text]) }
+    when "answered"
+      change(line) { |entry| entry.with(answered: true) }
     when "done"
       @entries.delete(line.fetch(:id))
     else
@@ -87,7 +100,7 @@ class Lyre::State::Journal
       sent_at: Time.at(0, line.fetch(:sent_at_ms), :millisecond)
     )
     @known << message.id
-    @entries[message.id] = Entry.new(message:, prompt: nil, texts: [])
+    @entries[message.id] = Entry.new(message:, prompt: nil, texts: [], answered: false)
   end
 
   def change(line)
@@ -108,7 +121,12 @@ class Lyre::State::Journal
     id = entry.message.id
     prompt = entry.prompt
     texts = entry.texts.map { |text| {type: "text", id:, text: text.text, last: text.last} }
-    [received(entry.message), ({type: "started", id:, prompt:} if prompt), *texts].compact
+    [
+      received(entry.message),
+      ({type: "started", id:, prompt:} if prompt),
+      *texts,
+      ({type: "answered", id:} if entry.answered)
+    ].compact
   end
 
   def received(message)

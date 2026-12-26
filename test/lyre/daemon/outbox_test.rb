@@ -1,0 +1,140 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "support/fake_channel"
+require "tmpdir"
+
+describe Lyre::Daemon::Outbox do
+  let(:dir) { Dir.mktmpdir }
+  let(:channel) { FakeChannel.new }
+  let(:journal) { Lyre::State::Journal.new(File.join(dir, "matrix.jsonl")) }
+  let(:log) { [] }
+  let(:broken) { Queue.new }
+  let(:outbox) { open_outbox }
+
+  before { %w[$1 $2].each { |id| receive(id) } }
+
+  after do
+    outbox.close
+    FileUtils.remove_entry(dir)
+  end
+
+  def open_outbox(channel: self.channel(), room: "!home", first_pause: 0.01)
+    Lyre::Daemon::Outbox.new(
+      channel,
+      journal,
+      room:,
+      log: log.method(:<<),
+      broken: broken.method(:<<).to_proc,
+      first_pause:
+    )
+  end
+
+  def receive(id)
+    journal.receive(
+      Lyre::Channel::Message.new(
+        channel: "matrix",
+        room: "!home",
+        sender: "@owner",
+        text: "Hello?",
+        id:,
+        sent_at: Time.at(0)
+      )
+    )
+  end
+
+  def open_messages = journal.entries.map { |entry| entry.message.id }
+
+  describe "#send_text" do
+    it "sends the texts in their order, each with its own id" do
+      outbox.send_text("$1", 0, "One")
+      outbox.send_text("$1", 1, "Two")
+
+      assert_equal([[%w[!home One], %w[!home Two]], ["$1-0", "$1-1"]], [channel.take(2), channel.ids])
+    end
+
+    it "sends a text again until it arrives, before a newer one, and logs that once" do
+      channel.refuse(3)
+      outbox.send_text("$1", 0, "Old")
+      outbox.send_text("$2", 0, "New")
+
+      assert_equal(
+        [[%w[!home Old], %w[!home New]], ["a text was not sent; trying again until it is"]],
+        [channel.take(2), log]
+      )
+    end
+
+    it "holds up no other room" do
+      unreachable = FakeChannel.new.tap { |channel| channel.refuse(100) }
+      stuck = open_outbox(channel: unreachable, room: "!work")
+      stuck.send_text("$1", 0, "One")
+      outbox.send_text("$2", 0, "Two")
+
+      assert_equal([%w[!home Two]], channel.take(1))
+    ensure
+      stuck.close
+    end
+  end
+
+  describe "#finish" do
+    it "keeps a message until its texts have arrived" do
+      channel.refuse(1)
+      seen = []
+      journal = self.journal()
+      channel.define_singleton_method(:send_text) do |room, text, id:|
+        seen << journal.entries.size
+        super(room, text, id:)
+      end
+
+      outbox.send_text("$1", 0, "One")
+      outbox.finish("$1")
+      channel.take(1)
+      outbox.close
+
+      assert_equal([[2, 2], ["$2"]], [seen, open_messages])
+    end
+
+    it "tells when the message can't be noted as done" do
+      journal.define_singleton_method(:finish) { |_id| raise Errno::ENOSPC }
+      outbox.finish("$1")
+
+      assert_equal("sending to a room: ended by Errno::ENOSPC", broken.pop(timeout: FakeChannel::WAIT_SECONDS))
+    end
+  end
+
+  describe "#close" do
+    it "sends what is still waiting" do
+      outbox.send_text("$1", 0, "One")
+      outbox.finish("$1")
+      outbox.close
+
+      assert_equal([[%w[!home One]], ["$2"]], [channel.rest, open_messages])
+    end
+
+    it "keeps a message whose text can't be sent, without waiting for the next try" do
+      channel.refuse(100)
+      waiting = open_outbox(first_pause: 60)
+      waiting.send_text("$1", 0, "One")
+      waiting.finish("$1")
+      sleep(0.01) until log.any?
+      waiting.close
+
+      assert_equal(["$1", "$2"], open_messages)
+    end
+
+    it "gives up on a text that takes too long" do
+      begun = Queue.new
+      channel.define_singleton_method(:send_text) do |*, **|
+        begun << true
+        sleep
+      end
+
+      outbox.send_text("$1", 0, "One")
+      outbox.finish("$1")
+      begun.pop(timeout: FakeChannel::WAIT_SECONDS)
+      outbox.close(seconds: 0.01)
+
+      assert_equal(["$1", "$2"], open_messages)
+    end
+  end
+end

@@ -30,6 +30,7 @@ describe Lyre::State::Journal do
     journal.start("$1", "Hello")
     journal.write("$1", "Let me look.", last: false)
     journal.write("$1", "Noon.", last: true)
+    journal.answer("$1")
   end
 
   it "is empty at first" do
@@ -41,7 +42,7 @@ describe Lyre::State::Journal do
     texts = [text("Let me look.", last: false), text("Noon.", last: true)]
 
     assert_equal(
-      [[Lyre::State::Journal::Entry.new(message: received("$1"), prompt: "Hello", texts:)], texts],
+      [[Lyre::State::Journal::Entry.new(message: received("$1"), prompt: "Hello", texts:, answered: true)], texts],
       [reopened.entries, reopened.texts("$1")]
     )
   end
@@ -50,6 +51,15 @@ describe Lyre::State::Journal do
     journal.receive(received("$1"))
 
     assert_equal([0, 1], Array.new(2) { journal.write("$1", "Text", last: false) })
+  end
+
+  it "knows whether a message is answered, with a last text or without any" do
+    %w[$1 $2 $3].each { |id| journal.receive(received(id)) }
+    journal.write("$1", "Let me look.", last: false)
+    journal.write("$2", "Noon.", last: true)
+    journal.answer("$3")
+
+    assert_equal([false, true, true], %w[$1 $2 $3].map { |id| journal.answered?(id) })
   end
 
   it "knows a finished message until the position has moved past it" do
@@ -76,6 +86,6 @@ describe Lyre::State::Journal do
     journal.move_to("s1")
     journal.finish("$2")
 
-    assert_equal([7, journal.entries, "s1"], [File.readlines(path).size, reopened.entries, reopened.position])
+    assert_equal([8, journal.entries, "s1"], [File.readlines(path).size, reopened.entries, reopened.position])
   end
 end

@@ -4,9 +4,6 @@ class Lyre::Channel::Matrix
   ENDED = "the Matrix program ended by itself"
   FAILED = "reading from the Matrix program failed"
 
-  class NotSent < StandardError
-  end
-
   def self.open(settings, folder:, env:, log:)
     new(settings.name, log:) { |position|
       Lyre::Channel::Matrix::Sidecar.start("serve", settings, folder:, env:, position:)
@@ -62,7 +59,7 @@ class Lyre::Channel::Matrix
   def send_part(room, text, transaction)
     answer = Thread::Queue.new
     request = @mutex.synchronize do
-      raise NotSent, @ended if @ended
+      raise Lyre::Channel::NotSent, @ended if @ended
 
       @requests += 1
       @waiting[@requests] = answer
@@ -71,7 +68,7 @@ class Lyre::Channel::Matrix
 
     write({"command" => "send", "request" => request, "room" => room, "text" => text, "transaction" => transaction})
     problem = answer.pop
-    raise NotSent, problem if problem
+    raise Lyre::Channel::NotSent, problem if problem
   end
 
   def read(sidecar, connected, broken, moved, on_message)

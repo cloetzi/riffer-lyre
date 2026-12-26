@@ -182,7 +182,7 @@ class Lyre::Actor
 
   def recover_interrupted(entry)
     output = entry.output
-    return if failure_of { output.send_again }
+    output.send_again
     return finish_output(output) if output.answered?
 
     @failed = entry.prompt

@@ -1,0 +1,51 @@
+class Lyre::Daemon::Outbox
+  class Text < Data
+    attr_reader id: String
+    attr_reader number: Integer
+    attr_reader text: String
+
+    def self.new: (id: String, number: Integer, text: String) -> instance
+  end
+
+  class End < Data
+    attr_reader id: String
+
+    def self.new: (id: String) -> instance
+  end
+
+  FIRST_PAUSE: Integer
+  LONGEST_PAUSE: Integer
+  CLOSE_SECONDS: Integer
+
+  @channel: Lyre::Channel::_Channel
+  @journal: Lyre::State::Journal
+  @room: String
+  @log: ^(String) -> void
+  @first_pause: Integer | Float
+  @entries: Thread::Queue[Text | End]
+  @closing: Thread::Queue[bot]
+  @worker: Thread
+
+  def initialize: (
+    Lyre::Channel::_Channel channel,
+    Lyre::State::Journal journal,
+    room: String,
+    log: ^(String) -> void,
+    broken: ^(String problem) -> void,
+    ?first_pause: Integer | Float
+  ) -> void
+
+  def send_text: (String id, Integer number, String text) -> void
+
+  def finish: (String id) -> void
+
+  def close: (?seconds: Integer | Float) -> void
+
+  private
+
+  def work: () -> void
+
+  def delivered?: (Text text) -> bool
+
+  def sent?: (Text text) -> bool
+end

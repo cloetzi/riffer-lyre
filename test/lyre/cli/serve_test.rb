@@ -236,6 +236,40 @@ describe Lyre::CLI::Serve do
       end
     end
 
+    it "sends an answer until it arrives, before a later one, without running its turn again" do
+      ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
+      sent = []
+      serve do
+        channel.refuse(1)
+        channel.say("First", id: "$1")
+        channel.say("retry", id: "$2")
+        sent = channel.take(2)
+      end
+
+      assert_equal(
+        [[["!home", "One."], ["!home", "Two."]], ["$1-0", "$2-0"], "a text was not sent; trying again until it is"],
+        [sent, channel.ids, err.string.lines(chomp: true).last]
+      )
+    end
+
+    it "sends an answer after a restart that was not sent before Lyre closed" do
+      ScriptedProvider.answer_with({content: "One."})
+      unreachable = FakeChannel.new.tap { |channel| channel.refuse(100) }
+      running = Thread.new { call(channel: unreachable) }
+      unreachable.wait_until_started
+      unreachable.say("First", id: "$1")
+      sleep(0.01) until err.string.include?("not sent")
+      Process.kill("TERM", Process.pid)
+      running.value
+      sent = []
+      serve do
+        channel.move_to("s1")
+        sent = channel.take(1)
+      end
+
+      assert_equal([[["!home", "One."]], []], [sent, channel.rest])
+    end
+
     it "answers a message after a restart that it had not noted when it was killed" do
       noted = kill_when do |channel|
         channel.define_singleton_method(:say) { |*, **| Process.kill("KILL", Process.pid) }
@@ -266,7 +300,7 @@ describe Lyre::CLI::Serve do
 
       assert_equal(
         [%w[received started text], [["!home", "Hello."]], ["$1-0"]],
-        [noted, sent_after_restart, channel.ids]
+        [noted.first(3), sent_after_restart, channel.ids]
       )
     end
 

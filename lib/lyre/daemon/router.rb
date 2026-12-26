@@ -11,6 +11,7 @@ class Lyre::Daemon::Router
     @log = log
     @start_actor = start_actor
     @actors = {}
+    @outboxes = {}
     @skipped = []
     @recovered = false
   end
@@ -25,6 +26,7 @@ class Lyre::Daemon::Router
 
   def close
     @actors.values.map { |actor| Thread.new { actor.close } }.each(&:join)
+    @outboxes.values.map { |outbox| Thread.new { outbox.close } }.each(&:join)
     @channel.close
   end
 
@@ -57,7 +59,7 @@ class Lyre::Daemon::Router
       message = entry.message
       if !@allowed.include?(message.sender)
         @journal.finish(message.id)
-      elsif entry.prompt || entry.texts.any?
+      elsif entry.prompt || entry.texts.any? || entry.answered
         actor_of(message.room).resume(entry.prompt, output_for(message))
       else
         admit(message)
@@ -84,7 +86,14 @@ class Lyre::Daemon::Router
     )
   end
 
-  def output_for(message) = Lyre::Daemon::RoomOutput.new(@channel, @journal, room: message.room, id: message.id)
+  def output_for(message)
+    room = message.room
+    Lyre::Daemon::RoomOutput.new(@channel, @journal, outbox_of(room), room:, id: message.id)
+  end
+
+  def outbox_of(room)
+    @outboxes[room] ||= Lyre::Daemon::Outbox.new(@channel, @journal, room:, log: @log, broken: @broken)
+  end
 
   def actor_of(room) = @actors[room] ||= @start_actor.call(room, @broken)
 end

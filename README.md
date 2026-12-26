@@ -255,7 +255,7 @@ A restart loses no message, whether it was planned or a crash:
 
 For this, Lyre notes each message in the state folder, in `runtime/journals/`, until it is done.
 
-Lyre doesn't start with a problem in the profile, a profile it could write to (unless you pass `--dev`), a channel that can't connect, or a state folder that another Lyre uses. It opens no port. When the homeserver goes away later, Lyre keeps trying to reach it. When the Matrix program ends or the homeserver signs Lyre out, Lyre closes and returns 1, so run it under something that starts it again, such as Docker or systemd.
+Lyre doesn't start with a problem in the profile, a profile it could write to (unless you pass `--dev`), a channel that can't connect, or a state folder that another Lyre uses. It opens no port. When the homeserver goes away later, Lyre keeps trying to reach it, and sends each finished answer again until it arrives, before newer ones in that room. When the Matrix program ends or the homeserver signs Lyre out, Lyre closes and returns 1, so run it under something that starts it again, such as Docker or systemd.
 
 On TERM or Ctrl-C it takes no more messages and gives running answers 20 seconds to finish. The messages that were still waiting, and an answer that took longer, are dealt with after the next start, as above. Give it 35 seconds before you kill it: Docker waits only 10 by default.
 

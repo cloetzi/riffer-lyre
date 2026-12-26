@@ -28,4 +28,7 @@ module Lyre::Channel
       sent_at: Time
     ) -> instance
   end
+
+  class NotSent < StandardError
+  end
 end

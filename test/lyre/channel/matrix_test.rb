@@ -135,7 +135,7 @@ describe Lyre::Channel::Matrix do
       broken.pop(timeout: 5)
 
       assert_raises_with_message(
-        Lyre::Channel::Matrix::NotSent,
+        Lyre::Channel::NotSent,
         "channel matrix: the Matrix program ended by itself"
       ) { channel.send_text("!home", "Hello", id: "$1-0") }
     end
@@ -144,7 +144,7 @@ describe Lyre::Channel::Matrix do
       start
       sidecar.on_write { sidecar.finish }
 
-      assert_raises(Lyre::Channel::Matrix::NotSent) { channel.send_text("!home", "Hello", id: "$1-0") }
+      assert_raises(Lyre::Channel::NotSent) { channel.send_text("!home", "Hello", id: "$1-0") }
     end
 
     it "raises when a message that can't be noted ends the reading before it has answered" do
@@ -153,7 +153,7 @@ describe Lyre::Channel::Matrix do
       sidecar.on_write { sidecar.report(incoming("Hello")) }
 
       assert_raises_with_message(
-        Lyre::Channel::Matrix::NotSent,
+        Lyre::Channel::NotSent,
         "channel matrix: reading from the Matrix program failed: Errno::ENOSPC"
       ) { channel.send_text("!home", "Hello", id: "$1-0") }
     end
@@ -162,7 +162,7 @@ describe Lyre::Channel::Matrix do
       start
       answer_sends("no such room")
 
-      assert_raises_with_message(Lyre::Channel::Matrix::NotSent, "no such room") {
+      assert_raises_with_message(Lyre::Channel::NotSent, "no such room") {
         channel.send_text("!home", "Hello", id: "$1-0")
       }
     end

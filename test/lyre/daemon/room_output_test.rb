@@ -8,7 +8,10 @@ describe Lyre::Daemon::RoomOutput do
   let(:dir) { Dir.mktmpdir }
   let(:channel) { FakeChannel.new }
   let(:journal) { Lyre::State::Journal.new(File.join(dir, "matrix.jsonl")) }
-  let(:output) { Lyre::Daemon::RoomOutput.new(channel, journal, room: "!home", id: "$1") }
+  let(:outbox) {
+    Lyre::Daemon::Outbox.new(channel, journal, room: "!home", log: -> (_line) { }, broken: -> (_problem) { })
+  }
+  let(:output) { Lyre::Daemon::RoomOutput.new(channel, journal, outbox, room: "!home", id: "$1") }
 
   before do
     journal.receive(
@@ -23,12 +26,16 @@ describe Lyre::Daemon::RoomOutput do
     )
   end
 
-  after { FileUtils.remove_entry(dir) }
+  after do
+    outbox.close
+    FileUtils.remove_entry(dir)
+  end
 
   def entry = journal.entries.first
 
-  def fail_to_send
-    channel.define_singleton_method(:send_text) { |_room, _text, id:| raise IOError, id }
+  def sent
+    outbox.close
+    channel.rest
   end
 
   def ignore_failure
@@ -62,7 +69,7 @@ describe Lyre::Daemon::RoomOutput do
       ["", " \n"].each { |piece| output.text(piece) }
       output.end_text
 
-      assert_empty(channel.rest)
+      assert_empty(sent)
     end
 
     it "sends the pieces of each text as one message to the room, each with its own id" do
@@ -71,13 +78,13 @@ describe Lyre::Daemon::RoomOutput do
       output.text("Bye.")
       output.end_text
 
-      assert_equal([[["!home", "It is noon."], ["!home", "Bye."]], ["$1-0", "$1-1"]], [channel.rest, channel.ids])
+      assert_equal([[["!home", "It is noon."], ["!home", "Bye."]], ["$1-0", "$1-1"]], [sent, channel.ids])
     end
 
     it "notes a text before it is sent" do
-      fail_to_send
+      channel.refuse(1)
       output.text("It is noon.")
-      ignore_failure { output.end_text }
+      output.end_text
 
       assert_equal([Lyre::State::Journal::Text.new(text: "It is noon.", last: false)], entry.texts)
     end
@@ -88,7 +95,7 @@ describe Lyre::Daemon::RoomOutput do
       output.text("It is noon.")
       output.end_answer
 
-      assert_equal([[["!home", "It is noon."]], true], [channel.rest, output.answered?])
+      assert_equal([[["!home", "It is noon."]], true], [sent, output.answered?])
     end
   end
 
@@ -96,7 +103,7 @@ describe Lyre::Daemon::RoomOutput do
     it "sends the line to the room" do
       output.notice("No tools.")
 
-      assert_equal([[["!home", "No tools."]], false], [channel.rest, output.answered?])
+      assert_equal([[["!home", "No tools."]], false], [sent, output.answered?])
     end
   end
 
@@ -104,7 +111,7 @@ describe Lyre::Daemon::RoomOutput do
     it "sends the line to the room and notes that it is the last one" do
       output.last_notice("Stopped.")
 
-      assert_equal([[["!home", "Stopped."]], true], [channel.rest, output.answered?])
+      assert_equal([[["!home", "Stopped."]], true], [sent, output.answered?])
     end
   end
 
@@ -113,32 +120,26 @@ describe Lyre::Daemon::RoomOutput do
       journal.write("$1", "Let me look.", last: false)
       output.send_again
 
-      assert_equal([[["!home", "Let me look."]], ["$1-0"]], [channel.rest, channel.ids])
-    end
-
-    it "leaves out what follows the last text, which says that sending it failed" do
-      journal.write("$1", "It is noon.", last: true)
-      journal.write("$1", "The answer failed", last: true)
-      output.send_again
-
-      assert_equal([["!home", "It is noon."]], channel.rest)
+      assert_equal([[["!home", "Let me look."]], ["$1-0"]], [sent, channel.ids])
     end
   end
 
   describe "#done" do
-    it "keeps a message whose last text was not sent, so that a restart sends it" do
-      fail_to_send
-      ignore_failure { output.last_notice("Stopped.") }
-      output.done
-
-      refute_nil(entry)
-    end
-
-    it "forgets a message that is answered" do
+    it "forgets a message whose texts have arrived" do
       output.last_notice("Stopped.")
       output.done
+      outbox.close
 
       assert_nil(entry)
+    end
+
+    it "notes that a message is answered whose texts have not arrived, also when none is the last one" do
+      channel.refuse(100)
+      output.notice("No tools.")
+      output.done
+      outbox.close
+
+      assert(entry.answered)
     end
   end
 end

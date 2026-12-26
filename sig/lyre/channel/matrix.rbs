@@ -2,9 +2,6 @@ class Lyre::Channel::Matrix
   ENDED: String
   FAILED: String
 
-  class NotSent < StandardError
-  end
-
   @name: String
   @log: ^(String) -> void
   @start_sidecar: ^(String? position) -> Lyre::Channel::Matrix::Sidecar
