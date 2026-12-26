@@ -3,8 +3,10 @@
 require "securerandom"
 
 class Lyre::SideTurn
-  def initialize(agent, clock:, on_turn:, &carried)
+  def initialize(agent, sessions:, learned:, clock:, on_turn:, &carried)
     @agent = agent
+    @sessions = sessions
+    @learned = learned
     @clock = clock
     @on_turn = on_turn
     @carried = carried
@@ -37,13 +39,24 @@ class Lyre::SideTurn
   private
 
   def build_runtime(room)
-    snapshot = Lyre::State::Transcript.snapshot(SecureRandom.uuid_v7, @carried.call(room))
-    runtime = @agent.build_runtime(host: Riffer::Rig::Hosts::Null.new, snapshot:)
+    id = SecureRandom.uuid_v7
+    snapshot = Lyre::State::Transcript.snapshot(id, @carried.call(room))
+    runtime = @agent.build_runtime(host: Riffer::Rig::Hosts::Null.new, episode: unsaved_episode(id), snapshot:)
     runtime.on_message do |message|
       yield(message)
       runtime.cancel if @cancelled
     end
 
     @runtime = runtime
+  end
+
+  def unsaved_episode(id)
+    Lyre::Extensions::Episode.new(
+      id:,
+      sessions: @sessions,
+      learned: @learned,
+      source: -> { "job" },
+      tell: -> (_line) { }
+    )
   end
 end

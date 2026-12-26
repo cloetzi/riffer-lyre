@@ -1,0 +1,16 @@
+module Lyre::Memory::Facts
+  extend ::Lyre::Memory::Facts
+end
+
+module Lyre::Memory::Facts
+  HEADINGS: Hash[String, String]
+  PREAMBLE: String
+
+  def show: (Lyre::State::Learned learned) -> String
+
+  def shown_at_start: (Array[Riffer::Messages::Base] messages) -> String?
+
+  private
+
+  def bullet: (String entry) -> String
+end

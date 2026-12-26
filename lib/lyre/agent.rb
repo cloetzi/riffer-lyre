@@ -72,23 +72,25 @@ class Lyre::Agent
     offer.down.values + offer.left_out
   end
 
-  def build_runtime(host:, role: Lyre::Config::CHAT, mcp: self.mcp(), also: [], snapshot: nil)
+  def build_runtime(host:, role: Lyre::Config::CHAT, mcp: self.mcp(), episode: nil, also: [], snapshot: nil)
     Lyre::Runtime.build(
       model(role),
       max_steps: @config.max_steps,
       cwd: @cwd,
-      extensions: extensions(mcp) + also,
+      extensions: extensions(mcp, episode) + also,
       host:,
       env: @config.env,
       snapshot:
     )
   end
 
-  def rebuild_runtime(runtime, mcp:, also: [])
-    runtime.rebuild(extensions: extensions(mcp) + also, settings: {})
+  def rebuild_runtime(runtime, mcp:, episode:, also: [])
+    runtime.rebuild(extensions: extensions(mcp, episode) + also, settings: {})
   end
 
   private
 
-  def extensions(mcp) = @config.extensions.values.map { |extension| extension.build(mcp) }
+  def extensions(mcp, episode)
+    @config.extensions.values.filter_map { |extension| extension.build(mcp, episode) }
+  end
 end

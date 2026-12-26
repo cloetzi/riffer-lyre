@@ -35,7 +35,10 @@ describe "scheduled jobs" do
       quiet, chat = jobs.partition(&:quiet).map { |some| Lyre::Schedule::Timetable.new(some, last_runs) }
       routers = {}
       side_turn = lambda do |_channel|
-        Lyre::SideTurn.new(agent, clock:, on_turn: -> (*) { }) { |room| conversations.episodes(room).carried }
+        Lyre::SideTurn
+          .new(agent, sessions: folder.sessions, learned: folder.learned, clock:, on_turn: -> (*) { }) { |room|
+            conversations.episodes(room).carried
+          }
       end
 
       quiet_jobs = Lyre::Daemon::QuietJobs.new(quiet, last_runs, routers, clock:, log:, &side_turn)
@@ -49,7 +52,12 @@ describe "scheduled jobs" do
           clock:,
           log:
         ) { |room, broken|
-          conversation = Lyre::Conversation.new(agent:, episodes: conversations.episodes(room), clock:)
+          conversation = Lyre::Conversation.new(
+            agent:,
+            episodes: conversations.episodes(room),
+            learned: folder.learned,
+            clock:
+          )
           Lyre::Actor.new(conversation, background: @background, log:, broken:)
         }
       routers["matrix"] = router

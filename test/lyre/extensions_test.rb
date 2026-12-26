@@ -8,7 +8,7 @@ describe Lyre::Extensions do
 
   after { folder.remove }
 
-  def load(*disabled) = Lyre::Extensions.load(Lyre::Profile.new(folder.path), disabled:)
+  def load(*disabled) = Lyre::Extensions.load(Lyre::Profile.new(folder.path), {}, disabled:)
 
   describe ".load" do
     before do
@@ -19,7 +19,7 @@ describe Lyre::Extensions do
     it "reads no files of disabled extensions" do
       loaded, problems = load("persona", "skills")
 
-      assert_equal([["mcp"], []], [loaded.keys, problems])
+      assert_equal([%w[mcp memory], []], [loaded.keys, problems])
     end
 
     it "returns the problems of all extensions together" do

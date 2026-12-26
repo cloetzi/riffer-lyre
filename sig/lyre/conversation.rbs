@@ -5,6 +5,8 @@ class Lyre::Conversation
 
   @agent: Lyre::Agent
   @episodes: Lyre::State::Episodes
+  @learned: Lyre::State::Learned
+  @output: NotedOutput
   @clock: ^() -> Time
   @on_turn: ^(Array[Riffer::Messages::Base], Symbol?, Float) -> void
   @messages: Array[Riffer::Messages::Base]
@@ -22,6 +24,7 @@ class Lyre::Conversation
   def initialize: (
     agent: Lyre::Agent,
     episodes: Lyre::State::Episodes,
+    learned: Lyre::State::Learned,
     clock: ^() -> Time,
     ?on_turn: ^(Array[Riffer::Messages::Base] messages, Symbol? stop_reason, Float seconds) -> void
   ) -> void
@@ -79,4 +82,6 @@ class Lyre::Conversation
     Array[Lyre::State::Entries::entry] entries,
     Lyre::Extensions::Mcp::Offer mcp
   ) -> Riffer::Rig::Runtime
+
+  def offered: (String id) -> Lyre::Extensions::Episode
 end

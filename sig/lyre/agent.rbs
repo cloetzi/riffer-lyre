@@ -42,6 +42,7 @@ class Lyre::Agent
     host: Riffer::Rig::Hosts::_Host,
     ?role: String,
     ?mcp: Lyre::Extensions::Mcp::Offer,
+    ?episode: Lyre::Extensions::Episode?,
     ?also: Array[Riffer::Rig::Extension],
     ?snapshot: Hash[Symbol, untyped]?
   ) -> Riffer::Rig::Runtime
@@ -49,10 +50,11 @@ class Lyre::Agent
   def rebuild_runtime: (
     Riffer::Rig::Runtime runtime,
     mcp: Lyre::Extensions::Mcp::Offer,
+    episode: Lyre::Extensions::Episode,
     ?also: Array[Riffer::Rig::Extension]
   ) -> void
 
   private
 
-  def extensions: (Lyre::Extensions::Mcp::Offer mcp) -> Array[Riffer::Rig::Extension]
+  def extensions: (Lyre::Extensions::Mcp::Offer mcp, Lyre::Extensions::Episode? episode) -> Array[Riffer::Rig::Extension]
 end

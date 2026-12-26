@@ -116,7 +116,7 @@ class Lyre::Config
 
     settings = merged.settings
     disabled = settings.dig("extensions", "disabled") || []
-    extensions, extension_problems = Lyre::Extensions.load(profile, disabled:)
+    extensions, extension_problems = Lyre::Extensions.load(profile, settings, disabled:)
     schedule, schedule_problems = load_schedule(profile, settings)
     [merged, extensions, schedule, extension_problems + schedule_problems]
   end

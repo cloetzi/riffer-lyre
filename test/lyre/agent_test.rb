@@ -304,7 +304,7 @@ describe Lyre::Agent do
       open_agent do |agent|
         runtime = build_runtime(agent)
         runtime.ask("Hello?")
-        agent.rebuild_runtime(runtime, mcp: agent.mcp.with(extension:))
+        agent.rebuild_runtime(runtime, mcp: agent.mcp.with(extension:), episode: nil)
         runtime.ask("Bye?")
       end
 

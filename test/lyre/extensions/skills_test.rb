@@ -9,7 +9,7 @@ describe Lyre::Extensions::Skills do
 
     after { folder.remove }
 
-    def load = Lyre::Extensions::Skills.load(Lyre::Profile.new(folder.path))
+    def load = Lyre::Extensions::Skills.load(Lyre::Profile.new(folder.path), {})
 
     it "returns the problems of the skills" do
       folder.write_skill("weekly", name: "weekly-plan")
@@ -20,7 +20,7 @@ describe Lyre::Extensions::Skills do
     it "builds the extension from the skills that it read" do
       folder.write_skill("greet")
       loaded, problems = load
-      registrar = loaded.build(Lyre::Extensions::Mcp.call([], [])).trial({})
+      registrar = loaded.build(Lyre::Extensions::Mcp.call([], []), nil).trial({})
 
       assert_equal(
         [["greet"], ["greet"], []],

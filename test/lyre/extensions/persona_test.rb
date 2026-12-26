@@ -9,7 +9,7 @@ describe Lyre::Extensions::Persona do
 
     after { folder.remove }
 
-    def load = Lyre::Extensions::Persona.load(Lyre::Profile.new(folder.path))
+    def load = Lyre::Extensions::Persona.load(Lyre::Profile.new(folder.path), {})
 
     it "returns the problems of the file" do
       folder.delete("AGENTS.md")
@@ -21,7 +21,7 @@ describe Lyre::Extensions::Persona do
       folder.write("AGENTS.md", "Be terse.")
       loaded, problems = load
       folder.write("AGENTS.md", "Be verbose.")
-      registrar = loaded.build(Lyre::Extensions::Mcp.call([], [])).trial({})
+      registrar = loaded.build(Lyre::Extensions::Mcp.call([], []), nil).trial({})
 
       assert_equal(
         [{"persona" => "Be terse."}, "Be terse.", []],

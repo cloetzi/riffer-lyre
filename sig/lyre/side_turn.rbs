@@ -1,5 +1,7 @@
 class Lyre::SideTurn
   @agent: Lyre::Agent
+  @sessions: Lyre::State::Sessions
+  @learned: Lyre::State::Learned
   @clock: ^() -> Time
   @on_turn: ^(Array[Riffer::Messages::Base], Symbol?, Float) -> void
   @carried: ^(String room) -> Array[Riffer::Rig::Stores::MessageEntry]
@@ -8,6 +10,8 @@ class Lyre::SideTurn
 
   def initialize: (
     Lyre::Agent agent,
+    sessions: Lyre::State::Sessions,
+    learned: Lyre::State::Learned,
     clock: ^() -> Time,
     on_turn: ^(Array[Riffer::Messages::Base] messages, Symbol? stop_reason, Float seconds) -> void
   ) { (String room) -> Array[Riffer::Rig::Stores::MessageEntry] } -> void
@@ -19,4 +23,6 @@ class Lyre::SideTurn
   private
 
   def build_runtime: (String room) { (Riffer::Messages::Base message) -> void } -> Riffer::Rig::Runtime
+
+  def unsaved_episode: (String id) -> Lyre::Extensions::Episode
 end

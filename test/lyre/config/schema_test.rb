@@ -288,6 +288,15 @@ describe Lyre::Config::Schema do
       assert_empty(check_provider(provider, *provider.keys))
     end
 
+    it "reports a learning.memory that is no known way to learn" do
+      settings = {"model" => "mock/model", "learning" => {"memory" => "ask"}}
+
+      assert_equal(
+        ["#{path}: \"learning.memory\" must be one of \"auto\", \"off\""],
+        check(settings, sources_for("model", "learning.memory"))
+      )
+    end
+
     it "reports an extensions.disabled that is not an array" do
       settings = {"model" => "mock/model", "extensions" => {"disabled" => "skills"}}
 
@@ -505,6 +514,8 @@ describe Lyre::Config::Schema do
         "timezone" => "America/New_York",
         "max_steps" => 20,
         "episodes" => {"idle_hours" => 0.5, "carry_messages" => 0},
+        "learning" => {"memory" => "off"},
+        "memory" => {"max_chars" => 2000},
         "extensions" => {"disabled" => %w[mcp skills]},
         "channels" => {"matrix" => MatrixSettings::WRITTEN},
         "mcp" => {
@@ -531,6 +542,8 @@ describe Lyre::Config::Schema do
         "max_steps",
         "episodes.idle_hours",
         "episodes.carry_messages",
+        "learning.memory",
+        "memory.max_chars",
         "extensions.disabled",
         "channels.matrix.homeserver",
         "channels.matrix.user",

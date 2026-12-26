@@ -10,5 +10,5 @@ class Lyre::Extensions::Loaded
     freeze
   end
 
-  def build(offer) = @build.call(offer)
+  def build(mcp, episode) = @build.call(mcp, episode)
 end
