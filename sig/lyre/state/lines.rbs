@@ -7,6 +7,8 @@ module Lyre::State::Lines
 
   def append: (String path, Hash[Symbol, untyped] value, create: bool) -> void
 
+  def replace: (String path, Array[Hash[Symbol, untyped]] values) -> void
+
   def read: (String path) -> Enumerator::Lazy[Hash[Symbol, untyped], void]
 
   private

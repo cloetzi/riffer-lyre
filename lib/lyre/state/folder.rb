@@ -6,6 +6,7 @@ module Lyre::State::Folder
   extend self
 
   PRIVATE = 0o700
+  PRIVATE_FILE = 0o600
   OTHERS = 0o077
   LOCK = "lock"
 
@@ -30,8 +31,18 @@ module Lyre::State::Folder
     path
   end
 
+  def replace_file(path, content)
+    unfinished = "#{path}.new"
+    File.open(unfinished, "wb", PRIVATE_FILE) do |file|
+      file.write(content)
+      file.fsync
+    end
+
+    File.rename(unfinished, path)
+  end
+
   def lock(path)
-    file = File.new(File.join(path, LOCK), File::RDWR | File::CREAT, 0o600)
+    file = File.new(File.join(path, LOCK), File::RDWR | File::CREAT, PRIVATE_FILE)
     return file if file.flock(File::LOCK_EX | File::LOCK_NB)
 
     file.close

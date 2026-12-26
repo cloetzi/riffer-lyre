@@ -1,3 +1,5 @@
 module Lyre::Extensions::Skills
+  def self.load: (Lyre::Profile profile) -> [Lyre::Extensions::Loaded, Array[String]]
+
   def self.call: (Lyre::Skills skills) -> Riffer::Rig::Extension
 end

@@ -7,7 +7,7 @@ describe Lyre::Config::Report do
 
   def lines(settings, sources, env: {})
     Lyre::Config::Report.lines(
-      Lyre::Config::Written.new(settings:, sources:, instructions: Lyre::Instructions::NONE, fingerprint: "3f1c"),
+      Lyre::Config::Written.new(settings:, sources:, extensions: {}, fingerprint: "3f1c"),
       env:
     )
   end

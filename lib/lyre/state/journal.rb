@@ -110,10 +110,7 @@ class Lyre::State::Journal
 
   def shorten
     lines = @entries.values.flat_map { |entry| lines_of(entry) } + [{type: "position", position: @position}]
-    shorter = "#{@path}.new"
-    File.write(shorter, "")
-    lines.each { |line| Lyre::State::Lines.append(shorter, line, create: false) }
-    File.rename(shorter, @path)
+    Lyre::State::Lines.replace(@path, lines)
     @length = lines.size
   end
 

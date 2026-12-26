@@ -25,6 +25,8 @@ use crate::{
 
 const CONNECT: Duration = Duration::from_secs(20);
 const WAIT: Duration = Duration::from_secs(30);
+const WAIT_UNSETTLED: Duration = Duration::from_secs(5);
+const ROOM_WAIT: Duration = Duration::from_secs(600);
 const KEY_WAIT: Duration = Duration::from_secs(120);
 const TYPING_AGAIN: Duration = Duration::from_millis(3500);
 
@@ -59,7 +61,7 @@ pub async fn run(settings: Settings, commands: Commands, events: Events) -> Resu
             if inbox.settled() {
                 events.send(Event::Position { position: response.next_batch.clone() })?;
             }
-            response = sync.next(WAIT).await?;
+            response = sync.next(if inbox.settled() { WAIT } else { WAIT_UNSETTLED }).await?;
         }
     };
     tokio::select! {
@@ -135,17 +137,24 @@ struct Late {
     since: Instant,
 }
 
+struct Unchecked {
+    events: Vec<TimelineEvent>,
+    since: Instant,
+    noted: bool,
+}
+
 pub struct Inbox {
     client: Client,
     allowed: BTreeSet<OwnedUserId>,
     events: Events,
     late: Vec<Late>,
+    unchecked: BTreeMap<OwnedRoomId, Unchecked>,
     told: BTreeSet<OwnedRoomId>,
 }
 
 impl Inbox {
     pub fn new(client: Client, allowed: BTreeSet<OwnedUserId>, events: Events) -> Self {
-        Self { client, allowed, events, late: Vec::new(), told: BTreeSet::new() }
+        Self { client, allowed, events, late: Vec::new(), unchecked: BTreeMap::new(), told: BTreeSet::new() }
     }
 
     pub async fn take(&mut self, response: &SyncResponse) -> Result<()> {
@@ -156,33 +165,51 @@ impl Inbox {
             self.take_late(late).await?;
         }
         for (id, update) in &response.rooms.joined {
-            let Some(room) = self.client.get_room(id).filter(|room| room.state() == RoomState::Joined) else {
-                continue;
-            };
-            if self.leaves(&room).await? {
-                continue;
-            }
-            for event in &update.timeline.events {
-                self.take_event(&room, event, Instant::now()).await?;
+            let since = Instant::now();
+            let unchecked = self.unchecked.entry(id.clone()).or_insert_with(|| Unchecked {
+                events: Vec::new(),
+                since,
+                noted: false,
+            });
+            unchecked.events.extend(update.timeline.events.iter().cloned());
+        }
+        for (id, unchecked) in std::mem::take(&mut self.unchecked) {
+            if let Some(room) = self.client.get_room(&id).filter(|room| room.state() == RoomState::Joined) {
+                self.take_room(room, unchecked).await?;
             }
         }
         Ok(())
     }
 
     pub fn settled(&self) -> bool {
-        self.late.is_empty()
+        self.late.is_empty() && self.unchecked.is_empty()
     }
 
-    async fn leaves(&self, room: &Room) -> Result<bool> {
-        let left = match room::trouble(room, &self.allowed).await {
-            Ok(None) => return Ok(false),
-            Ok(Some(trouble)) => {
-                room::leave(room, &trouble).await.map(|()| format!("left a room, because {}", trouble.reason()))
+    async fn take_room(&mut self, room: Room, mut unchecked: Unchecked) -> Result<()> {
+        let text = match room::trouble(&room, &self.allowed).await {
+            Ok(None) => {
+                for event in &unchecked.events {
+                    self.take_event(&room, event, Instant::now()).await?;
+                }
+                return Ok(());
             }
-            Err(error) => Err(error),
+            Ok(Some(trouble)) => match room::leave(&room, &trouble).await {
+                Ok(()) => format!("left a room, because {}", trouble.reason()),
+                Err(error) => format!("ignored a room: {error:#}"),
+            },
+            Err(error) if unchecked.since.elapsed() < ROOM_WAIT => {
+                if !unchecked.noted {
+                    let text = format!("a room could not be checked, so its messages wait: {error:#}");
+                    self.events.send(Event::Note { text })?;
+                }
+                unchecked.noted = true;
+                self.unchecked.insert(room.room_id().to_owned(), unchecked);
+                return Ok(());
+            }
+            Err(error) => format!("ignored messages in a room that could not be checked: {error:#}"),
         };
-        self.events.send(Event::Note { text: left.unwrap_or_else(|error| format!("ignored a room: {error:#}")) })?;
-        Ok(true)
+        self.events.send(Event::Note { text })?;
+        Ok(())
     }
 
     async fn take_late(&mut self, late: Late) -> Result<()> {

@@ -106,9 +106,19 @@ impl World {
     }
 
     pub async fn members(&self, client: &Client, members: &[&UserId], encrypted: bool) {
+        let _members = self.answer_members(members).await;
+        self.enter(client, members, encrypted).await;
+        client.get_room(the_room()).unwrap().sync_members().await.unwrap();
+    }
+
+    pub async fn answer_members(&self, members: &[&UserId]) -> MockGuard {
         let factory = EventFactory::new().room(the_room()).sender(owner_id());
         let list = members.iter().map(|id| factory.member(*id).membership(MembershipState::Join).into_raw()).collect();
-        let _members = self.server.mock_get_members().ok(list).mount_as_scoped().await;
+        self.server.mock_get_members().ok(list).mount_as_scoped().await
+    }
+
+    pub async fn enter(&self, client: &Client, members: &[&UserId], encrypted: bool) {
+        let factory = EventFactory::new().room(the_room()).sender(owner_id());
         let mut room = JoinedRoomBuilder::new(the_room());
         for id in members {
             room = room.add_state_event(factory.member(*id).membership(MembershipState::Join));
@@ -124,7 +134,6 @@ impl World {
                 sync.add_joined_room(room);
             })
             .await;
-        client.get_room(the_room()).unwrap().sync_members().await.unwrap();
     }
 
     pub async fn room(&self) {

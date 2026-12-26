@@ -1,0 +1,26 @@
+module Lyre::State::Upgrade
+  extend ::Lyre::State::Upgrade
+end
+
+module Lyre::State::Upgrade
+  type migration = Hash[String, ^(Array[Hash[Symbol, untyped]] lines) -> Array[Hash[Symbol, untyped]]]
+
+  FIRST: Integer
+  FILE: String
+  UNFINISHED: String
+  NUMBER: Regexp
+
+  def call: (String dir, Array[migration] migrations) -> String?
+
+  private
+
+  def version_of: (String dir, Integer current) -> Integer?
+
+  def migrate: (String dir, Integer found, Array[migration] migrations) -> void
+
+  def keep_copies: (String dir) -> void
+
+  def copy_missing: (Array[String] names, String dir, String copy) -> void
+
+  def change_file: (String name, String copy, String dir, Array[migration] migrations) -> void
+end
