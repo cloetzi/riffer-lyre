@@ -380,4 +380,78 @@ describe "scheduled jobs" do
       assert_equal(["Nothing clashes.", []], [sent, reminders])
     end
   end
+
+  describe "that Lyre offers in the chat" do
+    let(:said) { "I have an interview today" }
+    let(:line) { "Saturday, 26 December, 19:00: How did it go?" }
+    let(:question) { "Shall I check in with you then? Answer \"yes\" and I will.\n#{line}" }
+
+    def offer(**arguments)
+      given = {action: "offer", quote: said, when: "today 19:00", what: "How did it go?", **arguments}
+      {tool_calls: [{name: "reminders", arguments: given}]}
+    end
+
+    def mention(*steps)
+      provider = ScriptedProvider.follow(offer, {content: "Good luck."}, *steps)
+      channel.say(said, sent_at: folder.now)
+      [provider, channel.take(2).map(&:last)]
+    end
+
+    def reminders = Lyre::Reminders.new(folder.learned).all
+
+    it "ask one short question at their time, with the owner's words, after a yes" do
+      sent = serve do
+        provider, asked = mention({content: "So how was it."})
+        accepted = write("Yes!")
+        tick(at(18))
+        [asked, accepted, channel.take(1).first.last, seen(provider, 2).last[/owner said: "(.*)"/, 1]]
+      end
+
+      assert_equal(
+        [["Good luck.", question], "I will. #{line}", "So how was it.", said, []],
+        [*sent, reminders]
+      )
+    end
+
+    it "say nothing when the owner has told it meanwhile" do
+      sent = serve do
+        mention({content: "Congratulations!"}, {content: "NOTHING"})
+        write("yes")
+        write("I got the job")
+        tick(at(18))
+        tick(at(18, 1))
+        channel.rest
+      end
+
+      assert_equal([[], []], [sent, reminders])
+    end
+
+    it "are over with any other message" do
+      sent = serve do
+        mention({content: "They will."}, {content: "Yes to what."})
+        [write("I hope they like me"), write("yes")]
+      end
+
+      assert_equal([["They will.", "Yes to what."], []], [sent, reminders])
+    end
+
+    it "are over when their time has come before the yes" do
+      sent = serve do
+        mention({content: "Yes to what."})
+        write("yes", sent_at: folder.now = at(18))
+      end
+
+      assert_equal(["Yes to what.", []], [sent, reminders])
+    end
+
+    it "come once a day" do
+      provider = nil
+      serve do
+        provider, = mention(offer(when: "tomorrow 09:00", quote: "And the exam is tomorrow"), {content: "Good luck."})
+        write("And the exam is tomorrow")
+      end
+
+      assert_match(/something was offered today already/, seen(provider, 3).last)
+    end
+  end
 end

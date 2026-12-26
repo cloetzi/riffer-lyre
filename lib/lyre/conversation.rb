@@ -21,9 +21,9 @@ class Lyre::Conversation
     @episodes = episodes
     @learned = learned
     @news = news
-    skills = Lyre::SkillOffers.new(learned, clock:)
-    @offers = Lyre::Offers.new(offers, agent.skill_learning == "off" ? {} : {Lyre::SkillOffers::KIND => skills})
+    @saved_offers = offers
     @clock = clock
+    @offers = Lyre::Offers.new(offers, kinds)
     @on_turn = on_turn
     @messages = []
     @definitions = {}
@@ -78,6 +78,12 @@ class Lyre::Conversation
   end
 
   private
+
+  def kinds
+    skills = Lyre::SkillOffers.new(@learned, clock: @clock) if @agent.skill_learning != "off"
+    check_ins = Lyre::Reminders::Offers.new(Lyre::Reminders.new(@learned), clock: @clock) if @agent.check_in_offers?
+    {Lyre::SkillOffers::KIND => skills, Lyre::Reminders::Offers::KIND => check_ins}.compact
+  end
 
   def asked?
     last = @messages.last
@@ -241,6 +247,7 @@ class Lyre::Conversation
       sessions: @episodes.sessions,
       learned: @learned,
       note:,
+      offers: @saved_offers,
       source:,
       clock: @clock,
       tell:

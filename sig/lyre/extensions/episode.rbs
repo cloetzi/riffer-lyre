@@ -14,6 +14,7 @@ class Lyre::Extensions::Episode < Data
   attr_reader sessions: Lyre::State::Sessions
   attr_reader learned: _Learned
   attr_reader note: ^(String? started) -> String?
+  attr_reader offers: Lyre::State::Offers?
   attr_reader source: ^() -> String
   attr_reader clock: ^() -> Time
   attr_reader tell: ^(String line) -> void
@@ -23,6 +24,7 @@ class Lyre::Extensions::Episode < Data
     sessions: Lyre::State::Sessions,
     learned: _Learned,
     note: ^(String? started) -> String?,
+    offers: Lyre::State::Offers?,
     source: ^() -> String,
     clock: ^() -> Time,
     tell: ^(String line) -> void

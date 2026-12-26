@@ -88,6 +88,15 @@ describe Lyre::Daemon::Reminders do
       assert_equal([[], [["#{id}-#{at.to_i}", "Call", id]], []], [before, sent, saved.all])
     end
 
+    it "starts a turn for a check-in, because its question depends on what the owner said since" do
+      add(at:, text: "How was it?", about: "We fly to Rome")
+      prompt = Lyre::Reminders::Contents.prompt(saved.all.first.reminder)
+      expected = Lyre::TimeZone.use("UTC") { Lyre::Schedule::Request.text(named, prompt, at) }
+      run_at(at)
+
+      assert_equal([[expected, "job"]], sent.map { |_id, *rest| rest })
+    end
+
     it "says for when a text was meant that comes late" do
       add(at:, text: "Call")
       run_at(at + 7200)

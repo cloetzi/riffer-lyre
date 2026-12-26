@@ -25,6 +25,7 @@ describe Lyre::Reminders::Format do
       "- text: Call",
       "- at: \"2027-01-08 09:00\"",
       "- at: \"2027-01-08 09:00\"\n  text: Call\n  tools: all",
+      "- at: \"2027-01-08 09:00\"\n  prompt: Look\n  about: Rome",
       "- cron: \"* * * * *\"\n  text: Call",
       "- at: soon\n  text: Call"
     ].each do |entry|
@@ -36,7 +37,8 @@ describe Lyre::Reminders::Format do
     it "reads what it has written" do
       reminders = [
         Reminders.build(at: Time.new(2027, 1, 8, 9, 0, 0, "+01:00"), text: "Call:\n\n- \"Bob\""),
-        Reminders.build(cron: "0 19 * * 0", prompt: "Look")
+        Reminders.build(cron: "0 19 * * 0", prompt: "Look"),
+        Reminders.build(cron: "0 19 * * 0", text: "How was it?", about: "We fly to Rome")
       ]
 
       assert_equal(reminders, reminders.map { |one| Lyre::Reminders::Format.load(Lyre::Reminders::Format.dump(one)) })

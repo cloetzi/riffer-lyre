@@ -233,6 +233,15 @@ describe Lyre::Config do
       assert_equal([true, false, false], results)
     end
 
+    it "offers check-ins unless that or reminders are off" do
+      results = [{}, {"offers" => false}, {"chat_jobs" => false}].map do |schedule|
+        profile.write_settings("model" => "mock/model", "schedule" => schedule)
+        Lyre::Config.load(Lyre::Profile.new(profile.path), env: {}).check_in_offers?
+      end
+
+      assert_equal([true, false, false], results)
+    end
+
     it "loads when an episode ends and what the next one carries over" do
       settings = {
         "model" => "mock/model",

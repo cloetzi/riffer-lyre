@@ -10,7 +10,9 @@ class Lyre::Daemon::Reminders
     @log = log
     @current = []
     @last_runs = last_runs
-    @texts = Lyre::Schedule::Timetable.new(last_runs) { repeated(&:text) }
+    @texts = Lyre::Schedule::Timetable.new(last_runs) {
+      repeated { |reminder| Lyre::Reminders::Contents.text(reminder) }
+    }
   end
 
   def read
@@ -20,10 +22,7 @@ class Lyre::Daemon::Reminders
   def names = @current.filter_map { |saved| name_of(saved) if saved.reminder.cron }
 
   def quiet_jobs
-    repeated do |reminder|
-      prompt = reminder.prompt
-      "#{prompt}\n\nIf there is nothing to tell the owner, answer only NOTHING." if prompt
-    end
+    repeated { |reminder| Lyre::Reminders::Contents.repeated_prompt(reminder) }
   end
 
   def run_due(now)
@@ -56,13 +55,13 @@ class Lyre::Daemon::Reminders
   def run_once(router, saved, at, now)
     name = name_of(saved)
     id = "#{name}-#{at.to_i}"
-    text = saved.reminder.text
+    text = Lyre::Reminders::Contents.text(saved.reminder)
     meant_for = Lyre::Reminders::Moment.show(at, now) if now - at > LATE_SECONDS
     if text
       router.say(id, [meant_for, text].compact.join(": "), job: name)
     else
       late = "\n\nThis was meant for #{meant_for}, but could not run then." if meant_for
-      prompt = "#{saved.reminder.prompt}#{late}"
+      prompt = "#{Lyre::Reminders::Contents.prompt(saved.reminder)}#{late}"
       router.run(id, Lyre::Schedule::Request.text(name, prompt, now), source: "job")
     end
 

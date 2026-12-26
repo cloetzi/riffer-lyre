@@ -34,6 +34,8 @@ class Lyre::Agent
 
   def chat_jobs?: () -> bool
 
+  def check_in_offers?: () -> bool
+
   def skill_learning: () -> String
 
   def profile_skills: () -> Array[String]

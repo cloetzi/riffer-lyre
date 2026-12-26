@@ -9,7 +9,9 @@ class Lyre::Reminders
 
   def all: () -> Array[Saved]
 
-  def add: (Reminder reminder, episode: String) -> (Lyre::State::Learned::Change | Lyre::State::Learned::Refused)
+  def full?: () -> bool
+
+  def add: (Reminder reminder, episode: String, ?source: String) -> (Lyre::State::Learned::Change | Lyre::State::Learned::Refused)
 
   def replace: (
     Saved saved,

@@ -32,14 +32,31 @@ describe Lyre::Extensions::Reminders do
       assert_nil(build({"channels" => channels, "schedule" => {"chat_jobs" => false}}, episode))
     end
 
+    it "can only offer something when the setting allows it" do
+      actions = [{}, {"schedule" => {"offers" => false}}].map do |settings|
+        tool = build({"channels" => channels, **settings}, episode).trial({}).tools.fetch("reminders")
+        tool.parameters_schema.dig(:properties, "action", :enum)
+      end
+
+      assert_equal([%w[list add change remove offer], %w[list add change remove]], actions)
+    end
+
     it "builds the extension otherwise" do
       assert_equal("reminders", build({"channels" => channels}, episode).name)
     end
   end
 
   describe ".call" do
+    def registered(offers) = Lyre::Extensions::Reminders.call(episode, offers:).trial({})
+
     it "offers one tool" do
-      assert_equal(["reminders"], Lyre::Extensions::Reminders.call(episode).trial({}).tools.keys)
+      assert_equal(["reminders"], registered(true).tools.keys)
+    end
+
+    it "tells the model to offer something only when it can" do
+      prompts = [true, false].map { |offers| registered(offers).prompts.fetch(:reminders).call }
+
+      assert_equal([true, false], prompts.map { |prompt| prompt.include?("the action \"offer\"") })
     end
   end
 end

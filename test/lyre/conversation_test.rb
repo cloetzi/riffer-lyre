@@ -6,6 +6,7 @@ require "support/conversation_folder"
 require "support/mcp_test_server"
 require "support/owner_prompt"
 require "support/recorded_output"
+require "support/reminders"
 require "support/session_header"
 
 describe Lyre::Conversation do
@@ -800,6 +801,29 @@ describe Lyre::Conversation do
         ],
         lines
       )
+    end
+  end
+
+  describe "#make_offer" do
+    def offered(settings)
+      folder = ConversationFolder.new(settings)
+      check_in = Reminders.build(cron: "0 9 * * *", text: "Did you run?", about: "I want to run every day")
+      output = RecordedOutput.new
+      folder.open do |conversation|
+        turn(conversation, "I want to run every day")
+        folder.offers.add(folder.sessions.latest_episode("room").id, "reminder", Lyre::Reminders::Format.dump(check_in))
+        conversation.make_offer(output)
+      end
+
+      output.rest.size
+    ensure
+      folder&.remove
+    end
+
+    it "asks about a check-in only while the setting allows it" do
+      ScriptedProvider.answer_with(*Array.new(2) { {content: "OK."} })
+
+      assert_equal([1, 0], [{}, {"schedule" => {"offers" => false}}].map { |settings| offered(settings) })
     end
   end
 
