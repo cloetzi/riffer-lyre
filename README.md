@@ -71,7 +71,7 @@ Five commands work on a profile. From a checkout of this repository, run them as
 | `lyre config` | Shows every setting and the file it comes from          |
 | `lyre ask`    | Asks the profile one question and prints the answer     |
 | `lyre chat`   | Holds a conversation in the terminal and remembers it   |
-| `lyre serve`  | Connects chat apps to conversations, as a daemon         |
+| `lyre serve`  | Connects chat apps to conversations, as a daemon        |
 
 ## Check a profile
 

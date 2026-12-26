@@ -142,8 +142,7 @@ class Lyre::Actor
     return if @stopped
 
     @failed = message
-    reason = Lyre::OneLine.of(Riffer::Rig::Runtime::ErrorMessage.of(error))
-    tell("The answer failed: #{reason} (send \"retry\" to try again)")
+    tell("The answer failed: #{Lyre::ModelFailure.message(error)} (send \"retry\" to try again)")
   end
 
   def tell_dropped(dropped)

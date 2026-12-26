@@ -92,14 +92,6 @@ describe Lyre::State::Folder do
   describe ".lock" do
     before { Dir.mkdir(path) }
 
-    it "returns nothing while the folder is locked" do
-      held = Lyre::State::Folder.lock(path)
-
-      assert_nil(Lyre::State::Folder.lock(path))
-    ensure
-      held.close
-    end
-
     it "locks the folder again once the lock is closed" do
       Lyre::State::Folder.lock(path).close
       held = Lyre::State::Folder.lock(path)
@@ -107,6 +99,14 @@ describe Lyre::State::Folder do
       refute_nil(held)
     ensure
       held&.close
+    end
+
+    it "returns nothing while the folder is locked" do
+      held = Lyre::State::Folder.lock(path)
+
+      assert_nil(Lyre::State::Folder.lock(path))
+    ensure
+      held.close
     end
   end
 end
