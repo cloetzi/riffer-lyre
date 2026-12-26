@@ -1,0 +1,5 @@
+module Lyre::OneLine
+  MAX_LENGTH: Integer
+
+  def self.of: (String text) -> String
+end

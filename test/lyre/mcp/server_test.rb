@@ -235,20 +235,6 @@ describe Lyre::Mcp::Server do
     end
   end
 
-  describe ".one_line" do
-    it "replaces bytes that are not valid text" do
-      assert_equal("a\u{FFFD}b", Lyre::Mcp::Server.one_line("a\xFFb"))
-    end
-
-    it "puts one space for each run of line breaks, spaces and control characters" do
-      assert_equal("a b [2J c d", Lyre::Mcp::Server.one_line("a\r\n \tb\e[2J\u{2028}c\u{9B}d"))
-    end
-
-    it "cuts the text to 300 characters" do
-      assert_equal("x" * 300, Lyre::Mcp::Server.one_line("x" * 301))
-    end
-  end
-
   describe "#call_tool" do
     it "reconnects and repeats the call when the session expired" do
       server = run_server(:legacy)
