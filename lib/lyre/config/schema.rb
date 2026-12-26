@@ -36,6 +36,8 @@ module Lyre::Config::Schema
   PLAIN_HTTP_SCHEME = %r{\Ahttp://}i
   REASONING_LEVELS = %w[off low medium high xhigh max].freeze
 
+  EXTENSIONS = %w[mcp persona skills].freeze
+
   STRING_ARRAY_CHECK = lambda do |value|
     value.is_a?(Array) && value.all?(String) ? nil : "must be an array of strings"
   end
@@ -49,8 +51,19 @@ module Lyre::Config::Schema
     value.is_a?(Integer) && value.positive? ? nil : "must be a positive integer"
   end
 
+  EXTENSIONS_CHECK = lambda do |value|
+    problem = STRING_ARRAY_CHECK.call(value)
+    next problem if problem
+
+    unknown = Array(value) - EXTENSIONS
+    "names unknown extensions: #{unknown.map(&:inspect).join(", ")}" if unknown.any?
+  end
+
   MODEL_CHECK = lambda do |value|
-    value.is_a?(String) && MODEL.match?(value) ? nil : "must be a string of the form \"provider/name\""
+    next "must be a string of the form \"provider/name\"" unless value.is_a?(String) && MODEL.match?(value)
+
+    provider = value.split("/").fetch(0)
+    "names an unknown provider \"#{provider}\"" unless Riffer::Providers::Repository.find(provider)
   end
 
   REASONING_CHECK = lambda do |value|
@@ -88,7 +101,7 @@ module Lyre::Config::Schema
       "model" => Leaf.new(check: MODEL_CHECK, required: true),
       "reasoning" => Leaf.new(check: REASONING_CHECK),
       "max_steps" => Leaf.new(check: POSITIVE_INTEGER_CHECK),
-      "extensions" => Branch.new(children: {"disabled" => Leaf.new(check: STRING_ARRAY_CHECK)}),
+      "extensions" => Branch.new(children: {"disabled" => Leaf.new(check: EXTENSIONS_CHECK)}),
       "mcp" => Branch.new(
         children: {
           "servers" => Branch.new(

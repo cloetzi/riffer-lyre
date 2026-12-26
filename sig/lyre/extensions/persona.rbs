@@ -1,3 +1,7 @@
 module Lyre::Extensions::Persona
-  def self.call: (String path) -> Riffer::Rig::Extension
+  def self.problems: (Lyre::Profile profile) -> Array[String]
+
+  def self.call: (Lyre::Profile profile) -> Riffer::Rig::Extension
+
+  def self.read: (Lyre::Profile profile) -> [String?, Array[String]]
 end

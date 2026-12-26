@@ -2,7 +2,7 @@
 
 A personal chat agent in Ruby, built on [riffer](https://github.com/janeapp/riffer) and [riffer-rig](https://github.com/bottrall/riffer-rig).
 
-The design is still being worked out. So far you can check a profile's settings, see where they come from and ask the profile one question, but not hold a conversation.
+The design is still being worked out. So far you can check a profile, see where its settings come from and ask the profile one question, but not hold a conversation.
 
 ## The profile folder
 
@@ -17,7 +17,7 @@ profiles/
     skills/weekly-plan/SKILL.md    instructions the agent loads when a task calls for them
 ```
 
-Only `.riffer/settings.json` is required. A setting in the profile wins over the same one in `_shared`, and an MCP server that both name is taken whole from the profile.
+`.riffer/settings.json` and `AGENTS.md` are required. A profile that needs no `AGENTS.md` says so with `"extensions": {"disabled": ["persona"]}`; `skills` and `mcp` can be disabled the same way. A setting in the profile wins over the same one in `_shared`, and an MCP server that both name is taken whole from the profile.
 
 Each entry under `mcp.servers` is a server whose tools the agent may use. The agent only sees the tools that match a pattern under `tools.allow` or `tools.ask`. Settings never hold a secret: `auth` names the environment variable to read it from, and a `${name}` placeholder in `headers`, in the path of `url` or in the value of one of its parameters says where it goes:
 
@@ -31,8 +31,8 @@ A secret in a URL is percent-encoded. A placeholder anywhere else in a URL is re
 Three commands work on a profile. From a checkout of this repository, run them as `exe/lyre`:
 
 | Command       | What it does                                        |
-| ------------- | ---------------------------------------------------- |
-| `lyre check`  | Says whether the settings are valid                 |
+| ------------- | --------------------------------------------------- |
+| `lyre check`  | Says whether Lyre can start with the profile        |
 | `lyre config` | Shows every setting and the file it comes from      |
 | `lyre ask`    | Asks the profile one question and prints the answer |
 
@@ -42,13 +42,21 @@ Three commands work on a profile. From a checkout of this repository, run them a
 lyre check profiles/example
 ```
 
-The command needs no network and no secrets, so it can run in CI on every pull request to the repository that holds your profiles.
+The command needs no network and no secrets, so it can run in CI on every pull request to the repository that holds your profiles. `lyre ask` runs the same checks before it starts:
 
-| Exit status | Meaning                                                                                                                      |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| 0           | The profile is valid. An environment variable that a header or URL uses but that is unset gets a note on the standard output |
-| 1           | The profile has problems, one per line on the error output                                                                   |
-| 2           | The command was used wrongly, or the folder does not exist                                                                   |
+| Part                | What must hold                                                                                                                                                 |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Both settings files | Each is a JSON object with known keys, valid values and no secrets, and the model's provider and disabled extensions exist                                     |
+| `AGENTS.md`         | It is a readable UTF-8 file, unless the `persona` extension is disabled                                                                                        |
+| `skills`            | Every `SKILL.md` is readable, has front matter with a valid name and description, and is in a folder with that name, unless the `skills` extension is disabled |
+
+`AGENTS.md` and the skills are checked once the settings have no problems, because the settings can disable them.
+
+| Exit status | Meaning                                                                                                                                                                                                                                   |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0           | The profile is valid. A note on the standard output names each environment variable that a header or URL uses but that is unset, and each `auth` entry that would let an MCP server get the key of a model provider, such as `ANTHROPIC_API_KEY` |
+| 1           | The profile has problems, one per line on the error output                                                                                                                                                                                |
+| 2           | The command was used wrongly, or the folder does not exist                                                                                                                                                                                |
 
 ## See where a setting comes from
 

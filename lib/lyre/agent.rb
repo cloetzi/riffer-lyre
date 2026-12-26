@@ -9,8 +9,8 @@ class Lyre::Agent
     servers, unreachable = Lyre::Mcp::Server.connect_all(connections(config), clock:)
     begin
       mcp, left_out = Lyre::Extensions::Mcp.call(servers, config.servers)
-      persona = Lyre::Extensions::Persona.call(profile.persona_path)
-      extensions = [persona, Lyre::Extensions::Skills.call(profile.skills_dir), mcp]
+      persona = Lyre::Extensions::Persona.call(profile)
+      extensions = [persona, Lyre::Extensions::Skills.call(profile), mcp]
       yield(new(config:, cwd: profile.path, extensions:, env:, missing: unreachable + left_out))
     ensure
       servers.each(&:close)

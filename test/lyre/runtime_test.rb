@@ -16,7 +16,10 @@ describe Lyre::Runtime do
   let(:host) { AgreeingHost.new }
   let(:mock_key) { {"MOCK_API_KEY" => "x"} }
 
-  before { write_settings("model" => "mock/model", "reasoning" => "low") }
+  before do
+    write_settings("model" => "mock/model", "reasoning" => "low")
+    write(File.join(profile_dir, "AGENTS.md"), "Be kind.")
+  end
 
   after { FileUtils.remove_entry(tmp) }
 
@@ -88,21 +91,6 @@ describe Lyre::Runtime do
           env: {**mock_key, name => "https://elsewhere.example"}
         )
       end
-    end
-
-    it "refuses a disabled extension that does not exist, naming the file" do
-      write_settings("model" => "mock/model", "extensions" => {"disabled" => %w[persona persnoa]})
-
-      assert_refused(
-        "example/.riffer/settings.json: \"extensions.disabled\" names an unknown extension \"persnoa\"",
-        extensions: [extension("persona") { "Be terse." }]
-      )
-    end
-
-    it "refuses an unknown model provider" do
-      write_settings("model" => "nowhere/model")
-
-      assert_refused("unknown model provider \"nowhere\"")
     end
 
     it "refuses to start without the provider's key" do

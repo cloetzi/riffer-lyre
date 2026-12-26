@@ -10,6 +10,7 @@ class ProfileFolder
   def initialize(name: "example")
     @root = Dir.mktmpdir
     @path = File.join(@root, name)
+    write("AGENTS.md", "Be kind.")
   end
 
   def write(relative_path, content)
@@ -23,6 +24,8 @@ class ProfileFolder
   def write_skill(folder, name: folder, description: "Plans")
     write("skills/#{folder}/SKILL.md", "---\nname: #{name}\ndescription: #{description}\n---\nSteps")
   end
+
+  def delete(relative_path) = FileUtils.rm(File.join(@path, relative_path))
 
   def remove = FileUtils.remove_entry(@root)
 end
