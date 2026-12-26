@@ -184,6 +184,7 @@ module Lyre::Config::Schema
       ),
       "learning" => Branch.new(children: {"memory" => Leaf.new(check: LEARNING_CHECK)}),
       "memory" => Branch.new(children: {"max_chars" => Leaf.new(check: POSITIVE_INTEGER_CHECK)}),
+      "backup" => Branch.new(children: {"key" => Leaf.new(check: KEY_CHECK, required: true)}),
       "extensions" => Branch.new(children: {"disabled" => Leaf.new(check: EXTENSIONS_CHECK)}),
       "channels" => Branch.new(
         children: {

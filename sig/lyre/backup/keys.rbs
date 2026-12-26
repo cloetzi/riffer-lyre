@@ -1,0 +1,12 @@
+class Lyre::Backup::Keys
+  SALT_BYTES: Integer
+  KEY_BYTES: Integer
+  COST: Integer
+  BLOCK_SIZE: Integer
+  PARALLEL: Integer
+
+  attr_reader encryption: String
+  attr_reader check: String
+
+  def initialize: (String secret, salt: String) -> void
+end

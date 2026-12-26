@@ -10,6 +10,7 @@ module Lyre::CLI
            lyre chat [--dev] --state DIR PROFILE_DIR
            lyre login --state DIR PROFILE_DIR
            lyre serve [--dev] --state DIR PROFILE_DIR
+           lyre backup --state DIR PROFILE_DIR > FILE
   TEXT
 
   def start(arguments, input:, out:, err:, env:)
@@ -45,6 +46,11 @@ module Lyre::CLI
           err:,
           env:
         )
+      end
+
+    when "backup"
+      with_state_dir("backup", rest, err) do |profile, state_dir, _dev|
+        Lyre::CLI::Backup.call(profile, state_dir, out:, err:, env:)
       end
     else
       refuse("unknown command #{command.inspect}", err)

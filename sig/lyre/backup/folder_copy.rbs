@@ -1,0 +1,23 @@
+module Lyre::Backup::FolderCopy
+  extend ::Lyre::Backup::FolderCopy
+end
+
+module Lyre::Backup::FolderCopy
+  class Identity < Data
+    attr_reader inode: Integer
+    attr_reader size: Integer
+    attr_reader changed_at: Time
+
+    def self.new: (inode: Integer, size: Integer, changed_at: Time) -> instance
+  end
+
+  def call: (String from, String to, Array[String] names, ?known: Hash[String, Identity]) -> Hash[String, Identity]
+
+  def files: (String folder, ?except: Array[String]) -> Array[String]
+
+  private
+
+  def files_in: (String folder, String inside, Array[String] except, Array[String] above) -> Array[String]
+
+  def copy: (String from, String to, String name, Hash[String, Identity] known) -> [String, Identity]?
+end

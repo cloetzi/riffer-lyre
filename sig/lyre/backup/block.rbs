@@ -1,0 +1,19 @@
+class Lyre::Backup::Block
+  CIPHER: String
+  SIZE: Integer
+  TAG_SIZE: Integer
+  SEALED_SIZE: Integer
+
+  @key: String
+  @start: String
+
+  def initialize: (String key, String start) -> void
+
+  def seal: (Integer number, String content, last: bool) -> String
+
+  def open: (Integer number, String sealed, last: bool) -> String
+
+  private
+
+  def prepare: (OpenSSL::Cipher cipher, Integer number, bool last, ?tag: String?) -> void
+end

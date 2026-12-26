@@ -1,0 +1,16 @@
+class Lyre::Backup::SealedOutput
+  @out: IO
+  @block: Lyre::Backup::Block
+  @number: Integer
+  @waiting: String
+
+  def initialize: (IO out, Lyre::Backup::Block block) -> void
+
+  def write: (*String texts) -> Integer
+
+  def finish: () -> void
+
+  private
+
+  def write_block: (last: bool) -> void
+end

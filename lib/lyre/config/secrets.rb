@@ -46,7 +46,9 @@ module Lyre::Config::Secrets
       end
     end
 
-    (servers + providers + channels).map { |key, problem| "#{path}: #{key.inspect} #{problem}" }
+    backup = variable_problems("backup.key", hash_at(settings, "backup")["key"])
+
+    (servers + providers + channels + backup).map { |key, problem| "#{path}: #{key.inspect} #{problem}" }
   end
 
   def fields(url:, headers:)

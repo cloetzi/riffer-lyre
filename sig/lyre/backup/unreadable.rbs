@@ -1,0 +1,5 @@
+module Lyre::Backup
+end
+
+class Lyre::Backup::Unreadable < StandardError
+end

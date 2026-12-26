@@ -11,7 +11,8 @@ describe Lyre::CLI do
     "Usage: lyre check PROFILE_DIR\n       lyre config PROFILE_DIR\n       lyre ask [--dev] PROFILE_DIR QUESTION\n" \
       "       lyre chat [--dev] --state DIR PROFILE_DIR\n" \
       "       lyre login --state DIR PROFILE_DIR\n" \
-      "       lyre serve [--dev] --state DIR PROFILE_DIR\n"
+      "       lyre serve [--dev] --state DIR PROFILE_DIR\n" \
+      "       lyre backup --state DIR PROFILE_DIR > FILE\n"
   }
 
   let(:folders) { [] }
@@ -228,6 +229,16 @@ describe Lyre::CLI do
 
     it "prints usage and returns 2 when serve gets no profile folder" do
       assert_equal([2, "", "lyre: serve takes one profile folder\n#{usage}"], start("serve", "--state", "state"))
+    end
+
+    it "backs up the profile and the state" do
+      profile = mock_profile("backup" => {"key" => ["BACKUP_KEY"]})
+      Dir.mktmpdir do |state|
+        Lyre::State.open(state, profile: Lyre::Profile.new(profile), &:itself)
+        status, out, err = start("backup", "--state", state, profile, env: {"BACKUP_KEY" => "hunter2"})
+
+        assert_equal([0, true, ""], [status, out.start_with?("{"), err])
+      end
     end
 
     {"login" => {}, "serve" => {"MOCK_API_KEY" => "x"}}.each do |command, env|
