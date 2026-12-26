@@ -76,6 +76,21 @@ async fn passes_on_a_message_once_its_key_arrives() {
 }
 
 #[tokio::test]
+async fn passes_on_a_message_once_the_room_can_be_checked() {
+    let mut world = World::new().await;
+    let both = [owner_id(), lyre_id()];
+    world.members(&world.owner, &both, true).await;
+    world.enter(&world.lyre, &both, true).await;
+    let sent = world.write(&world.owner, text("hello"), event_id!("$1")).await;
+    world.deliver_keys().await;
+    world.receive(vec![sent]).await;
+    assert_eq!((world.messages().len(), world.inbox.settled()), (0, false));
+    let _members = world.answer_members(&both).await;
+    world.receive_nothing().await;
+    assert_eq!((world.messages(), world.inbox.settled()), (vec!["hello".to_owned()], true));
+}
+
+#[tokio::test]
 async fn ignores_edits() {
     let mut world = World::new().await;
     world.room().await;
@@ -120,7 +135,7 @@ async fn leaves_a_room_with_a_third_person_and_reads_nothing_in_it() {
     world.deliver_keys().await;
     world.members(&world.lyre, &[owner_id(), lyre_id(), stranger_id()], true).await;
     world.receive(vec![sent]).await;
-    assert!(world.messages().is_empty());
+    assert!(world.messages().is_empty() && world.inbox.settled());
     assert_eq!(world.requests("/leave").await, 1);
 }
 
