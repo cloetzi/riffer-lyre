@@ -119,6 +119,17 @@ describe Lyre::Config::Schema do
       )
     end
 
+    it "reports a timezone that is not the name of one" do
+      problems = ["../../etc/passwd", "America/", "New York", 5].flat_map do |timezone|
+        check({"model" => "mock/model", "timezone" => timezone}, sources_for("model", "timezone"))
+      end
+
+      assert_equal(
+        ["#{path}: \"timezone\" must be the name of a time zone, such as \"America/New_York\""] * 4,
+        problems
+      )
+    end
+
     it "reports a role's model with an unknown provider" do
       settings = {"model" => "mock/model", "models" => {"review" => {"model" => "nowhere/model"}}}
 
@@ -491,6 +502,7 @@ describe Lyre::Config::Schema do
         "model" => "anthropic/claude-sonnet-4-5",
         "reasoning" => "high",
         "models" => {"review" => {"model" => "mock/big", "reasoning" => "max"}},
+        "timezone" => "America/New_York",
         "max_steps" => 20,
         "episodes" => {"idle_hours" => 0.5, "carry_messages" => 0},
         "extensions" => {"disabled" => %w[mcp skills]},
@@ -515,6 +527,7 @@ describe Lyre::Config::Schema do
         "reasoning",
         "models.review.model",
         "models.review.reasoning",
+        "timezone",
         "max_steps",
         "episodes.idle_hours",
         "episodes.carry_messages",

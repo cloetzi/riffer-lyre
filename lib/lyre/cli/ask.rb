@@ -5,10 +5,10 @@ module Lyre::CLI::Ask
 
   CLOCK = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
 
-  def call(profile, question, dev:, out:, err:, env:)
+  def call(profile, question, dev:, out:, err:, env:, now: Time.now)
     Lyre::Agent.open(profile, env:, clock: CLOCK, allow_writable: dev) do |agent|
       err.puts("fingerprint #{agent.fingerprint}", agent.missing)
-      answer(agent, question, out, err)
+      answer(agent, Lyre::TimeStamp.add(question, now), out, err)
     end
 
   rescue Lyre::Invalid => e

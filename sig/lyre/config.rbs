@@ -119,6 +119,8 @@ class Lyre::Config
 
   def model: (String role) -> Model
 
+  def timezone: () -> String?
+
   def max_steps: () -> Integer
 
   def episodes: () -> Episodes

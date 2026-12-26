@@ -6,6 +6,7 @@ require "support/fake_homeserver"
 require "support/mcp_test_server"
 require "support/profile_folder"
 require "support/running_lyre"
+require "support/time_stamps"
 require "tmpdir"
 
 describe "lyre serve, end to end" do
@@ -100,7 +101,8 @@ describe "lyre serve, end to end" do
   def bodies = @endpoint.requests.map(&:body)
 
   def said(body)
-    body.fetch("messages").reject { |message| message["role"] == "system" }.map { |message| message["content"] }
+    messages = body.fetch("messages").reject { |message| message["role"] == "system" }
+    messages.map { |message| message["content"] && TimeStamps.remove(message["content"]) }
   end
 
   def offered(body) = body.fetch("tools").map { |tool| tool.dig("function", "name") }
@@ -178,7 +180,9 @@ describe "lyre serve, end to end" do
     other.serve(profile.path) { ask("When?", homeserver: other_homeserver) }
     other_homeserver.close
 
-    assert_equal([2, bodies.first(2)], [bodies.size / 2, bodies.drop(2)])
+    without_times = bodies.map { |body| JSON.generate(body).gsub(/\[\w{3} [\d-]{10} [\d:]{5}\] /, "") }
+
+    assert_equal([2, without_times.first(2)], [without_times.size / 2, without_times.drop(2)])
   end
 
   it "neither answers nor saves what a stranger writes, and gives none of it to the model" do

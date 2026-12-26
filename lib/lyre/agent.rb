@@ -6,16 +6,24 @@ class Lyre::Agent
     raise Lyre::Invalid, [Lyre::Config::ReadOnly.problem(writable)] if writable
 
     config = Lyre::Config.load(profile, env:)
-    Lyre::Providers.prepare(config.providers, config.models, env: config.env)
+    Lyre::TimeZone.use(config.timezone) do
+      Lyre::Providers.prepare(config.providers, config.models, env: config.env)
+      with_servers(config, clock) { |servers| yield(new(config:, cwd: profile.path, servers:)) }
+    end
+  end
+
+  private_class_method :new
+
+  def self.with_servers(config, clock)
     servers = Lyre::Mcp::Server.connect_all(connections(config), clock:)
     begin
-      yield(new(config:, cwd: profile.path, servers:))
+      yield(servers)
     ensure
       servers.each(&:close)
     end
   end
 
-  private_class_method :new
+  private_class_method :with_servers
 
   def self.connections(config)
     return {} unless config.extensions.key?("mcp")

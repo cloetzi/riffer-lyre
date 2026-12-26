@@ -4,6 +4,7 @@ require "test_helper"
 require "fileutils"
 require "support/owner_prompt"
 require "support/scripted_provider"
+require "support/time_stamps"
 require "tmpdir"
 
 describe Lyre::State::Episodes do
@@ -36,7 +37,9 @@ describe Lyre::State::Episodes do
 
   def later(hours, seconds = 0) = now << (now.last + (hours * 3600) + seconds)
 
-  def said(entries) = Lyre::State::Transcript.messages_in(entries).map { |entry| entry.message.fetch(:content) }
+  def said(entries)
+    Lyre::State::Transcript.messages_in(entries).map { |entry| TimeStamps.remove(entry.message.fetch(:content)) }
+  end
 
   def saved = sessions.read(episodes.id)
 

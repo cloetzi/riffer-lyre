@@ -207,6 +207,14 @@ describe Lyre::Config do
       )
     end
 
+    it "refuses a time zone that the machine doesn't have" do
+      profile.write_settings("model" => "mock/model", "timezone" => "Mars/Olympus")
+
+      assert_raises_with_message(Lyre::Invalid, Lyre::TimeZone.problems(["Mars/Olympus"]).fetch(0)) do
+        Lyre::Config.load(Lyre::Profile.new(profile.path), env: {})
+      end
+    end
+
     it "loads the step limit" do
       assert_equal(20, load_fixture("no_shared").max_steps)
     end

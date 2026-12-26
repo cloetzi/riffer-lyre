@@ -11,7 +11,8 @@ module Lyre::CLI::Ask
     dev: bool,
     out: IO,
     err: IO,
-    env: Hash[String, String]
+    env: Hash[String, String],
+    ?now: Time
   ) -> Integer
 
   private

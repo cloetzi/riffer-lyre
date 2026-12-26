@@ -18,9 +18,9 @@ module Lyre::CLI::Chat
 
   private
 
-  def converse: (Lyre::Conversation conversation, IO input, Lyre::Actor::_Output output, IO err) -> void
+  def converse: (Lyre::Conversation conversation, IO input, Lyre::Actor::_Output output, IO err, ^() -> Time clock) -> void
 
   def until_left: (Lyre::Actor actor, Lyre::Actor::_Output output) { () -> void } -> bool
 
-  def post_lines: (Lyre::Actor actor, IO input, Lyre::Actor::_Output output) -> void
+  def post_lines: (Lyre::Actor actor, IO input, Lyre::Actor::_Output output, ^() -> Time clock) -> void
 end

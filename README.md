@@ -158,6 +158,10 @@ Conversations only go where the settings say. Lyre refuses to start when a varia
 
 The only job is `review`, for looking back at a finished conversation. Lyre checks its model and key at the start, but doesn't run it yet.
 
+### Set the time zone
+
+`timezone` is the name of a time zone, such as `America/New_York`. `lyre ask`, `lyre chat` and `lyre serve` use it for every date and time, and in front of each of your messages the model sees when you sent it. Without this setting, the time zone of the process stays, and that is UTC in a container. The start checks that `/usr/share/zoneinfo` has the zone.
+
 ### Decide when a chat starts afresh
 
 `episodes` says when a long chat starts afresh behind the scenes, so that the model never gets all of it: after `idle_hours` of quiet (4 unless set), when it no longer fits the model, or when the profile changed since the last start. The model then sees the last `carry_messages` messages (6 unless set) of what was said before. Every message stays saved. `lyre ask` doesn't use this setting, because it saves nothing.

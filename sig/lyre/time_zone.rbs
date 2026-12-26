@@ -1,0 +1,14 @@
+module Lyre::TimeZone
+  interface _Variables
+    def fetch: (String name, nil default) -> String?
+
+    def []=: (String name, String? value) -> String?
+  end
+
+  FORM: Regexp
+  FOLDER: String
+
+  def self.problems: (Array[String] names) -> Array[String]
+
+  def self.use: [T] (String? name, ?variables: _Variables) { () -> T } -> T
+end

@@ -41,7 +41,9 @@ describe Lyre::Daemon::Router do
     actor
   end
 
-  def post(room, text) = [:post, room, OwnerPrompt.build(text, ref: "$#{text}")]
+  def post(room, text, age: 0)
+    [:post, room, Lyre::TimeStamp.owner_prompt(text, sent_at: now - age, ref: "$#{text}")]
+  end
 
   def write(cause, text, last:) = journal.write(cause, "!home", text, last:)
 
@@ -86,7 +88,8 @@ describe Lyre::Daemon::Router do
       start
       say("One")
       say("stop", id: "$2", reply_to: "$One")
-      prompt = OwnerPrompt.build("[In reply to: \"One\"]\nstop", ref: "$2", said: "stop")
+      text = "[In reply to: \"One\"]\nstop"
+      prompt = Lyre::TimeStamp.owner_prompt(text, sent_at: now, ref: "$2").with(said: "stop")
 
       assert_equal([:post, "!home", prompt], asked.last)
     end
@@ -190,7 +193,7 @@ describe Lyre::Daemon::Router do
       start
       say("One", age: 15 * 60)
 
-      assert_equal([post("!home", "One")], asked)
+      assert_equal([post("!home", "One", age: 15 * 60)], asked)
     end
 
     it "skips older messages and says so once in each room" do
