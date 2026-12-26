@@ -9,6 +9,7 @@ describe Lyre::Actor do
   let(:folder) { ConversationFolder.new }
   let(:output) { RecordedOutput.new }
   let(:log) { [] }
+  let(:broken) { Queue.new }
   let(:begun) { Queue.new }
   let(:go_on) { Queue.new }
 
@@ -21,7 +22,7 @@ describe Lyre::Actor do
 
   def with_actor(folder: self.folder(), **)
     folder.open do |conversation|
-      actor = Lyre::Actor.new(conversation, log: -> (line) { log << line }, **)
+      actor = Lyre::Actor.new(conversation, log: -> (line) { log << line }, broken: broken.method(:<<).to_proc, **)
       begin
         yield(actor)
       ensure
@@ -276,10 +277,22 @@ describe Lyre::Actor do
       assert_equal(%w[First One. Second Two.], folder.said)
     end
 
+    it "tells when an error ends the conversation for good" do
+      failing = blocked_output { raise NotImplementedError, "First" }
+      ScriptedProvider.answer_with({content: "One."})
+      problem = with_actor do |actor|
+        actor.post("First", failing)
+        go_on << true
+        broken.pop(timeout: RecordedOutput::WAIT_SECONDS)
+      end
+
+      assert_equal("conversation room: ended by NotImplementedError", problem)
+    end
+
     it "closes when idle and comes back with the next message" do
       provider = ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
       states = folder.open do |conversation|
-        actor = Lyre::Actor.new(conversation, log:, idle_seconds: 0.01)
+        actor = Lyre::Actor.new(conversation, log:, broken: broken.method(:<<).to_proc, idle_seconds: 0.01)
         actor.post("First", output)
         output.take(1)
         sleep(0.01) while conversation.open?

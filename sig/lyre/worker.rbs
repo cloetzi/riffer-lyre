@@ -1,0 +1,3 @@
+module Lyre::Worker
+  def self.start: (failed: ^(String error) -> void) { () -> void } -> Thread
+end

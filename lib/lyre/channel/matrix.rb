@@ -2,6 +2,7 @@
 
 class Lyre::Channel::Matrix
   ENDED = "the Matrix program ended by itself"
+  FAILED = "reading from the Matrix program failed"
 
   class NotSent < StandardError
   end
@@ -28,7 +29,8 @@ class Lyre::Channel::Matrix
     sidecar = @start_sidecar.call(position)
     @sidecar = sidecar
     connected = Thread::Queue.new
-    @reader = Thread.new { read(sidecar, connected, broken, moved, on_message) }
+    failed = -> (error) { finish("#{FAILED}: #{error}", connected, broken) }
+    @reader = Lyre::Worker.start(failed:) { read(sidecar, connected, broken, moved, on_message) }
     problem = connected.pop
     raise Lyre::Invalid, [problem] if problem
   end
@@ -91,7 +93,7 @@ class Lyre::Channel::Matrix
       end
     end
 
-    finish("channel #{@name}: #{problem}", connected, broken)
+    finish(problem, connected, broken)
   end
 
   def receive(event, on_message)
@@ -108,7 +110,8 @@ class Lyre::Channel::Matrix
 
   def take_request(number) = @mutex.synchronize { @waiting.fetch(number).tap { @waiting.delete(number) } }
 
-  def finish(problem, connected, broken)
+  def finish(reason, connected, broken)
+    problem = "channel #{@name}: #{reason}"
     waiting = @mutex.synchronize do
       @ended = problem
       @waiting.values

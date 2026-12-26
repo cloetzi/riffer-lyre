@@ -17,6 +17,7 @@ class Lyre::Actor
   def initialize(
     conversation,
     log:,
+    broken:,
     idle_seconds: IDLE_SECONDS,
     close_seconds: CLOSE_SECONDS,
     cancel_seconds: CANCEL_SECONDS
@@ -33,7 +34,8 @@ class Lyre::Actor
     @stopped = false
     @closing = false
     @cut = false
-    @worker = Thread.new { work }
+    failed = -> (error) { broken.call("conversation #{conversation.id}: ended by #{error}") }
+    @worker = Lyre::Worker.start(failed:) { work }
   end
 
   def post(text, output)

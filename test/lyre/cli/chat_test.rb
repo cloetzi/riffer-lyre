@@ -142,6 +142,13 @@ describe Lyre::CLI::Chat do
       assert_equal([0, "#{fingerprint}Stopped.\n"], [status, err.string])
     end
 
+    it "leaves and returns 1 when an error ends the conversation" do
+      ScriptedProvider.fail_after("", NotImplementedError.new("First"))
+      status = chat_with_keyboard { |input| input.puts("First") }
+
+      assert_equal([1, "#{fingerprint}conversation terminal: ended by NotImplementedError\n"], [status, err.string])
+    end
+
     it "returns 130 when Ctrl-C comes before the chat starts" do
       ScriptedProvider.answer_with({content: "Hello."})
       err.define_singleton_method(:puts) { |*| raise Interrupt }

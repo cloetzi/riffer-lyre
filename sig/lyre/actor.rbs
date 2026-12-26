@@ -69,6 +69,7 @@ class Lyre::Actor
   def initialize: (
     Lyre::Conversation conversation,
     log: ^(String) -> void,
+    broken: ^(String problem) -> void,
     ?idle_seconds: Integer | Float,
     ?close_seconds: Integer | Float,
     ?cancel_seconds: Integer | Float
