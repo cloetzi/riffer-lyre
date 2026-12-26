@@ -37,6 +37,7 @@ module Lyre::Config::Schema
   EXTENSIONS: Array[String]
 
   STRING_ARRAY_CHECK: ^(json) -> String?
+  KEY_CHECK: ^(json) -> String?
   BOOLEAN_CHECK: ^(json) -> String?
   POSITIVE_NUMBER_CHECK: ^(json) -> String?
   POSITIVE_INTEGER_CHECK: ^(json) -> String?
@@ -49,6 +50,8 @@ module Lyre::Config::Schema
   HEADER_NAME_CHECK: ^(String) -> String?
   HEADER_VALUE_CHECK: ^(json) -> String?
   SERVER_NAME_CHECK: ^(String) -> String?
+  PROVIDER_NAME_CHECK: ^(String) -> String?
+  MODEL_PROVIDER_CHECK: ^(Hash[String, json]) -> Array[[String, String]]
   HTTP_CHECK: ^(Hash[String, json]) -> Array[[String, String]]
 
   SCHEMA: Branch

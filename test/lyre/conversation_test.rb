@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/chat_endpoint"
 require "support/conversation_folder"
 require "support/mcp_test_server"
 require "support/recorded_output"
@@ -28,14 +29,14 @@ describe Lyre::Conversation do
 
   def notices = output.rest.filter_map { |kind, line| line if kind == :notice }
 
-  def with_tool(**settings)
+  def with_tool
     server = McpTestServer.modern do |mcp|
       mcp.define_tool(name: "clock", description: "Tells the time", input_schema: {type: "object"}) do
         MCP::Tool::Response.new([{type: "text", text: "noon"}])
       end
     end
 
-    with_clock = ConversationFolder.new(mcp_url: server.url, **settings)
+    with_clock = ConversationFolder.new(mcp_url: server.url)
     yield(with_clock)
   ensure
     with_clock&.remove
@@ -45,6 +46,12 @@ describe Lyre::Conversation do
   def contents(call) = ConversationFolder.texts(call.fetch(:messages).drop(1))
 
   describe "#turn" do
+    it "passes on any other failure of the model" do
+      ScriptedProvider.follow(Riffer::Error.new("overloaded"))
+
+      assert_raises_with_message(Riffer::Error, "overloaded") { ask("First") }
+    end
+
     it "saves the message and the answer" do
       ScriptedProvider.answer_with({content: "It is noon."})
       folder.open { |conversation| turn(conversation, "What time is it?") }
@@ -130,6 +137,28 @@ describe Lyre::Conversation do
       end
     end
 
+    it "cancels a turn that was stopped before it began, after saving the message" do
+      ScriptedProvider.answer_with({content: "It is noon."})
+      reason = folder.open { |conversation| turn(conversation, "What time is it?", stopped: -> { true }) }
+
+      assert_equal([:cancelled, "What time is it?"], [reason, folder.said.first])
+    end
+
+    it "does not repeat a message whose turn ran a tool, because the tool would run again" do
+      with_tool do |with_clock|
+        call = {tool_calls: [{name: "server__clock", arguments: {}}]}
+        provider = ScriptedProvider.follow(call, Riffer::Error.new("prompt is too long"), {content: "Noon."})
+        reasons = with_clock.open do |conversation|
+          [turn(conversation, "What time is it?"), turn(conversation, "Well?")]
+        end
+
+        assert_equal(
+          [%i[context_window completed], ["What time is it?\n\nWell?"], 3],
+          [reasons, contents(provider.calls.last), provider.calls.size]
+        )
+      end
+    end
+
     it "starts an episode and repeats the message when the context is full" do
       provider = ScriptedProvider.answer_with(
         {content: "One."},
@@ -154,25 +183,17 @@ describe Lyre::Conversation do
       )
     end
 
-    it "passes on any other failure of the model" do
-      ScriptedProvider.follow(Riffer::Error.new("overloaded"))
+    it "starts an episode when an endpoint of the profile refuses the message as too long" do
+      refusal = ChatEndpoint.failure(400, "request (259 tokens) exceeds the available context size (256 tokens)")
+      endpoint = ChatEndpoint.new(ChatEndpoint.text("One."), refusal, ChatEndpoint.text("Two."))
+      provider = {"url" => endpoint.url, "insecure_http" => true}
+      local = ConversationFolder.new({"model" => "local/model", "providers" => {"local" => provider}})
+      local.open { |conversation| %w[First Second].each { |text| turn(conversation, text) } }
 
-      assert_raises_with_message(Riffer::Error, "overloaded") { ask("First") }
-    end
-
-    it "does not repeat a message whose turn ran a tool, because the tool would run again" do
-      with_tool do |with_clock|
-        call = {tool_calls: [{name: "server__clock", arguments: {}}]}
-        provider = ScriptedProvider.follow(call, Riffer::Error.new("prompt is too long"), {content: "Noon."})
-        reasons = with_clock.open do |conversation|
-          [turn(conversation, "What time is it?"), turn(conversation, "Well?")]
-        end
-
-        assert_equal(
-          [%i[context_window completed], ["What time is it?\n\nWell?"], 3],
-          [reasons, contents(provider.calls.last), provider.calls.size]
-        )
-      end
+      assert_equal([2, %w[First One. Second Second Two.]], [local.episodes.size, local.said])
+    ensure
+      local.remove
+      endpoint.stop
     end
 
     it "carries nothing over when the repeated message does not fit either" do
@@ -185,13 +206,6 @@ describe Lyre::Conversation do
         [%i[completed context_window completed], ["Third"], told],
         [reasons, contents(provider.calls.last), notices]
       )
-    end
-
-    it "cancels a turn that was stopped before it began, after saving the message" do
-      ScriptedProvider.answer_with({content: "It is noon."})
-      reason = folder.open { |conversation| turn(conversation, "What time is it?", stopped: -> { true }) }
-
-      assert_equal([:cancelled, "What time is it?"], [reason, folder.said.first])
     end
   end
 

@@ -5,7 +5,7 @@ require "json"
 module Lyre::Config::Report
   extend self
 
-  AUTH_ENTRY = /\Amcp\.servers\.[^.]+\.auth\./
+  VARIABLES_ENTRY = /\A(?:mcp\.servers\.[^.]+\.auth\.|providers\.[^.]+\.key\z)/
 
   def lines(written, env:)
     leaves = Lyre::Config::Merge.leaves(written.settings).sort_by(&:first)
@@ -21,7 +21,7 @@ module Lyre::Config::Report
   end
 
   def variable_note(key, value, env)
-    return [] unless key.match?(AUTH_ENTRY)
+    return [] unless key.match?(VARIABLES_ENTRY)
 
     name = value.find { |candidate| Lyre::Config::Secrets.set?(candidate, env) }
     [name ? "#{name} is set" : "no variable is set"]

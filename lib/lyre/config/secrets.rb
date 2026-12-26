@@ -19,20 +19,28 @@ module Lyre::Config::Secrets
   URL_USER_INFO = %r{\A[^/?#]*//[^/?#]+@}
   URL_PATH_AND_QUERY = %r{\A[^/?#]*//[^/?#]*(?<path>[^?#]*)(?:\?(?<query>[^#]*))?}
   VARIABLE_NAME = /\A[A-Z][A-Z0-9_]*\z/
-  USE_A_VARIABLE = "holds a secret; name an environment variable in \"auth\" instead"
   UNDECLARED = "has a placeholder for which \"auth\" names no environment variable"
   MISPLACED = "may have placeholders only in its path and in the values of its parameters"
+  NO_PLACEHOLDER = "may not have a placeholder; the key goes in \"key\""
 
   def check(settings, path)
-    hash_at(hash_at(settings, "mcp"), "servers").flat_map do |name, server|
-      next [] unless server.is_a?(Hash)
-
+    servers = entries(hash_at(settings, "mcp"), "servers").flat_map do |name, server|
       auth = hash_at(server, "auth")
-      problems = url_problems(server["url"], auth) +
-        auth_problems(auth) +
+      problems = url_problems(server["url"]) { |url| server_url_problem(url, auth) } +
+        auth.flat_map { |field, names| variable_problems("auth.#{field}", names) } +
         header_problems(hash_at(server, "headers"), auth)
-      problems.map { |key, problem| "#{path}: #{"mcp.servers.#{name}.#{key}".inspect} #{problem}" }
+      problems.map { |key, problem| ["mcp.servers.#{name}.#{key}", problem] }
     end
+
+    providers = entries(settings, "providers").flat_map do |name, provider|
+      problems = url_problems(provider["url"]) { |url|
+        provider_url_problem(url)
+      } +
+        variable_problems("key", provider["key"])
+      problems.map { |key, problem| ["providers.#{name}.#{key}", problem] }
+    end
+
+    (servers + providers).map { |key, problem| "#{path}: #{key.inspect} #{problem}" }
   end
 
   def fields(url:, headers:)
@@ -44,7 +52,8 @@ module Lyre::Config::Secrets
     secrets = fields.to_h { |field| [field, first_set(auth.fetch(field), env)] }.compact
     missing = fields - secrets.keys
     if missing.any?
-      return [Filled.new(url:, headers: {}, secrets: []), [missing_variables(server, auth.fetch_values(*missing))]]
+      problem = missing_variables("server", server, auth.fetch_values(*missing))
+      return [Filled.new(url:, headers: {}, secrets: []), [problem]]
     end
 
     encoded = secrets.transform_values { |secret| URI.encode_uri_component(secret) }
@@ -54,6 +63,13 @@ module Lyre::Config::Secrets
       secrets: secrets.values
     )
     [filled, []]
+  end
+
+  def resolve_key(provider:, names:, env:)
+    key = first_set(names, env)
+    return [nil, [missing_variables("provider", provider, [names])]] unless key
+
+    [key, []]
   end
 
   def set?(name, env)
@@ -67,21 +83,35 @@ module Lyre::Config::Secrets
     value.is_a?(Hash) ? value : {}
   end
 
-  def url_problems(url, auth)
+  def entries(settings, key)
+    hash_at(settings, key).filter_map { |name, entry| [name, entry] if entry.is_a?(Hash) }
+  end
+
+  def url_problems(url)
     return [] unless url.is_a?(String)
 
-    problem = url_problem(url, auth)
+    problem = yield(url)
     problem ? [["url", problem]] : []
   end
 
-  def url_problem(url, auth)
-    _url, path, query = URL_PATH_AND_QUERY.match(url).to_a
-    parameters = query.to_s.split("&").map { |parameter| parameter.partition("=") }
-    fillable = [path.to_s, *parameters.map(&:last)].flat_map { |text| placeholders(text) }
+  def server_url_problem(url, auth)
+    path = URL_PATH_AND_QUERY.match(url).to_a[1].to_s
+    parameters = parameters(url)
+    fillable = [path, *parameters.map(&:last)].flat_map { |text| placeholders(text) }
     return MISPLACED if placeholders(url) != fillable
-    return USE_A_VARIABLE if url.match?(URL_USER_INFO) || literal_credential?(parameters)
+    return use_a_variable("auth") if url.match?(URL_USER_INFO) || literal_credential?(parameters)
 
     UNDECLARED if undeclared?(url, auth)
+  end
+
+  def provider_url_problem(url)
+    return NO_PLACEHOLDER if placeholders(url).any?
+
+    use_a_variable("key") if url.match?(URL_USER_INFO) || literal_credential?(parameters(url))
+  end
+
+  def parameters(url)
+    URL_PATH_AND_QUERY.match(url).to_a[2].to_s.split("&").map { |parameter| parameter.partition("=") }
   end
 
   def literal_credential?(parameters)
@@ -97,12 +127,14 @@ module Lyre::Config::Secrets
     true
   end
 
-  def auth_problems(auth)
-    auth.filter_map do |field, names|
-      next unless names.is_a?(Array) && names.grep(String).grep_v(VARIABLE_NAME).any?
+  def variable_problems(key, names)
+    return [] unless names.is_a?(Array) && names.grep(String).grep_v(VARIABLE_NAME).any?
 
-      ["auth.#{field}", "must list only environment variable names, such as CALENDAR_KEY"]
-    end
+    [[key, "must list only environment variable names, such as CALENDAR_KEY"]]
+  end
+
+  def use_a_variable(variables_key)
+    "holds a secret; name an environment variable in \"#{variables_key}\" instead"
   end
 
   def header_problems(headers, auth)
@@ -115,7 +147,7 @@ module Lyre::Config::Secrets
   end
 
   def header_problem(name, value, auth)
-    return USE_A_VARIABLE if name.match?(CREDENTIAL_NAME) && !value.match?(WITHOUT_LITERAL_SECRET)
+    return use_a_variable("auth") if name.match?(CREDENTIAL_NAME) && !value.match?(WITHOUT_LITERAL_SECRET)
 
     UNDECLARED if undeclared?(value, auth)
   end
@@ -137,9 +169,9 @@ module Lyre::Config::Secrets
     env.fetch(name) if name
   end
 
-  def missing_variables(server, alternatives)
-    variables = alternatives.map { |names| names.map { |name| printable(name) }.join(" or ") }
-    "server \"#{server}\" is missing environment variables: #{variables.join(", ")}"
+  def missing_variables(kind, name, alternatives)
+    variables = alternatives.map { |names| names.map { |variable| printable(variable) }.join(" or ") }
+    "#{kind} \"#{name}\" is missing environment variables: #{variables.join(", ")}"
   end
 
   def printable(name)

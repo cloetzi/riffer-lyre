@@ -42,6 +42,10 @@ module Lyre::Config::Schema
     value.is_a?(Array) && value.all?(String) ? nil : "must be an array of strings"
   end
 
+  KEY_CHECK = lambda do |value|
+    value == [] ? "must name at least one environment variable" : STRING_ARRAY_CHECK.call(value)
+  end
+
   BOOLEAN_CHECK = -> (value) { [true, false].include?(value) ? nil : "must be a boolean" }
   POSITIVE_NUMBER_CHECK = lambda do |value|
     value.is_a?(Numeric) && value.positive? && value.finite? ? nil : "must be a positive number"
@@ -64,10 +68,7 @@ module Lyre::Config::Schema
   end
 
   MODEL_CHECK = lambda do |value|
-    next "must be a string of the form \"provider/name\"" unless value.is_a?(String) && MODEL.match?(value)
-
-    provider = value.split("/").fetch(0)
-    "names an unknown provider \"#{provider}\"" unless Riffer::Providers::Repository.find(provider)
+    value.is_a?(String) && MODEL.match?(value) ? nil : "must be a string of the form \"provider/name\""
   end
 
   REASONING_CHECK = lambda do |value|
@@ -93,14 +94,35 @@ module Lyre::Config::Schema
     SERVER_NAME.match?(name) ? nil : "must use only letters, digits, \"-\" and \"_\""
   end
 
-  HTTP_CHECK = lambda do |server|
-    url = server["url"]
-    next [] unless url.is_a?(String) && url.match?(PLAIN_HTTP_SCHEME) && server["insecure_http"] != true
+  PROVIDER_NAME_CHECK = lambda do |name|
+    if Riffer::Providers::Repository::REPO.key?(name.to_sym)
+      next "is a provider that Lyre already knows; use another name"
+    end
+
+    SERVER_NAME_CHECK.call(name)
+  end
+
+  MODEL_PROVIDER_CHECK = lambda do |settings|
+    model = settings["model"]
+    next [] unless model.is_a?(String) && MODEL.match?(model)
+
+    provider = model.split("/").fetch(0)
+    providers = settings["providers"]
+    next [] if providers.is_a?(Hash) && providers.key?(provider)
+    next [] if Riffer::Providers::Repository.find(provider)
+
+    [["model", "names an unknown provider \"#{provider}\""]]
+  end
+
+  HTTP_CHECK = lambda do |entry|
+    url = entry["url"]
+    next [] unless url.is_a?(String) && url.match?(PLAIN_HTTP_SCHEME) && entry["insecure_http"] != true
 
     [["url", "must use \"https://\" or set \"insecure_http\": true"]]
   end
 
   SCHEMA = Branch.new(
+    cross_check: MODEL_PROVIDER_CHECK,
     children: {
       "model" => Leaf.new(check: MODEL_CHECK, required: true),
       "reasoning" => Leaf.new(check: REASONING_CHECK),
@@ -110,6 +132,17 @@ module Lyre::Config::Schema
           "idle_hours" => Leaf.new(check: POSITIVE_NUMBER_CHECK),
           "carry_messages" => Leaf.new(check: COUNT_CHECK)
         }
+      ),
+      "providers" => Branch.new(
+        dynamic: Branch.new(
+          children: {
+            "url" => Leaf.new(check: URL_CHECK, required: true),
+            "insecure_http" => Leaf.new(check: BOOLEAN_CHECK),
+            "key" => Leaf.new(check: KEY_CHECK)
+          },
+          cross_check: HTTP_CHECK
+        ),
+        name_check: PROVIDER_NAME_CHECK
       ),
       "extensions" => Branch.new(children: {"disabled" => Leaf.new(check: EXTENSIONS_CHECK)}),
       "mcp" => Branch.new(

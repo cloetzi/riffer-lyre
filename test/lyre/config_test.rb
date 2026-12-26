@@ -58,6 +58,18 @@ describe Lyre::Config do
     ]
   end
 
+  def profile_with_providers(server: {})
+    keyed = {"url" => "https://a.example/v1", "key" => %w[FIRST_KEY SECOND_KEY]}
+    profile.write_settings(
+      "model" => "keyed/a",
+      "providers" => {"keyed" => keyed, "open" => {"url" => "https://b.example/v1"}},
+      "mcp" => {"servers" => {"mail" => {"url" => "https://mail.example", **server}}}
+    )
+    Lyre::Profile.new(profile.path)
+  end
+
+  def server_with_key = {"auth" => {"key" => ["MAIL_KEY"]}, "headers" => {"Authorization" => "${key}"}}
+
   describe ".load" do
     it "raises Invalid when the profile file is missing" do
       assert_raises_with_message(Lyre::Invalid, "example/.riffer/settings.json: file is missing") do
@@ -122,6 +134,25 @@ describe Lyre::Config do
       ) do
         load_fixture("missing_variables")
       end
+    end
+
+    it "raises Invalid naming the missing variables of servers and providers together" do
+      assert_raises_with_message(
+        Lyre::Invalid,
+        "server \"mail\" is missing environment variables: MAIL_KEY\n" \
+          "provider \"keyed\" is missing environment variables: FIRST_KEY or SECOND_KEY"
+      ) do
+        Lyre::Config.load(profile_with_providers(server: server_with_key), env: {})
+      end
+    end
+
+    it "loads the providers with their keys" do
+      providers = Lyre::Config.load(profile_with_providers, env: {"SECOND_KEY" => "hunter2"}).providers
+
+      assert_equal(
+        [["keyed", "https://a.example/v1", "hunter2"], ["open", "https://b.example/v1", nil]],
+        providers.map { |provider| [provider.name, provider.url, provider.key] }
+      )
     end
 
     it "loads the model from the profile file" do
@@ -376,6 +407,13 @@ describe Lyre::Config do
       assert_equal(["CALENDAR_KEY"], Lyre::Config.check(fixture("valid")).variables)
     end
 
+    it "returns the variables of servers and providers" do
+      assert_equal(
+        %w[MAIL_KEY FIRST_KEY SECOND_KEY],
+        Lyre::Config.check(profile_with_providers(server: server_with_key)).variables
+      )
+    end
+
     it "returns the variables a url uses" do
       assert_equal(%w[NOTES_TEAM NOTES_KEY], Lyre::Config.check(fixture("url_placeholders")).variables)
     end
@@ -404,6 +442,13 @@ describe Lyre::Config do
 
     it "returns no notes for a valid profile" do
       assert_empty(Lyre::Config.check(fixture("valid")).notes)
+    end
+
+    it "returns a note when a server's auth lists the key of a provider in the profile" do
+      assert_equal(
+        ["\"auth\" of server \"mail\" lists SECOND_KEY, so the server can get the key of a model provider"],
+        Lyre::Config.check(profile_with_providers(server: {"auth" => {"key" => ["SECOND_KEY"]}})).notes
+      )
     end
 
     it "returns a note for each model provider's key that a server's auth lists" do

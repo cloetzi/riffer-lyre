@@ -20,6 +20,10 @@ describe Lyre::History do
       Lyre::History.last_said(entries, count).map { |entry| entry.message.fetch(:content) }
     end
 
+    it "is empty when nothing is to be carried" do
+      assert_empty(last_said([owner("First")], 0))
+    end
+
     it "leaves out what neither the owner nor the model wrote" do
       assert_equal(
         %w[First One.],
@@ -43,10 +47,6 @@ describe Lyre::History do
 
     it "does not start with an answer whose question was cut off" do
       assert_equal(%w[Second Two.], last_said([owner("First"), model("One."), owner("Second"), model("Two.")], 3))
-    end
-
-    it "is empty when nothing is to be carried" do
-      assert_empty(last_said([owner("First")], 0))
     end
   end
 

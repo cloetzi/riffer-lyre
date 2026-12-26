@@ -71,7 +71,7 @@ class Lyre::Conversation
 
   def attempt(text, output)
     Lyre::Turn.call(@runtime ||= build_runtime, text, output)
-  rescue Riffer::Error => e
+  rescue Riffer::Error, OpenAI::Errors::APIStatusError => e
     raise unless Lyre::FullContext.reported_by?(e)
 
     :context_window

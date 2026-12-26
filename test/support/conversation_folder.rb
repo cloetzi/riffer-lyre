@@ -9,7 +9,7 @@ class ConversationFolder
   attr_reader :sessions
   attr_accessor :now
 
-  def initialize(mcp_url: nil, episodes: {})
+  def initialize(settings = {}, mcp_url: nil)
     @now = Time.at(0)
     @profile = ProfileFolder.new
     @dir = Dir.mktmpdir
@@ -17,7 +17,7 @@ class ConversationFolder
     server = {"url" => mcp_url, "insecure_http" => true, "tools" => {"allow" => ["*"]}}
     servers = mcp_url ? {"server" => server} : {}
     @profile.write("AGENTS.md", "Be terse.")
-    @profile.write_settings("model" => "scripted/model", "mcp" => {"servers" => servers}, "episodes" => episodes)
+    @profile.write_settings("model" => "scripted/model", "mcp" => {"servers" => servers}, **settings)
   end
 
   def open(id: "room")

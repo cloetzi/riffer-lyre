@@ -6,6 +6,7 @@ require "json"
 class Lyre::Config
   Server = Data.define(:name, :url, :headers, :secrets, :allow, :ask, :timeout, :max_result)
   Episodes = Data.define(:idle_hours, :carry_messages)
+  Provider = Data.define(:name, :url, :key)
   Written = Data.define(:settings, :sources, :instructions, :fingerprint)
   CheckResult = Data.define(:problems, :variables, :notes)
 
@@ -19,6 +20,8 @@ class Lyre::Config
     written = read(profile)
     settings = written.settings
     servers, problems = resolve_servers(settings, env)
+    providers, provider_problems = resolve_providers(settings, env)
+    problems += provider_problems
     raise Lyre::Invalid, problems if problems.any?
 
     new(
@@ -28,6 +31,7 @@ class Lyre::Config
       episodes: episodes(settings),
       disabled_extensions: disabled_extensions(settings),
       servers: servers,
+      providers: providers,
       instructions: written.instructions,
       fingerprint: written.fingerprint
     )
@@ -56,7 +60,7 @@ class Lyre::Config
     )
   end
 
-  # @dynamic model, reasoning, max_steps, episodes, disabled_extensions, servers, instructions, fingerprint
+  # @dynamic model, reasoning, max_steps, episodes, disabled_extensions, servers, providers, instructions, fingerprint
   attr_reader(
     :model,
     :reasoning,
@@ -64,6 +68,7 @@ class Lyre::Config
     :episodes,
     :disabled_extensions,
     :servers,
+    :providers,
     :instructions,
     :fingerprint
   )
@@ -75,6 +80,7 @@ class Lyre::Config
     episodes:,
     disabled_extensions:,
     servers:,
+    providers:,
     instructions:,
     fingerprint:
   )
@@ -84,6 +90,7 @@ class Lyre::Config
     @episodes = episodes
     @disabled_extensions = disabled_extensions
     @servers = servers
+    @providers = providers
     @instructions = instructions
     @fingerprint = fingerprint
     freeze
@@ -176,23 +183,41 @@ class Lyre::Config
 
   private_class_method :resolve_server
 
+  def self.resolve_providers(settings, env)
+    results = (settings["providers"] || {}).map do |name, provider|
+      names = provider["key"]
+      key, problems = Lyre::Config::Secrets.resolve_key(provider: name, names: names, env: env) if names
+      [Provider.new(name: name, url: provider.fetch("url"), key: key), problems || []]
+    end
+
+    [results.map(&:first), results.flat_map(&:last)]
+  end
+
+  private_class_method :resolve_providers
+
   def self.referenced_variables(settings)
     servers = settings.dig("mcp", "servers") || {}
-    servers
-      .flat_map do |_name, server|
-        auth = server["auth"] || {}
-        fields = Lyre::Config::Secrets.fields(url: server.fetch("url"), headers: server["headers"] || {})
-        # @type var no_variables: Array[String]
-        no_variables = []
-        fields.flat_map { |field| auth.fetch(field, no_variables) }
-      end
-      .uniq
+    server_variables = servers.flat_map do |_name, server|
+      auth = server["auth"] || {}
+      fields = Lyre::Config::Secrets.fields(url: server.fetch("url"), headers: server["headers"] || {})
+      # @type var no_variables: Array[String]
+      no_variables = []
+      fields.flat_map { |field| auth.fetch(field, no_variables) }
+    end
+
+    (server_variables + key_variables(settings)).uniq
   end
 
   private_class_method :referenced_variables
 
+  def self.key_variables(settings)
+    (settings["providers"] || {}).values.flat_map { |provider| provider["key"] || [] }
+  end
+
+  private_class_method :key_variables
+
   def self.provider_key_notes(settings)
-    keys = provider_keys
+    keys = provider_keys + key_variables(settings)
     (settings.dig("mcp", "servers") || {}).flat_map do |name, server|
       ((server["auth"] || {}).values.flatten & keys).map do |key|
         "\"auth\" of server \"#{name}\" lists #{key}, so the server can get the key of a model provider"
