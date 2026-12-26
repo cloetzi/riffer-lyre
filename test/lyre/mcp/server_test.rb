@@ -50,6 +50,38 @@ describe Lyre::Mcp::Server do
 
   def status(code) = -> (_request) { [code, {}, []] }
 
+  def in_thread(connected, tool_name) = Thread.new { text_of(connected.call_tool(tool_name, {}) { false }) }
+
+  def start_wait(connected)
+    call = in_thread(connected, "wait")
+    events.pop
+    call
+  end
+
+  def break_call = -> (request) { [500, {}, []] if request.body.dig("params", "name") == "break" }
+
+  def fail_call(connected) = connected.call_tool("break", {}) { false }
+
+  def after_seconds(seconds)
+    lambda do |_request|
+      sleep(seconds)
+      nil
+    end
+  end
+
+  def hold_until_both_arrive(status)
+    arrived = Queue.new
+    lambda do |_request|
+      arrived << true
+      sleep(0.01) until arrived.length >= 2
+      [status, {}, []]
+    end
+  end
+
+  def wait_until
+    Timeout.timeout(5) { sleep(0.01) until yield }
+  end
+
   def slow
     lambda do |_request|
       sleep(1)
@@ -167,6 +199,17 @@ describe Lyre::Mcp::Server do
       text = greet(connect_with_secrets(server).first.fetch(0))
 
       assert_match(%r{status 500 for POST #{server.url}/\[secret\]\?api_key=\[secret\]\z}, text)
+    end
+
+    it "puts [secret] in their place when reconnecting answers with a status 500" do
+      server = run_server
+      connected = connect_with_secrets(server).first.fetch(0)
+      kill(server)
+      greet(connected)
+      run_server(port: server.port, answers: {"server/discover" => status(500), "initialize" => status(500)})
+      @now = 1.0
+
+      assert_match(%r{the call was not sent: .*#{server.url}/\[secret\]\?api_key=\[secret\]\z}, greet(connected))
     end
 
     it "does not print them when the connection for a call is refused" do
@@ -409,6 +452,124 @@ describe Lyre::Mcp::Server do
 
       assert_match(/the call was not sent: no answer within 0.3 seconds\z/, greet(connected))
     end
+
+    it "runs two calls at the same time" do
+      connected = connect(run_server(:legacy))
+      running_calls = Array.new(2) { start_wait(connected) }
+      events.close
+
+      assert_equal(%w[waited waited], running_calls.map(&:value))
+    end
+
+    it "gives a running call its result when another call fails and a third one reconnects" do
+      server = run_server(:legacy, answers: {"tools/call" => break_call})
+      connected = connect(server)
+      running_call = start_wait(connected)
+      fail_call(connected)
+      @now = 1.0
+      third = greet(connected)
+      events.close
+
+      assert_equal(%w[Hello waited], [third, running_call.value])
+    end
+
+    it "ends the old session once its last call is over" do
+      server = run_server(:legacy, answers: {"tools/call" => break_call})
+      connected = connect(server)
+      running_call = start_wait(connected)
+      fail_call(connected)
+      @now = 1.0
+      greet(connected)
+      before = methods_seen(server).count("DELETE")
+      events.close
+      running_call.join
+      wait_until { methods_seen(server).include?("DELETE") }
+
+      assert_equal([0, "Hello"], [before, greet(connected)])
+    end
+
+    it "reconnects once for two calls that find the server disconnected" do
+      server = run_server
+      connected = connect(server)
+      kill(server)
+      greet(connected)
+      restarted = run_server(port: server.port, answers: {"server/discover" => after_seconds(0.3)})
+      @now = 1.0
+      texts = Array.new(2) { in_thread(connected, "greet") }.map(&:value)
+
+      assert_equal([%w[Hello Hello], 1], [texts, methods_seen(restarted).count("server/discover")])
+    end
+
+    it "reconnects once for two calls whose session expired" do
+      server = run_server(:legacy)
+      connected = connect(server)
+      kill(server)
+      expire = hold_until_both_arrive(404)
+      expired = -> (request) { expire.call(request) if request.headers["mcp-session-id"] == @old_session }
+      @old_session = server.requests.last.headers["mcp-session-id"]
+      restarted = run_server(:legacy, port: server.port, answers: {"tools/call" => expired})
+      texts = Array.new(2) { in_thread(connected, "greet") }.map(&:value)
+
+      assert_equal([%w[Hello Hello], 1], [texts, methods_seen(restarted).count("initialize")])
+    end
+
+    it "keeps reconnecting for a call when another one that waits for it is stopped" do
+      server = run_server
+      connected = connect(server)
+      kill(server)
+      greet(connected)
+      restarted = run_server(port: server.port, answers: {"server/discover" => after_seconds(0.3)})
+      @now = 1.0
+      seen = -> { methods_seen(restarted).include?("server/discover") }
+      stopped = Thread.new { connected.call_tool("greet", {}, &seen) }
+      wait_until(&seen)
+
+      assert_equal(
+        ["Hello", nil, 1],
+        [greet(connected), stopped.value, methods_seen(restarted).count("server/discover")]
+      )
+    end
+
+    it "pauses once when two calls fail together" do
+      connected = connect(run_server(answers: {"tools/call" => hold_until_both_arrive(500)}))
+      Array.new(2) { in_thread(connected, "greet") }.each(&:join)
+
+      assert_match(/in 1 seconds/, greet(connected))
+    end
+
+    it "starts no pause when a call fails on the old connection" do
+      release = Queue.new
+      fail_late = lambda do |request|
+        next unless request.body.dig("params", "name") == "late"
+
+        events << :started
+        release.pop
+        [500, {}, []]
+      end
+
+      either = -> (request) { break_call.call(request) || fail_late.call(request) }
+      connected = connect(run_server(answers: {"tools/call" => either}))
+      late = in_thread(connected, "late")
+      events.pop
+      fail_call(connected)
+      @now = 1.0
+      greet(connected)
+      release << true
+
+      assert_equal([true, "Hello"], [late.value.include?("failed during the call"), greet(connected)])
+    end
+
+    it "does not shorten the next pause when a call succeeds on the old connection" do
+      connected = connect(run_server(answers: {"tools/call" => break_call}))
+      running_call = start_wait(connected)
+      fail_call(connected)
+      events.close
+      running_call.join
+      @now = 1.0
+      fail_call(connected)
+
+      assert_match(/in 2 seconds/, greet(connected))
+    end
   end
 
   describe "#close" do
@@ -431,6 +592,39 @@ describe Lyre::Mcp::Server do
       connect(run_server(:legacy, answers: {"DELETE" => slow}), connect_seconds: 0.4).close
 
       assert_empty(events)
+    end
+
+    it "ends the session that a running call still uses after a reconnect" do
+      server = run_server(:legacy, answers: {"tools/call" => break_call})
+      connected = connect(server)
+      start_wait(connected)
+      fail_call(connected)
+      @now = 1.0
+      greet(connected)
+      connected.close
+
+      assert_equal(2, methods_seen(server).count("DELETE"))
+    end
+
+    it "stops reconnecting" do
+      server = run_server
+      connected = connect(server)
+      kill(server)
+      greet(connected)
+      release = Queue.new
+      refuse = lambda do |_request|
+        release.pop
+        [500, {}, []]
+      end
+
+      restarted = run_server(port: server.port, answers: {"server/discover" => refuse})
+      @now = 1.0
+      connected.call_tool("greet", {}) { restarted.requests.any? }
+      connected.close
+      release << true
+      sleep(0.2)
+
+      assert_equal(["server/discover"], methods_seen(restarted))
     end
   end
 end

@@ -6,11 +6,14 @@ class Lyre::Mcp::Server
   MAX_REASON_LENGTH: Integer
 
   @name: String
-  @connection: Lyre::Mcp::Connection
   @tools: Array[Lyre::Mcp::Connection::_ToolDefinition]
   @clock: ^() -> Float
   @connect_seconds: Integer | Float
-  @connected: bool
+  @secrets: Array[String]
+  @lock: Mutex
+  @current: Lyre::Mcp::SharedConnection
+  @unclosed: Array[Lyre::Mcp::SharedConnection]
+  @reconnecting: Thread?
   @failures: Integer
   @paused_until: Float
 
@@ -21,7 +24,7 @@ class Lyre::Mcp::Server
 
   def self.start: (String name, Lyre::Mcp::Connection connection, clock: ^() -> Float, connect_seconds: Integer | Float) -> [Lyre::Mcp::Server?, String?]
 
-  def self.within: [T] (Integer | Float seconds) { (Integer | Float) -> T } -> T
+  def self.try: [T] (Integer | Float seconds, Array[String] secrets) { (Integer | Float) -> T } -> [T?, String?]
 
   def self.reason: (StandardError error, Array[String] secrets) -> String
 
@@ -41,19 +44,19 @@ class Lyre::Mcp::Server
 
   private
 
-  def call_connected: (String tool_name, Hash[Symbol, Lyre::Mcp::Connection::json] arguments) { () -> boolish } -> Hash[String, Lyre::Mcp::Connection::json]?
+  def call_once: (String tool_name, Hash[Symbol, Lyre::Mcp::Connection::json] arguments, repeat_expired: bool) { () -> boolish } -> Hash[String, Lyre::Mcp::Connection::json]?
 
-  def reconnect: () { () -> boolish } -> bool
+  def acquire: () { () -> boolish } -> [Lyre::Mcp::SharedConnection?, String?]
 
-  def open_session: () -> void
+  def reconnect: () -> String?
 
-  def end_session: () -> void
+  def replace_current: (Lyre::Mcp::Connection connection) -> void
 
-  def resume: () -> void
+  def resume: (Lyre::Mcp::SharedConnection connection) -> void
+
+  def pause_after: (Lyre::Mcp::SharedConnection connection) -> void
 
   def pause: () -> void
-
-  def failure_message: (String reason, sent: bool) -> String
 
   def error: (String message) -> Hash[String, Lyre::Mcp::Connection::json]
 end

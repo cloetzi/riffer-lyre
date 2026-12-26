@@ -67,8 +67,8 @@ class McpTestServer
       @targets << env.values_at("PATH_INFO", "QUERY_STRING")
     end
 
-    answer = @answers[body ? body["method"] : request.verb]
-    return answer.call(request) if answer
+    answer = @answers[body ? body["method"] : request.verb]&.call(request)
+    return answer if answer
 
     @transport.call(env.merge("rack.input" => StringIO.new(payload)))
   end
