@@ -5,7 +5,7 @@ module Lyre::Runtime
   end
 
   AGENT_NAME = "Lyre"
-  ENDPOINT_VARIABLES = %w[OPENAI_BASE_URL ANTHROPIC_BASE_URL].freeze
+  ENDPOINT_VARIABLES = %w[OPENAI_BASE_URL ANTHROPIC_BASE_URL AZURE_OPENAI_ENDPOINT].freeze
   SETTING_VARIABLES = %w[RIFFER_MODEL RIFFER_REASONING].freeze
 
   def self.build(config, profile_dir:, extensions:, host:, env:, snapshot: nil)
