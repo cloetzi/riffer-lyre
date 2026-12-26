@@ -6,7 +6,7 @@ require "json"
 class Lyre::Config
   Server = Data.define(:name, :url, :headers, :secrets, :allow, :ask, :timeout, :max_result)
   Provider = Data.define(:name, :url, :key)
-  Written = Data.define(:settings, :sources, :fingerprint)
+  Written = Data.define(:settings, :sources, :instructions, :fingerprint)
   CheckResult = Data.define(:problems, :variables, :notes)
 
   DEFAULT_MAX_STEPS = 50
@@ -28,21 +28,25 @@ class Lyre::Config
       disabled_extensions: disabled_extensions(settings),
       servers: servers,
       providers: providers,
-      settings: settings,
-      sources: written.sources,
+      instructions: written.instructions,
       fingerprint: written.fingerprint
     )
   end
 
   def self.read(profile)
-    merged, problems = validate(profile)
+    merged, instructions, problems = validate(profile)
     raise Lyre::Invalid, problems if problems.any?
 
-    Written.new(settings: merged.settings, sources: merged.sources, fingerprint: fingerprint_of(merged.settings))
+    Written.new(
+      settings: merged.settings,
+      sources: merged.sources,
+      instructions: instructions,
+      fingerprint: fingerprint_of(merged.settings, instructions)
+    )
   end
 
   def self.check(profile)
-    merged, problems = validate(profile)
+    merged, _instructions, problems = validate(profile)
     return CheckResult.new(problems: problems, variables: [], notes: []) if problems.any?
 
     CheckResult.new(
@@ -52,7 +56,7 @@ class Lyre::Config
     )
   end
 
-  # @dynamic model, reasoning, max_steps, disabled_extensions, servers, providers, settings, sources, fingerprint
+  # @dynamic model, reasoning, max_steps, disabled_extensions, servers, providers, instructions, fingerprint
   attr_reader(
     :model,
     :reasoning,
@@ -60,8 +64,7 @@ class Lyre::Config
     :disabled_extensions,
     :servers,
     :providers,
-    :settings,
-    :sources,
+    :instructions,
     :fingerprint
   )
 
@@ -72,8 +75,7 @@ class Lyre::Config
     disabled_extensions:,
     servers:,
     providers:,
-    settings:,
-    sources:,
+    instructions:,
     fingerprint:
   )
     @model = model
@@ -82,13 +84,25 @@ class Lyre::Config
     @disabled_extensions = disabled_extensions
     @servers = servers
     @providers = providers
-    @settings = settings
-    @sources = sources
+    @instructions = instructions
     @fingerprint = fingerprint
     freeze
   end
 
   def self.validate(profile)
+    merged, problems = validate_settings(profile)
+    return [merged, Lyre::Instructions::NONE, problems] if problems.any?
+
+    instructions, instruction_problems = Lyre::Instructions.load(
+      profile,
+      disabled: disabled_extensions(merged.settings)
+    )
+    [merged, instructions, instruction_problems]
+  end
+
+  private_class_method :validate
+
+  def self.validate_settings(profile)
     shared_label = profile.shared_settings_label
     label = profile.settings_label
     shared, shared_problems = read_settings(profile.shared_settings_path, shared_label, required: false)
@@ -98,13 +112,10 @@ class Lyre::Config
     return [merged, file_problems] if file_problems.any?
 
     secret_problems = Lyre::Config::Secrets.check(shared, shared_label) + Lyre::Config::Secrets.check(own, label)
-    settings_problems = secret_problems + Lyre::Config::Schema.check(merged.settings, merged.sources)
-    return [merged, settings_problems] if settings_problems.any?
-
-    [merged, extension_problems(profile, merged.settings)]
+    [merged, secret_problems + Lyre::Config::Schema.check(merged.settings, merged.sources)]
   end
 
-  private_class_method :validate
+  private_class_method :validate_settings
 
   def self.read_settings(path, label, required:)
     text, problems = Lyre::TextFile.read(path, label, required:)
@@ -119,14 +130,6 @@ class Lyre::Config
   end
 
   private_class_method :read_settings
-
-  def self.extension_problems(profile, settings)
-    disabled = disabled_extensions(settings)
-    checks = {"persona" => Lyre::Extensions::Persona, "skills" => Lyre::Extensions::Skills}.except(*disabled)
-    checks.values.flat_map { |extension| extension.problems(profile) }
-  end
-
-  private_class_method :extension_problems
 
   def self.disabled_extensions(settings) = settings.dig("extensions", "disabled") || []
 
@@ -215,8 +218,9 @@ class Lyre::Config
 
   private_class_method :provider_keys
 
-  def self.fingerprint_of(settings)
-    Digest::SHA256.hexdigest(JSON.generate(canonicalize(settings)))
+  def self.fingerprint_of(settings, instructions)
+    contents = {"settings" => settings, "persona" => instructions.persona, "skills" => instructions.skills.texts}
+    Digest::SHA256.hexdigest(JSON.generate(canonicalize(contents)))
   end
 
   private_class_method :fingerprint_of

@@ -1,0 +1,9 @@
+module Lyre::Turn
+  interface _Output
+    def text: (String piece) -> void
+    def end_text: () -> void
+    def notice: (String line) -> void
+  end
+
+  def self.call: (Riffer::Rig::Runtime runtime, String text, _Output output) -> Symbol?
+end

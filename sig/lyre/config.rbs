@@ -32,11 +32,13 @@ class Lyre::Config
   class Written < Data
     attr_reader settings: Hash[String, untyped]
     attr_reader sources: Hash[String, String]
+    attr_reader instructions: Lyre::Instructions::Loaded
     attr_reader fingerprint: String
 
     def self.new: (
       settings: Hash[String, untyped],
       sources: Hash[String, String],
+      instructions: Lyre::Instructions::Loaded,
       fingerprint: String
     ) -> instance
   end
@@ -65,8 +67,7 @@ class Lyre::Config
   attr_reader disabled_extensions: Array[String]
   attr_reader servers: Array[Server]
   attr_reader providers: Array[Provider]
-  attr_reader settings: Hash[String, untyped]
-  attr_reader sources: Hash[String, String]
+  attr_reader instructions: Lyre::Instructions::Loaded
   attr_reader fingerprint: String
 
   def initialize: (
@@ -76,16 +77,15 @@ class Lyre::Config
     disabled_extensions: Array[String],
     servers: Array[Server],
     providers: Array[Provider],
-    settings: Hash[String, untyped],
-    sources: Hash[String, String],
+    instructions: Lyre::Instructions::Loaded,
     fingerprint: String
   ) -> void
 
-  def self.validate: (Lyre::Profile profile) -> [Lyre::Config::Merge::Result, Array[String]]
+  def self.validate: (Lyre::Profile profile) -> [Lyre::Config::Merge::Result, Lyre::Instructions::Loaded, Array[String]]
+
+  def self.validate_settings: (Lyre::Profile profile) -> [Lyre::Config::Merge::Result, Array[String]]
 
   def self.read_settings: (String path, String label, required: bool) -> [Hash[String, untyped], Array[String]]
-
-  def self.extension_problems: (Lyre::Profile profile, Hash[String, untyped] settings) -> Array[String]
 
   def self.disabled_extensions: (Hash[String, untyped] settings) -> Array[String]
 
@@ -103,7 +103,7 @@ class Lyre::Config
 
   def self.provider_keys: () -> Array[String]
 
-  def self.fingerprint_of: (Hash[String, untyped] settings) -> String
+  def self.fingerprint_of: (Hash[String, untyped] settings, Lyre::Instructions::Loaded instructions) -> String
 
   def self.canonicalize: (untyped value) -> untyped
 end

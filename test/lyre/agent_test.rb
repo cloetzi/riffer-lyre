@@ -116,7 +116,7 @@ describe Lyre::Agent do
   end
 
   describe "#fingerprint" do
-    it "is the fingerprint of the profile's settings" do
+    it "is the fingerprint of the profile" do
       write_settings
       written = Lyre::Config.read(Lyre::Profile.new(profile.path))
 
@@ -137,6 +137,22 @@ describe Lyre::Agent do
       profile.write_skill("weekly-plan", description: "Plans a week")
 
       assert_includes(text_sent, "Plans a week")
+    end
+
+    it "keeps the skills from before an edit" do
+      write_settings
+      profile.write_skill("greet", body: "Say hello.")
+      activation = {name: "skill_activate", arguments: {name: "greet"}}
+      provider = ScriptedProvider.answer_with({tool_calls: [activation]}, {content: "Hello."})
+      open_agent do |agent|
+        runtime = build_runtime(agent)
+        profile.write_skill("greet", body: "Say goodbye.")
+        runtime.ask("Greet me.")
+      end
+
+      told = provider.calls.last.fetch(:messages).to_s
+
+      assert_equal([true, false], ["Say hello.", "Say goodbye."].map { |text| told.include?(text) })
     end
 
     it "builds runtimes with their own conversations that use the same connections" do
