@@ -269,4 +269,19 @@ describe Lyre::Runtime do
       assert_child_answers("model provider \"mock\" has no api_key in the environment", env: {})
     end
   end
+
+  describe ".rebuild" do
+    it "takes the new extensions without the disabled ones, and keeps the conversation" do
+      write_settings("model" => "mock/model", "extensions" => {"disabled" => ["persona"]})
+      config = Lyre::Config.load(Lyre::Profile.new(profile_dir), env: mock_key)
+      runtime = build
+      runtime.ask("Hi")
+      extensions = [extension("persona") { "Be terse." }, extension("skills") { "Plan." }]
+      Lyre::Runtime.rebuild(runtime, config, extensions:)
+      runtime.ask("Hello?")
+      said = runtime.agent.session.messages.map(&:content).join("\n")
+
+      assert_equal([true, true, false], ["Hi", "Plan.", "Be terse."].map { |text| said.include?(text) })
+    end
+  end
 end

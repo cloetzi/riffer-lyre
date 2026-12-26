@@ -5,26 +5,44 @@ module Lyre::Extensions::Mcp
   MAX_DEFINITION_LENGTH = 20_000
   MAX_PRINTED_NAME_LENGTH = 64
 
+  Offer = Data.define(:extension, :definitions, :down, :left_out)
+
   def self.call(servers, settings)
+    listings = servers.to_h { |server| [server, server.listing] }
     settings_by_name = settings.to_h { |server_settings| [server_settings.name, server_settings] }
-    offered = servers.flat_map { |server| offered_tools(server, settings_by_name.fetch(server.name)) }
+    offered = listings.flat_map do |server, listing|
+      offered_tools(server, listing.tools, settings_by_name.fetch(server.name))
+    end
+
     uses = offered.map { |_origin, identifier| identifier }.tally
-    usable, left_out = offered.partition { |_origin, identifier, tool| tool && uses.fetch(identifier) == 1 }
-    tool_classes = usable.filter_map { |_origin, _identifier, tool| tool }
-    notices = left_out.map do |origin, identifier, _tool, fault|
+    usable, unusable = offered.partition { |_origin, identifier, build| build && uses.fetch(identifier) == 1 }
+    builds = usable.filter_map { |_origin, _identifier, build| build }
+    left_out = unusable.map do |origin, identifier, _build, fault|
       "MCP tool #{origin} was left out: #{fault || "another tool has the same name, \"#{identifier}\""}"
     end
 
-    [Riffer::Rig.extension("mcp") { |rig| tool_classes.each { |tool| rig.tool(tool) } }, notices]
+    # @type var down: Hash[String, String]
+    down = {}
+    listings.each do |server, listing|
+      problem = listing.problem
+      down[server.name] = problem if problem
+    end
+
+    Offer.new(
+      extension: Riffer::Rig.extension("mcp") { |rig| builds.each { |build| rig.tool(build.call) } },
+      definitions: usable.to_h { |origin, _identifier, _build, _fault, definition| [origin, definition] },
+      down:,
+      left_out:
+    )
   end
 
-  def self.offered_tools(server, settings)
-    server.tools.filter_map do |definition|
+  def self.offered_tools(server, definitions, settings)
+    definitions.filter_map do |definition|
       name = definition.name
       printed_name = Lyre::OneLine.of(name.to_s)[0, MAX_PRINTED_NAME_LENGTH].inspect
       origin = "#{printed_name} of server \"#{server.name}\""
       unless name.is_a?(String) && name.valid_encoding? && !name.strip.empty?
-        next [origin, nil, nil, "its name is not a non-empty string"]
+        next [origin, nil, nil, "its name is not a non-empty string", nil]
       end
 
       caller = caller_for(server, name, settings)
@@ -32,17 +50,20 @@ module Lyre::Extensions::Mcp
 
       identifier = Lyre::Mcp::Tool.identifier(server.name, name)
       fault = definition_fault(identifier, definition)
-      next [origin, identifier, nil, fault] if fault
+      next [origin, identifier, nil, fault, nil] if fault
 
-      tool = Lyre::Mcp::Tool.build(
-        identifier,
-        name,
-        caller,
-        definition,
-        timeout: settings.timeout,
-        max_result: settings.max_result
-      )
-      [origin, identifier, tool, nil]
+      build = lambda do
+        Lyre::Mcp::Tool.build(
+          identifier,
+          name,
+          caller,
+          definition,
+          timeout: settings.timeout,
+          max_result: settings.max_result
+        )
+      end
+
+      [origin, identifier, build, nil, [definition.description, definition.input_schema]]
     end
   end
 
