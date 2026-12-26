@@ -3,12 +3,15 @@
 module Lyre::Mcp::Tool
   CONTEXT_REFUSAL = "The argument \"context\" is not supported, so the tool was not called. Try without it."
 
-  def self.build(server_name, connection, definition, timeout:, max_result:)
-    name = definition.name
+  def self.identifier(server_name, tool_name)
+    "#{clean(server_name)}__#{clean(tool_name)}"
+  end
+
+  def self.build(identifier, name, connection, definition, timeout:, max_result:)
     description = definition.description.to_s
     input_schema = definition.input_schema
     tool = Class.new(Riffer::Tool)
-    tool.identifier("#{clean(server_name)}__#{clean(name)}")
+    tool.identifier(identifier)
     tool.description(description.strip.empty? ? name : description)
     tool.timeout(timeout)
     tool.define_singleton_method(:parameters_schema) { |**| input_schema }

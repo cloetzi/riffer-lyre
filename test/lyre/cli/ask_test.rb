@@ -76,6 +76,16 @@ describe Lyre::CLI::Ask do
       assert_match(/\A#{fingerprint}MCP server "greeter" could not be connected, .+\n\z/, ask.last)
     end
 
+    it "answers without the tools that can't be used and names each on one line" do
+      write_settings(servers: {"greeter" => {"url" => run_server.url, "tools" => {"allow" => ["say*"]}}})
+
+      notices = %w[say.hi say_hi].map do |name|
+        "MCP tool \"#{name}\" of server \"greeter\" was left out: another tool has the same name, \"greeter__say_hi\"\n"
+      end
+
+      assert_equal([0, "Hello. \n", [fingerprint, *notices].join], ask)
+    end
+
     it "closes the connections after the answer" do
       server = run_server(:legacy)
       write_settings(servers: {"greeter" => {"url" => server.url}})
@@ -126,15 +136,6 @@ describe Lyre::CLI::Ask do
       )
 
       assert_equal([1, "", "server \"greeter\" is missing environment variables: GREETER_KEY\n"], ask)
-    end
-
-    it "prints two tools that would share a name and returns 1" do
-      write_settings(servers: {"greeter" => {"url" => run_server.url, "tools" => {"allow" => ["say*"]}}})
-
-      problem = "MCP tools \"say.hi\" of server \"greeter\" and \"say_hi\" of server \"greeter\" would have the same " \
-        "name, \"greeter__say_hi\""
-
-      assert_equal([1, "", "#{fingerprint}#{problem}\n"], ask)
     end
 
     it "prints a skill folder that does not match its skill and returns 1" do

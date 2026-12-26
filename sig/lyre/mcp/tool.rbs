@@ -5,7 +5,9 @@ module Lyre::Mcp::Tool
 
   CONTEXT_REFUSAL: String
 
-  def self.build: (String server_name, _ToolCaller connection, Lyre::Mcp::Connection::_ToolDefinition definition, timeout: Integer | Float, max_result: Integer) -> singleton(Riffer::Tool)
+  def self.identifier: (String server_name, String tool_name) -> String
+
+  def self.build: (String identifier, String name, _ToolCaller connection, Lyre::Mcp::Connection::_ToolDefinition definition, timeout: Integer | Float, max_result: Integer) -> singleton(Riffer::Tool)
 
   def self.clean: (String name) -> String
 end
