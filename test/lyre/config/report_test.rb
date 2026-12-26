@@ -6,7 +6,10 @@ describe Lyre::Config::Report do
   let(:file) { "example/.riffer/settings.json" }
 
   def lines(settings, sources, env: {})
-    Lyre::Config::Report.lines(Lyre::Config::Written.new(settings:, sources:, fingerprint: "3f1c"), env:)
+    Lyre::Config::Report.lines(
+      Lyre::Config::Written.new(settings:, sources:, instructions: Lyre::Instructions::NONE, fingerprint: "3f1c"),
+      env:
+    )
   end
 
   def auth_line(names, env)

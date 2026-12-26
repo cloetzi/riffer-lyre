@@ -37,6 +37,11 @@ describe Lyre::Config do
     )
   end
 
+  def fingerprint_with(settings = {"model" => "mock/model"})
+    profile.write_settings(settings)
+    Lyre::Config.read(Lyre::Profile.new(profile.path)).fingerprint
+  end
+
   def check_profile = Lyre::Config.check(Lyre::Profile.new(profile.path))
 
   def holds_a_secret(path, key)
@@ -171,24 +176,12 @@ describe Lyre::Config do
       assert_equal(["anthropic/claude-sonnet-4-5", "low", 1], [config.model, config.reasoning, config.servers.size])
     end
 
-    it "keeps header values as written in the merged settings" do
-      config = load_fixture("valid", env: {"CALENDAR_KEY" => "secret123"})
+    it "loads the persona and the skills" do
+      profile.write_settings("model" => "mock/model")
+      profile.write_skill("greet")
+      instructions = Lyre::Config.load(Lyre::Profile.new(profile.path), env: {}).instructions
 
-      assert_equal("Bearer ${key}", config.settings.dig("mcp", "servers", "calendar", "headers", "Authorization"))
-    end
-
-    it "attributes each value to the file it came from" do
-      sources = load_fixture("valid", env: {"CALENDAR_KEY" => "secret123"}).sources
-
-      assert_equal(
-        {
-          "model" => "example/.riffer/settings.json",
-          "reasoning" => "_shared/settings.json",
-          "mcp.servers.calendar.url" => "example/.riffer/settings.json",
-          "mcp.servers.mail.timeout" => "_shared/settings.json"
-        },
-        sources.slice("model", "reasoning", "mcp.servers.calendar.url", "mcp.servers.mail.timeout")
-      )
+      assert_equal(["Be kind.", ["greet"]], [instructions.persona, instructions.skills.list_skills.map(&:name)])
     end
 
     it "computes a fingerprint as a SHA-256 hex digest" do
@@ -210,14 +203,64 @@ describe Lyre::Config do
       end
     end
 
-    it "returns what a loaded profile holds, without needing its variables" do
-      written = Lyre::Config.read(fixture("valid"))
+    it "returns the fingerprint that a loaded profile has, without needing its variables" do
       loaded = load_fixture("valid", env: {"CALENDAR_KEY" => "secret123"})
 
+      assert_equal(loaded.fingerprint, Lyre::Config.read(fixture("valid")).fingerprint)
+    end
+
+    it "keeps header values as written in the merged settings" do
+      settings = Lyre::Config.read(fixture("valid")).settings
+
+      assert_equal("Bearer ${key}", settings.dig("mcp", "servers", "calendar", "headers", "Authorization"))
+    end
+
+    it "attributes each value to the file it came from" do
+      sources = Lyre::Config.read(fixture("valid")).sources
+
       assert_equal(
-        [loaded.settings, loaded.sources, loaded.fingerprint],
-        [written.settings, written.sources, written.fingerprint]
+        {
+          "model" => "example/.riffer/settings.json",
+          "reasoning" => "_shared/settings.json",
+          "mcp.servers.calendar.url" => "example/.riffer/settings.json",
+          "mcp.servers.mail.timeout" => "_shared/settings.json"
+        },
+        sources.slice("model", "reasoning", "mcp.servers.calendar.url", "mcp.servers.mail.timeout")
       )
+    end
+
+    it "computes the same fingerprint for settings in another order" do
+      settings = {"model" => "mock/model", "extensions" => {"disabled" => ["mcp"]}}
+
+      assert_equal(fingerprint_with(settings), fingerprint_with(settings.to_a.reverse.to_h))
+    end
+
+    it "changes the fingerprint with a setting" do
+      refute_equal(fingerprint_with({"model" => "mock/model"}), fingerprint_with({"model" => "mock/other"}))
+    end
+
+    it "changes the fingerprint with AGENTS.md" do
+      before = fingerprint_with
+      profile.write("AGENTS.md", "Be terse.")
+
+      refute_equal(before, fingerprint_with)
+    end
+
+    it "changes the fingerprint with the text of a skill" do
+      profile.write_skill("greet", body: "Say hello.")
+      before = fingerprint_with
+      profile.write_skill("greet", body: "Say goodbye.")
+
+      refute_equal(before, fingerprint_with)
+    end
+
+    it "changes the fingerprint with the name of a skill" do
+      profile.write_skill("greet")
+      before = fingerprint_with
+      profile.delete("skills/greet/SKILL.md")
+      profile.write_skill("welcome")
+
+      refute_equal(before, fingerprint_with)
     end
   end
 
@@ -305,20 +348,6 @@ describe Lyre::Config do
       profile.delete("AGENTS.md")
 
       assert_equal(["example/AGENTS.md: file is missing"], check_profile.problems)
-    end
-
-    it "returns the problems of AGENTS.md and the skills together" do
-      profile.write_settings("model" => "mock/model")
-      profile.delete("AGENTS.md")
-      profile.write_skill("weekly", name: "weekly-plan")
-
-      assert_equal(
-        [
-          "example/AGENTS.md: file is missing",
-          "example/skills: Skill directory 'weekly' does not match name 'weekly-plan'"
-        ],
-        check_profile.problems
-      )
     end
 
     it "returns no variables when there are problems" do

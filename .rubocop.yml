@@ -44,6 +44,11 @@ Bottrall/DataDefine:
   Exclude:
     - "lib/**/*"
 
+Bottrall/NoInheritance:
+  AllowedParents:
+    # riffer refuses a skills backend that isn't a subclass of this one.
+    - Riffer::Skills::Backend
+
 Bottrall/NoMocking:
   # The gem's own code, which tests fake by injection rather than patching.
   OwnedNamespaces:
