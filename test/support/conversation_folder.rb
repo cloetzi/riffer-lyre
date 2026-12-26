@@ -27,28 +27,21 @@ class ConversationFolder
     open_agent { |agent| yield(conversation(agent, id:)) }
   end
 
-  def conversation(agent, id: "room")
-    Lyre::Conversation.new(agent:, episodes: episodes_for(agent, id), learned:, clock: -> { @now })
+  def conversation(agent, id: "room", episodes: episodes_for(agent, id))
+    Lyre::Conversation.new(agent:, episodes:, learned:, news: news(id), clock: -> { @now })
   end
 
   def episodes_for(agent, id = "room")
     conversations(agent.episodes, agent.fingerprint).episodes(id)
   end
 
-  def conversations(settings, fingerprint)
+  def conversations(settings = Lyre::Config::Episodes.new(idle_hours: 4, carry_messages: 6), fingerprint = "")
     Lyre::State::Conversations.new(sessions, settings:, fingerprint:, clock: -> { @now })
   end
 
-  def background
-    Lyre::Background.new(
-      conversations(Lyre::Config::Episodes.new(idle_hours: 4, carry_messages: 6), ""),
-      [],
-      clock: lambda {
-        @now
-      },
-      log: -> (_line) { }
-    )
-  end
+  def news(id = "room") = (@news ||= conversations).news(id)
+
+  def background = Lyre::Background.new(conversations, [], clock: -> { @now }, log: -> (_line) { })
 
   def write_instructions(text) = @profile.write("AGENTS.md", text)
 

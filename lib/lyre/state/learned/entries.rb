@@ -34,7 +34,7 @@ module Lyre::State::Learned::Entries
     before = edit.before
     after = edit.after
     return refuse("the text for #{file} is empty") if after == ""
-    return refuse("#{file} has this text already") if after && entries.include?(after)
+    return refuse("#{file} has this text already") if after && known?(entries, before, after)
 
     unless before
       return refuse("#{file} has another text already") if entries.any? && !memory?(file)
@@ -46,6 +46,18 @@ module Lyre::State::Learned::Entries
     return refuse("#{file} does not have the text to change") unless index
 
     [*entries.take(index), after, *entries.drop(index + 1)].compact
+  end
+
+  def apply_all(files, edits, max_chars:)
+    after = edits.reduce(files) do |changed, edit|
+      entries = apply(changed.fetch(edit.file), edit)
+      return entries if entries.is_a?(Lyre::State::Learned::Refused)
+
+      {**changed, edit.file => entries}
+    end
+
+    too_long = files.filter_map { |file, entries| over_limit(file, entries, after.fetch(file), max_chars) }
+    too_long.first || after
   end
 
   def over_limit(file, before, after, max_chars)
@@ -62,6 +74,11 @@ module Lyre::State::Learned::Entries
   end
 
   private
+
+  def known?(entries, before, after)
+    others = entries.reject { |entry| entry == before }.map { |entry| Lyre::Quote.plain(entry) }
+    after == before || others.include?(Lyre::Quote.plain(after))
+  end
 
   def memory?(file) = Lyre::State::Learned::MEMORY_FILES.include?(file)
 

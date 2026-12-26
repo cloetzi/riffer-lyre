@@ -48,14 +48,22 @@ class Lyre::State::Sessions
   def conversations = paths.filter_map { |path| episode_of(path)&.conversation }.uniq
 
   def unreviewed_episodes
-    episodes = paths.to_h { |path| [path, episode_of(path)] }.compact
-    followed = episodes.values.map(&:previous)
-    episodes
-      .select do |path, episode|
-        marks = entries(path).select { |entry| [Lyre::State::Closing, Lyre::State::Review].include?(entry.class) }.to_a
-        marks.none?(Lyre::State::Review) && (marks.any? || followed.include?(episode.id))
+    marked = marked_episodes
+    followed = marked.map { |episode, _marks| episode.previous }
+    marked.flat_map do |episode, marks|
+      closed = marks.any? || followed.include?(episode.id)
+      closed && marks.none?(Lyre::State::Review) ? [episode] : []
+    end
+  end
+
+  def untold_reviews(conversation)
+    marked_episodes
+      .select { |episode, _marks| episode.conversation == conversation }
+      .filter_map do |episode, marks|
+        review = marks.last
+        [episode, review] if review.is_a?(Lyre::State::Review) && review.lines.any?
       end
-      .values
+      .to_h
   end
 
   def delete(id)
@@ -75,6 +83,16 @@ class Lyre::State::Sessions
   def entries(path)
     updated = File.mtime(path)
     Lyre::State::Lines.read(path).map { |saved| Lyre::State::Entries.load(saved, updated:) }
+  end
+
+  def marked_episodes
+    paths.filter_map do |path|
+      episode = episode_of(path)
+      next unless episode
+
+      marks = entries(path).select { |entry| [Lyre::State::Closing, Lyre::State::Review].include?(entry.class) }
+      [episode, marks.to_a]
+    end
   end
 
   def episode_of(path)

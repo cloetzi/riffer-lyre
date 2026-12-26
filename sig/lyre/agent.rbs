@@ -1,4 +1,6 @@
 class Lyre::Agent
+  REVIEW: String
+
   @config: Lyre::Config
   @cwd: String
   @servers: Array[Lyre::Mcp::Server]
@@ -40,12 +42,13 @@ class Lyre::Agent
 
   def build_runtime: (
     host: Riffer::Rig::Hosts::_Host,
-    ?role: String,
     ?mcp: Lyre::Extensions::Mcp::Offer,
     ?episode: Lyre::Extensions::Episode?,
     ?also: Array[Riffer::Rig::Extension],
     ?snapshot: Hash[Symbol, untyped]?
   ) -> Riffer::Rig::Runtime
+
+  def build_review: (Lyre::Extensions::Episode episode, Riffer::Rig::Extension extension) -> Riffer::Rig::Runtime
 
   def rebuild_runtime: (
     Riffer::Rig::Runtime runtime,
@@ -55,6 +58,13 @@ class Lyre::Agent
   ) -> void
 
   private
+
+  def build: (
+    String role,
+    Array[Riffer::Rig::Extension] extensions,
+    host: Riffer::Rig::Hosts::_Host,
+    snapshot: Hash[Symbol, untyped]?
+  ) -> Riffer::Rig::Runtime
 
   def extensions: (Lyre::Extensions::Mcp::Offer mcp, Lyre::Extensions::Episode? episode) -> Array[Riffer::Rig::Extension]
 end

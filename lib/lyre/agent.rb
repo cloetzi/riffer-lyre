@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class Lyre::Agent
+  REVIEW = "review"
+
   def self.open(profile, env:, clock:, allow_writable: false)
     writable = Lyre::Config::ReadOnly.first_writable(profile) unless allow_writable
     raise Lyre::Invalid, [Lyre::Config::ReadOnly.problem(writable)] if writable
@@ -72,16 +74,13 @@ class Lyre::Agent
     offer.down.values + offer.left_out
   end
 
-  def build_runtime(host:, role: Lyre::Config::CHAT, mcp: self.mcp(), episode: nil, also: [], snapshot: nil)
-    Lyre::Runtime.build(
-      model(role),
-      max_steps: @config.max_steps,
-      cwd: @cwd,
-      extensions: extensions(mcp, episode) + also,
-      host:,
-      env: @config.env,
-      snapshot:
-    )
+  def build_runtime(host:, mcp: self.mcp(), episode: nil, also: [], snapshot: nil)
+    build(Lyre::Config::CHAT, extensions(mcp, episode) + also, host:, snapshot:)
+  end
+
+  def build_review(episode, extension)
+    memory = @config.extensions["memory"]&.build(mcp, episode)
+    build(REVIEW, [memory, extension].compact, host: Riffer::Rig::Hosts::Null.new, snapshot: nil)
   end
 
   def rebuild_runtime(runtime, mcp:, episode:, also: [])
@@ -89,6 +88,18 @@ class Lyre::Agent
   end
 
   private
+
+  def build(role, extensions, host:, snapshot:)
+    Lyre::Runtime.build(
+      model(role),
+      max_steps: @config.max_steps,
+      cwd: @cwd,
+      extensions:,
+      host:,
+      env: @config.env,
+      snapshot:
+    )
+  end
 
   def extensions(mcp, episode)
     @config.extensions.values.filter_map { |extension| extension.build(mcp, episode) }

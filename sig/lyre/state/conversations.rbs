@@ -5,6 +5,7 @@ class Lyre::State::Conversations
   @clock: ^() -> Time
   @mutex: Thread::Mutex
   @unreviewed: Array[Lyre::State::Episode]
+  @news: Hash[String, Lyre::State::News]
   @episodes: Hash[String, Lyre::State::Episodes]
 
   def initialize: (
@@ -22,11 +23,17 @@ class Lyre::State::Conversations
 
   def next_quiet_at: () -> Time?
 
-  def mark_reviewed: (Lyre::State::Episode episode, String outcome) -> void
+  def news: (String id) -> Lyre::State::News
+
+  def mark_reviewed: (Lyre::State::Episode episode, String outcome, Array[String] lines) -> void
 
   private
 
   def all: () -> Array[Lyre::State::Episodes]
+
+  def load_news: (String id) -> Lyre::State::News
+
+  def save_review: (Lyre::State::Episode episode, String outcome, Array[String] lines) -> Lyre::State::Review
 
   def build: (String id) -> Lyre::State::Episodes
 end

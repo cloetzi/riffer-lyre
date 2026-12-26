@@ -6,6 +6,7 @@ require "support/conversation_folder"
 require "support/mcp_test_server"
 require "support/owner_prompt"
 require "support/recorded_output"
+require "support/session_header"
 
 describe Lyre::Conversation do
   let(:folder) { ConversationFolder.new }
@@ -148,7 +149,15 @@ describe Lyre::Conversation do
       provider = ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
       folder.open_agent do |agent|
         episodes = folder.episodes_for(agent)
-        conversation = Lyre::Conversation.new(agent:, episodes:, learned: folder.learned, clock: -> { folder.now })
+        conversation = Lyre::Conversation.new(
+          agent:,
+          episodes:,
+          learned: folder.learned,
+          news: folder.news,
+          clock: lambda {
+            folder.now
+          }
+        )
         turn(conversation, "First")
         episodes.close("quiet")
         turn(conversation, "Second")
@@ -451,6 +460,7 @@ describe Lyre::Conversation do
             agent:,
             episodes: folder.episodes_for(agent),
             learned: folder.learned,
+            news: folder.news,
             clock:,
             on_turn:
           )
@@ -528,6 +538,32 @@ describe Lyre::Conversation do
 
     def updates(provider)
       ConversationFolder.texts(provider.calls.last.fetch(:messages)).grep(/context-update/)
+    end
+  end
+
+  describe "#turn after a review" do
+    before do
+      folder.news.add(
+        Lyre::State::Episode.new(id: "a", conversation: "room", previous: nil, fingerprint: nil, recorded_at: ""),
+        Lyre::State::Review.new(outcome: "done", lines: ["Noted: Has a dog"], recorded_at: "")
+      )
+      folder.sessions.append("a", SessionHeader.build)
+    end
+
+    it "keeps the lines for a turn that the owner starts" do
+      ScriptedProvider.answer_with({content: "Good morning."})
+      folder.open do |conversation|
+        conversation.turn([OwnerPrompt.build("Brief me", source: "job")], output, stopped: -> { false })
+      end
+
+      assert_empty(notices)
+    end
+
+    it "tells the owner once what was noted, before the answer" do
+      ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
+      ask("First", "Second")
+
+      assert_equal([[:notice, "Noted: Has a dog"], [:answer, "One."], [:answer, "Two."]], output.rest)
     end
   end
 

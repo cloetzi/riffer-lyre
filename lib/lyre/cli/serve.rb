@@ -52,7 +52,8 @@ module Lyre::CLI::Serve
               end
           end
 
-        background = Lyre::Background.new(conversations, [quiet], clock: CLOCK, log:)
+        reviews = Lyre::Review::Source.new(conversations:, sessions: state.sessions, learned:, agent:)
+        background = Lyre::Background.new(conversations, [quiet, reviews], clock: CLOCK, log:)
         channels.each do |settings, channel|
           name = settings.name
           routers[name] = build_router(settings, channel, state.journal(name), background, log:) do |id|
@@ -60,6 +61,7 @@ module Lyre::CLI::Serve
               agent:,
               episodes: conversations.episodes(id),
               learned:,
+              news: conversations.news(id),
               clock: CLOCK,
               on_turn: turn_logs.fetch(name)
             )

@@ -1,6 +1,7 @@
 class Lyre::State::Review < Data
   attr_reader outcome: String
+  attr_reader lines: Array[String]
   attr_reader recorded_at: String
 
-  def self.new: (outcome: String, recorded_at: String) -> instance
+  def self.new: (outcome: String, lines: Array[String], recorded_at: String) -> instance
 end

@@ -1,0 +1,13 @@
+class Lyre::State::News
+  @reviews: Hash[Lyre::State::Episode, Lyre::State::Review]
+  @told: ^(Lyre::State::Episode, Lyre::State::Review) -> void
+  @mutex: Thread::Mutex
+
+  def initialize: (
+    Hash[Lyre::State::Episode, Lyre::State::Review] reviews
+  ) { (Lyre::State::Episode, Lyre::State::Review) -> void } -> void
+
+  def add: (Lyre::State::Episode episode, Lyre::State::Review review) -> void
+
+  def tell: () { (String line) -> void } -> void
+end

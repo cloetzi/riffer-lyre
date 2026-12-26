@@ -167,7 +167,7 @@ Conversations only go where the settings say. Lyre refuses to start when a varia
 "models": { "review": { "model": "local/qwen3:30b", "reasoning": "high" } }
 ```
 
-The only job is `review`, for looking back at a finished conversation. Lyre checks its model and key at the start, but doesn't run it yet.
+The only job is `review`, which [looks back at a chat](#what-lyre-remembers) after it went quiet. Lyre checks its model and key at the start.
 
 ### Set the time zone
 
@@ -227,14 +227,16 @@ On the day the clocks go forward, a run in the hour that is left out doesn't tak
 
 In `lyre chat` and `lyre serve`, the model can keep a lasting fact for every later conversation, such as "I'm vegetarian, by the way". Lyre tells you about each change in one line of its own, `Noted: …` or `Removed: …`, and the model can't leave that out. A change needs a quote from the same chat, and Lyre checks that it was said there: by you for a fact about you, by you or the model for anything else. A web page or another tool result can't be quoted.
 
-The facts are in the state folder, one paragraph each, in `learned/memory/USER.md` (about you) and `learned/memory/MEMORY.md` (the rest). You can edit both by hand. All rooms share them, and the model gets them at the start of an episode. [`lyre learned`](#see-what-lyre-learned) shows them and every change, and takes a change back.
+Lyre also learns without being asked. When a chat has been quiet for `episodes.idle_hours`, or started afresh for another reason, the model reads it once more while nobody is waiting for an answer. It keeps lasting facts, with the same check of quotes, and a note of at most 1,500 characters on what the chat was about, what was decided and what is still open. It sees which tools ran, with what arguments, but not what they returned. Lyre never writes to you because of this: you see the `Noted: …` lines before the answer to your next message. A chat in which you wrote only one message is left out. When you write in the meantime, your message goes first, and Lyre starts over later. A review that fails is tried three more times and then given up, and the log has the kind of error.
+
+The facts are in the state folder, one paragraph each, in `learned/memory/USER.md` (about you) and `learned/memory/MEMORY.md` (the rest). You can edit both by hand. The notes are in `learned/episodes`. All rooms share them, and the model gets them at the start of an episode. [`lyre learned`](#see-what-lyre-learned) shows them and every change, and takes a change back.
 
 ```json
 "learning": { "memory": "auto" },
 "memory": { "max_chars": 4000 }
 ```
 
-With `"memory": "off"`, or with the `memory` extension disabled, Lyre neither reads nor writes these files. `max_chars` is the most that each of them may hold; when one is full, the model has to shorten or remove something first.
+With `"memory": "off"`, or with the `memory` extension disabled, Lyre neither reads nor writes the two files, and a review only writes its note. `max_chars` is the most that each of them may hold; when one is full, the model has to shorten or remove something first.
 
 Nine commands work on a profile or its state folder. From a checkout of this repository, run them as `exe/lyre`:
 

@@ -163,6 +163,18 @@ describe Lyre::State do
       assert_equal(["room", nil], [episode.conversation, episode.fingerprint])
     end
 
+    it "gives the reviews of version 4 no lines" do
+      sessions = FileUtils.mkdir_p(File.join(dir, "runtime/sessions"), mode: 0o700).fetch(0)
+      File.write(File.join(dir, "version"), "4\n")
+      File.write(
+        File.join(sessions, "a.jsonl"),
+        "{\"type\":\"review\",\"outcome\":\"done\",\"recorded_at\":\"2026\"}\n"
+      )
+      File.chmod(0o700, dir)
+
+      assert_empty(open_state { |state| state.sessions.read("a").first.lines })
+    end
+
     it "can be opened again after the block raised" do
       begin
         open_state { raise IOError, "gone" }

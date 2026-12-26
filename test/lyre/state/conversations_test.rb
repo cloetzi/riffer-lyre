@@ -75,13 +75,23 @@ describe Lyre::State::Conversations do
     before do
       start("a", "room")
       conversations.episodes("room").close("quiet")
-      conversations.mark_reviewed(conversations.unreviewed.first, "done")
+      conversations.mark_reviewed(conversations.unreviewed.first, "done", ["Noted: A"])
     end
 
     it "saves the outcome" do
-      review = Lyre::State::Review.new(outcome: "done", recorded_at: "2026-01-02T00:00:00.000Z")
+      review = Lyre::State::Review.new(outcome: "done", lines: ["Noted: A"], recorded_at: "2026-01-02T00:00:00.000Z")
 
       assert_equal(review, sessions.read("a").last)
+    end
+
+    it "tells its lines once in the same conversation, also after a restart" do
+      told = %w[other room room].map do |id|
+        lines = []
+        opened.news(id).tell { |line| lines << line }
+        lines
+      end
+
+      assert_equal([[], ["Noted: A"], []], told)
     end
 
     it "takes the episode off the list, also after a restart" do

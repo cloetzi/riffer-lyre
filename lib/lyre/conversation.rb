@@ -8,10 +8,11 @@ class Lyre::Conversation
   BROKEN_OFF = "The answer to this message broke off: \"%s\"\n" \
     "What was already done for it is above. Go on from there and answer it."
 
-  def initialize(agent:, episodes:, learned:, clock:, on_turn: -> (_messages, _stop_reason, _seconds) { })
+  def initialize(agent:, episodes:, learned:, news:, clock:, on_turn: -> (_messages, _stop_reason, _seconds) { })
     @agent = agent
     @episodes = episodes
     @learned = learned
+    @news = news
     @clock = clock
     @on_turn = on_turn
     @messages = []
@@ -115,11 +116,8 @@ class Lyre::Conversation
     runtime = runtime_with(mcp)
     @tools_read = @episodes.id
     tell_missing(mcp, output)
-    Lyre::Turn.call(runtime, @prompts.fetch(0).text, output)
-  rescue Riffer::Error, OpenAI::Errors::APIStatusError => e
-    raise unless Lyre::FullContext.reported_by?(e)
-
-    :context_window
+    @news.tell { |line| output.notice(line) } if @prompts.fetch(0).source == "owner"
+    Lyre::FullContext.or_stop_reason { Lyre::Turn.call(runtime, @prompts.fetch(0).text, output) }
   end
 
   def join(messages)

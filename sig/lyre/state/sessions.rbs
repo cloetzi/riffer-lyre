@@ -21,6 +21,8 @@ class Lyre::State::Sessions
 
   def unreviewed_episodes: () -> Array[Lyre::State::Episode]
 
+  def untold_reviews: (String conversation) -> Hash[Lyre::State::Episode, Lyre::State::Review]
+
   def delete: (String id) -> void
 
   private
@@ -30,6 +32,8 @@ class Lyre::State::Sessions
   def entries: (String path) -> Enumerator::Lazy[Lyre::State::Entries::entry, void]
 
   def paths: () -> Array[String]
+
+  def marked_episodes: () -> Array[[Lyre::State::Episode, Array[Lyre::State::Entries::entry]]]
 
   def episode_of: (String path) -> Lyre::State::Episode?
 

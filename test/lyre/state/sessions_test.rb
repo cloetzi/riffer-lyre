@@ -188,7 +188,11 @@ describe Lyre::State::Sessions do
     end
 
     it "leaves out a closed one with a review" do
-      start("a", closing, Lyre::State::Review.new(outcome: "failed", recorded_at: "2026-01-02T03:04:05.000Z"))
+      start(
+        "a",
+        closing,
+        Lyre::State::Review.new(outcome: "failed", lines: [], recorded_at: "2026-01-02T03:04:05.000Z")
+      )
 
       assert_empty(sessions.unreviewed_episodes)
     end
@@ -199,6 +203,27 @@ describe Lyre::State::Sessions do
       start("c", said("one"), closing, conversation: "other")
 
       assert_equal(%w[a c], sessions.unreviewed_episodes.map(&:id))
+    end
+  end
+
+  describe "#untold_reviews" do
+    def review(*lines)
+      Lyre::State::Review.new(outcome: "done", lines:, recorded_at: "2026-01-02T03:04:05.000Z")
+    end
+
+    it "leaves out other conversations, and reviews without lines or whose lines were told" do
+      start("a", closing, review("Noted: A"), conversation: "other")
+      start("b", closing, review)
+      start("c", closing, review("Noted: C"), review)
+      start("d", closing)
+
+      assert_empty(sessions.untold_reviews("room"))
+    end
+
+    it "has the reviews with lines by their episode" do
+      start("a", closing, review("Noted: A"))
+
+      assert_equal({"a" => ["Noted: A"]}, sessions.untold_reviews("room").to_h { |key, value| [key.id, value.lines] })
     end
   end
 

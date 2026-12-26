@@ -13,11 +13,14 @@ module Lyre::CLI::Chat
         err.puts("fingerprint #{agent.fingerprint}")
         conversations = state.conversations(settings: agent.episodes, fingerprint: agent.fingerprint, clock:)
         log = -> (line) { err.puts(line) }
-        background = Lyre::Background.new(conversations, [], clock:, log:)
+        learned = state.learned(clock:)
+        reviews = Lyre::Review::Source.new(conversations:, sessions: state.sessions, learned:, agent:)
+        background = Lyre::Background.new(conversations, [reviews], clock:, log:)
         conversation = Lyre::Conversation.new(
           agent:,
           episodes: conversations.episodes(CONVERSATION),
-          learned: state.learned(clock:),
+          learned:,
+          news: conversations.news(CONVERSATION),
           clock:
         )
         converse(conversation, background, input, Lyre::CLI::Terminal.new(out:, err:), clock:, log:)

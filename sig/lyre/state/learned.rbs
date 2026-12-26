@@ -22,7 +22,7 @@ class Lyre::State::Learned
 
   def changes: () -> Array[Change]
 
-  def change: (Array[Edit] edits, source: String, episode: String?, max_chars: Integer) -> (Change | Refused)
+  def change: (Array[Edit] edits, source: String, episode: String?, max_chars: Integer?) -> (Change | Refused)
 
   def undo: (Integer id, source: String) -> (Change | Refused)
 
@@ -33,8 +33,6 @@ class Lyre::State::Learned
   def notice: (Array[String] files) -> void
 
   def make: (Array[Edit] edits, source: String, episode: String?, undoes: Integer?, max_chars: Integer?) -> (Change | Refused)
-
-  def apply: (Hash[String, Array[String]] before, Array[Edit] edits) -> (Hash[String, Array[String]] | Refused)
 
   def build: (Array[Edit] edits, source: String, episode: String?, undoes: Integer?) -> Change
 end
