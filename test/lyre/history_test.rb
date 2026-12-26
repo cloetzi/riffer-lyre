@@ -85,13 +85,27 @@ describe Lyre::History do
       assert_empty(last_said([line("I was away.")]))
     end
 
-    it "takes what a job has said, but not what a job asked, and may start with it" do
+    it "takes what a job asked and said, and may start with either" do
+      asked = entry("job", "What is on today?")
       said = entry("job", "Call.", role: "assistant", job: "garage")
 
       assert_equal(
-        [{role: "assistant", content: "Call.", source: "job", job: "garage", carried: true}],
-        Lyre::History.last_said([entry("job", "Look at my mail"), model("No mail."), said], 2).map(&:message)
+        [
+          [["What is on today?", "job", nil], ["Rain at noon.", "model", nil], ["Call.", "job", "garage"]],
+          [["Call.", "job", "garage"]]
+        ],
+        [3, 1].map { |count|
+          Lyre::History
+            .last_said([asked, model("Rain at noon."), said], count)
+            .map { |entry| entry.message.values_at(:content, :source, :job) }
+        }
       )
+    end
+
+    it "leaves out a job's turn that had nothing to say, but not what came in between" do
+      silent = [entry("job", "Anything new?"), model("Let me look."), tool, model("NOTHING"), line("No tools.")]
+
+      assert_equal(["First", "NOTHING", "No tools."], last_said([owner("First"), model("NOTHING"), *silent]))
     end
 
     it "does not start with an answer whose question was cut off" do

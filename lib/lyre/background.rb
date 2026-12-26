@@ -2,6 +2,7 @@
 
 class Lyre::Background
   Failure = Data.define(:count, :again_at)
+  Due = Data.define(:source, :work)
 
   PAUSES = [60, 10 * 60, 60 * 60].freeze
   LONGEST_WAIT = 60.0
@@ -39,6 +40,14 @@ class Lyre::Background
     end
   end
 
+  def make_way_for(source)
+    @mutex.synchronize do
+      running = @running
+      cancel if running && running.source != source && source.due(@clock.call).any?
+      @changed.signal
+    end
+  end
+
   def close(seconds: CLOSE_SECONDS)
     @mutex.synchronize do
       @closing = true
@@ -65,7 +74,7 @@ class Lyre::Background
     times = [
       @conversations.next_quiet_at,
       *@sources.map(&:next_at),
-      *paused.map { |work| @failures.fetch(work.id).again_at }
+      *paused.map { |waiting| @failures.fetch(waiting.work.id).again_at }
     ].compact
     times.map { |time| time - @clock.call }.push(LONGEST_WAIT).min.clamp(0.0..)
   end
@@ -81,7 +90,7 @@ class Lyre::Background
 
   def cancel
     @cancelled = true
-    @running&.cancel
+    @running&.work&.cancel
   end
 
   def take
@@ -91,13 +100,14 @@ class Lyre::Background
       @conversations.close_quiet
       @cancelled = false
       @running = due.first.first
+      @running&.work
     end
   end
 
   def due
     now = @clock.call
-    @sources.flat_map { |source| source.due(now) }.partition do |work|
-      failure = @failures[work.id]
+    @sources.flat_map { |source| source.due(now).map { |work| Due.new(source:, work:) } }.partition do |waiting|
+      failure = @failures[waiting.work.id]
       failure.nil? || now >= failure.again_at
     end
   end

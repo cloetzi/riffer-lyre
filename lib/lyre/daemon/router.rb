@@ -35,6 +35,13 @@ class Lyre::Daemon::Router
     in_last_room { |room| Lyre::State::Journal::Saying.new(id:, room:, text:, job:) }
   end
 
+  def last_room
+    @mutex.synchronize do
+      recover
+      @journal.room
+    end
+  end
+
   def stop = @channel.stop
 
   def close
@@ -151,7 +158,14 @@ class Lyre::Daemon::Router
 
   def output_for(cause)
     room = cause.room
-    Lyre::Daemon::RoomOutput.new(@channel, @journal, outbox_of(room), room:, id: cause.id)
+    Lyre::Daemon::RoomOutput.new(
+      @channel,
+      @journal,
+      outbox_of(room),
+      room:,
+      id: cause.id,
+      only_answer: cause.is_a?(Lyre::State::Journal::Run)
+    )
   end
 
   def outbox_of(room)

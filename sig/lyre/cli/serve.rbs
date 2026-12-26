@@ -27,6 +27,15 @@ module Lyre::CLI::Serve
 
   private
 
+  def turn_log: (
+    IO out,
+    Lyre::Profile profile,
+    Lyre::Agent agent,
+    String channel
+  ) -> ^(Array[Riffer::Messages::Base] messages, Symbol? stop_reason, Float seconds) -> void
+
+  def conversation_id: (String channel, String room) -> String
+
   def build_router: (
     Lyre::Config::Channel settings,
     Lyre::Channel::_Channel channel,

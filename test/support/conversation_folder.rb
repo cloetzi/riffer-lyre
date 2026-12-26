@@ -33,6 +33,10 @@ class ConversationFolder
     conversations(agent.episodes, agent.fingerprint).episodes(id)
   end
 
+  def conversations(settings, fingerprint)
+    Lyre::State::Conversations.new(sessions, settings:, fingerprint:, clock: -> { @now })
+  end
+
   def background
     Lyre::Background.new(
       conversations(Lyre::Config::Episodes.new(idle_hours: 4, carry_messages: 6), ""),
@@ -78,10 +82,6 @@ class ConversationFolder
   end
 
   private
-
-  def conversations(settings, fingerprint)
-    Lyre::State::Conversations.new(sessions, settings:, fingerprint:, clock: -> { @now })
-  end
 
   def messages(entries)
     Lyre::State::Transcript.standing(entries).grep(Riffer::Rig::Stores::MessageEntry).map(&:message)

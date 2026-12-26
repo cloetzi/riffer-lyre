@@ -22,26 +22,51 @@ module Lyre::CLI::Serve
 
         err.puts("fingerprint #{agent.fingerprint}", agent.missing)
         conversations = state.conversations(settings: agent.episodes, fingerprint: agent.fingerprint, clock: CLOCK)
-        background = Lyre::Background.new(conversations, [], clock: CLOCK, log:)
-        routers = channels.map do |settings, channel|
-          turn_log = Lyre::Daemon::TurnLog.new(
-            out,
-            profile: profile.name,
-            fingerprint: agent.fingerprint,
-            channel: settings.name,
-            model: agent.model(Lyre::Config::CHAT)
-          )
-          build_router(settings, channel, state.journal(settings.name), background, log:) do |id|
+        last_runs = state.last_runs
+        last_runs.watch(agent.jobs.map(&:name), CLOCK.call)
+        quiet_jobs, chat_jobs = agent.jobs.partition(&:quiet)
+
+        turn_logs = channels.to_h { |settings, _channel|
+          [settings.name, turn_log(out, profile, agent, settings.name)]
+        }
+        # @type var routers: Hash[String, Lyre::Daemon::Router]
+        routers = {}
+        quiet = Lyre::Daemon::QuietJobs
+          .new(
+            Lyre::Schedule::Timetable.new(quiet_jobs, last_runs),
+            last_runs,
+            routers,
+            clock: CLOCK,
+            log:
+          ) do |name|
+            Lyre::SideTurn.new(agent, clock: CLOCK, on_turn: turn_logs.fetch(name)) do |room|
+              conversations.episodes(conversation_id(name, room)).carried
+            end
+          end
+
+        background = Lyre::Background.new(conversations, [quiet], clock: CLOCK, log:)
+        channels.each do |settings, channel|
+          name = settings.name
+          routers[name] = build_router(settings, channel, state.journal(name), background, log:) do |id|
             Lyre::Conversation.new(
               agent:,
               episodes: conversations.episodes(id),
               clock: CLOCK,
-              on_turn: -> (messages, stop_reason, seconds) { turn_log.write(messages, stop_reason, seconds) }
+              on_turn: turn_logs.fetch(name)
             )
           end
         end
 
-        problem = until_signalled { |stopping| Lyre::Daemon.run(routers, background, stopping:) }
+        jobs = Lyre::Daemon::Jobs.new(
+          Lyre::Schedule::Timetable.new(chat_jobs, last_runs),
+          last_runs,
+          routers,
+          quiet:,
+          background:,
+          clock: CLOCK,
+          log:
+        )
+        problem = until_signalled { |stopping| Lyre::Daemon.run(routers.values, background, jobs, stopping:) }
         raise Lyre::Invalid, [problem] if problem
       end
     end
@@ -56,9 +81,22 @@ module Lyre::CLI::Serve
 
   private
 
+  def turn_log(out, profile, agent, channel)
+    log = Lyre::Daemon::TurnLog.new(
+      out,
+      profile: profile.name,
+      fingerprint: agent.fingerprint,
+      channel:,
+      model: agent.model(Lyre::Config::CHAT)
+    )
+    -> (messages, stop_reason, seconds) { log.write(messages, stop_reason, seconds) }
+  end
+
+  def conversation_id(channel, room) = "#{channel}:#{room}"
+
   def build_router(settings, channel, journal, background, log:)
     Lyre::Daemon::Router.new(channel, journal, allowed: settings.allowed, clock: CLOCK, log:) do |room, broken|
-      conversation = yield("#{settings.name}:#{room}")
+      conversation = yield(conversation_id(settings.name, room))
       Lyre::Actor.new(conversation, background:, log:, broken:, close_seconds: CLOSE_SECONDS)
     end
   end

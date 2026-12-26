@@ -29,6 +29,8 @@ class Lyre::Daemon::Router
 
   def say: (String id, String text, job: String) -> bool
 
+  def last_room: () -> String?
+
   def stop: () -> void
 
   def close: () -> void

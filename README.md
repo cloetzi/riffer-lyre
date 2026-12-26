@@ -175,7 +175,7 @@ The only job is `review`, for looking back at a finished conversation. Lyre chec
 
 ### Plan jobs
 
-`schedule.yml` beside `AGENTS.md` lists what the agent does at set times. Lyre checks it with the profile, but doesn't run the jobs yet:
+`schedule.yml` beside `AGENTS.md` lists what the agent does at set times while `lyre serve` runs:
 
 ```yaml
 - name: morning-brief
@@ -193,13 +193,31 @@ The only job is `review`, for looking back at a finished conversation. Lyre chec
 | `channel`  | Where it tells you the answer: a name under `channels` in the settings                                   |
 | `timezone` | Optional. The time zone of `cron`; the profile's unless set                                              |
 | `catch_up` | Optional. How late a missed run may still start, such as `30m`, `2h` or `1d`; `1h` unless set            |
-| `quiet`    | Optional. `true` runs the job beside the chat instead of in it                                           |
+| `quiet`    | Optional. `true` runs the job beside the chat instead of in it, see below                                |
+
+When a job is due, the agent does what the prompt says and sends you its answer in the room you wrote in last on that channel, so write to it there once before the first run. You can reply to the answer like to any other. It only sees the job as an instruction from the profile, never as your own words.
+
+An answer that is only `NOTHING` is not sent. Say in the prompt when to answer that, and a job stays silent unless there is something to tell you. For a check that runs often and mostly finds nothing, also set `quiet`:
+
+```yaml
+- name: look-ahead
+  cron: "*/30 8-20 * * *"
+  prompt: >
+    Look at my calendar for the next two hours. If something needs me to leave, prepare or answer,
+    tell me in one or two sentences. If not, answer only NOTHING.
+  channel: matrix
+  quiet: true
+```
+
+A quiet job starts from the last messages of the chat and what it last told you, so it doesn't say the same thing twice. Only an answer that is sent becomes part of the chat. It waits while the agent is answering, and a message of yours stops it, because you go first. Its next run comes at its next time.
+
+If Lyre wasn't running at the time of a job, the job runs once after the start, however many runs were missed, unless the last one is longer ago than `catch_up`. A run in the chat that a restart cut off doesn't start again, because it may already have done something. You get a line about it, and "retry" runs it again.
 
 On the day the clocks go forward, a run in the hour that is left out doesn't take place. On the day they go back, a run in the hour that comes twice takes place twice.
 
 ### Decide when a chat starts afresh
 
-`episodes` says when a long chat starts afresh behind the scenes, so that the model never gets all of it: after `idle_hours` of quiet (4 unless set), when it no longer fits the model, or when the profile changed since the last start. The model then sees the last `carry_messages` messages (6 unless set) of what was said before. Every message stays saved. `lyre ask` doesn't use this setting, because it saves nothing.
+`episodes` says when a long chat starts afresh behind the scenes, so that the model never gets all of it: after `idle_hours` without a message from you (4 unless set), when it no longer fits the model, or when the profile changed since the last start. The model then sees the last `carry_messages` messages (6 unless set) of what was said before. Every message stays saved. `lyre ask` doesn't use this setting, because it saves nothing.
 
 ```json
 "episodes": { "idle_hours": 4, "carry_messages": 6 }

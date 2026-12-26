@@ -56,6 +56,8 @@ class Lyre::Agent
 
   def episodes = @config.episodes
 
+  def jobs = @config.jobs
+
   def env = @config.env
 
   def mcp = Lyre::Extensions::Mcp.call(@servers, @config.servers)

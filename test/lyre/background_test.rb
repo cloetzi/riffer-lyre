@@ -97,6 +97,42 @@ describe Lyre::Background do
     end
   end
 
+  describe "#make_way_for" do
+    def run_and_make_way
+      jobs = []
+      urgent = build_source(jobs)
+      background = build_background(sources: [urgent, source])
+      yield(background, urgent, jobs)
+      background.run_due
+      recorded
+    end
+
+    it "does nothing while nothing runs" do
+      assert_empty(run_and_make_way { |background, urgent, _jobs| background.make_way_for(urgent) })
+    end
+
+    it "cancels the work of another source only when something is due" do
+      events = run_and_make_way do |background, urgent, jobs|
+        add_work("review") do
+          background.make_way_for(urgent)
+          jobs << waiting.first
+          background.make_way_for(urgent)
+          jobs.clear
+        end
+      end
+
+      assert_equal([["review", :run], ["review", :cancel]], events)
+    end
+
+    it "lets the work of the same source run" do
+      events = run_and_make_way do |background, _urgent, _jobs|
+        add_work("one") { background.make_way_for(source) }
+      end
+
+      assert_equal([["one", :run]], events)
+    end
+  end
+
   describe "#close" do
     it "does nothing when it was never started" do
       assert_nil(background.close)

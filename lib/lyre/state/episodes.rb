@@ -72,7 +72,7 @@ class Lyre::State::Episodes
   def save(message, prompt)
     saved = Lyre::State::Transcript.with_origin(message, prompt)
     append(Riffer::Rig::Stores::MessageEntry.new(message: saved, recorded_at: timestamp))
-    @used_at = @clock.call
+    @used_at = @clock.call if saved.fetch(:source) == "owner"
   end
 
   def say(text, job:)
