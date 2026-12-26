@@ -7,6 +7,10 @@ module Lyre::Extensions::Mcp
 
   Offer = Data.define(:extension, :definitions, :down, :left_out)
 
+  def self.load(_profile)
+    [Lyre::Extensions::Loaded.new({}, &:extension), []]
+  end
+
   def self.call(servers, settings)
     listings = servers.to_h { |server| [server, server.listing] }
     settings_by_name = settings.to_h { |server_settings| [server_settings.name, server_settings] }

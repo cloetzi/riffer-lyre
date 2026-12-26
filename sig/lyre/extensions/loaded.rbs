@@ -1,0 +1,11 @@
+class Lyre::Extensions::Loaded
+  @build: ^(Lyre::Extensions::Mcp::Offer) -> Riffer::Rig::Extension
+
+  attr_reader contents: Hash[String, untyped]
+
+  def initialize: (
+    Hash[String, untyped] contents
+  ) { (Lyre::Extensions::Mcp::Offer) -> Riffer::Rig::Extension } -> void
+
+  def build: (Lyre::Extensions::Mcp::Offer offer) -> Riffer::Rig::Extension
+end

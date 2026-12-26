@@ -38,7 +38,6 @@ module Lyre::Config::Schema
   MATRIX_USER = /\A@[^:\s]+:\S+\z/
   REASONING_LEVELS = %w[off low medium high xhigh max].freeze
 
-  EXTENSIONS = %w[mcp persona skills].freeze
   RESERVED_OPTIONS = %w[model messages tools stream stream_options].freeze
 
   STRING_ARRAY_CHECK = lambda do |value|
@@ -73,7 +72,7 @@ module Lyre::Config::Schema
     problem = STRING_ARRAY_CHECK.call(value)
     next problem if problem
 
-    unknown = Array(value) - EXTENSIONS
+    unknown = Array(value) - Lyre::Extensions::ALL.keys
     "names unknown extensions: #{unknown.map(&:inspect).join(", ")}" if unknown.any?
   end
 

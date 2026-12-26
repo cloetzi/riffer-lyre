@@ -22,6 +22,8 @@ module Lyre::Extensions::Mcp
 
   MAX_PRINTED_NAME_LENGTH: Integer
 
+  def self.load: (Lyre::Profile _profile) -> [Lyre::Extensions::Loaded, Array[String]]
+
   def self.call: (Array[Lyre::Mcp::Server] servers, Array[Lyre::Config::Server] settings) -> Offer
 
   def self.offered_tools: (Lyre::Mcp::Server server, Array[Lyre::Mcp::Connection::_ToolDefinition] definitions, Lyre::Config::Server settings) -> Array[offered_tool]
