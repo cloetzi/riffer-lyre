@@ -1,9 +1,0 @@
-class Lyre::State::Migration < Data
-  attr_reader files: String
-  attr_reader change: ^(Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
-
-  def self.new: (
-    files: String,
-    change: ^(Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
-  ) -> instance
-end

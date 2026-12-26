@@ -81,10 +81,7 @@ describe Lyre::State do
     it "brings a folder of milestone 1 up to date" do
       open_state { |state| state.sessions.append("a", SessionHeader.build) }
       File.delete(File.join(dir, "version"))
-      retitle = Lyre::State::Migration.new(
-        files: "runtime/sessions/*.jsonl",
-        change: -> (lines) { lines.map { |line| {**line, title: "new"} } }
-      )
+      retitle = {"runtime/sessions/*.jsonl" => -> (lines) { lines.map { |line| {**line, title: "new"} } }}
       titles = Lyre::State.open(dir, profile: Lyre::Profile.new(profile_dir), migrations: [retitle]) { |state|
         state.sessions.list.map(&:title)
       }

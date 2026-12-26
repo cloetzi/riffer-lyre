@@ -36,7 +36,7 @@ module Lyre::State::Upgrade
 
   def migrate(dir, found, migrations)
     copy = Lyre::State::Folder.create(File.join(dir, "before-#{found}#{UNFINISHED}"))
-    names = migrations.flat_map { |migration| Dir.glob(migration.files, base: dir) }.uniq
+    names = migrations.flat_map(&:keys).uniq.flat_map { |files| Dir.glob(files, base: dir) }.uniq
     copy_missing(names, dir, copy)
     names.each { |name| change_file(name, copy, dir, migrations) }
   end
@@ -58,9 +58,11 @@ module Lyre::State::Upgrade
   end
 
   def change_file(name, copy, dir, migrations)
-    changed = migrations
-      .select { |migration| File.fnmatch?(migration.files, name, File::FNM_PATHNAME) }
-      .reduce(Lyre::State::Lines.read(File.join(copy, name)).to_a) { |lines, migration| migration.change.call(lines) }
+    changes = migrations.flat_map { |migration|
+      migration.select { |files, _change| File.fnmatch?(files, name, File::FNM_PATHNAME) }.values
+    }
+    before = Lyre::State::Lines.read(File.join(copy, name)).to_a
+    changed = changes.reduce(before) { |lines, change| change.call(lines) }
     Lyre::State::Lines.replace(File.join(dir, name), changed)
   end
 end

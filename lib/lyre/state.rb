@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class Lyre::State
-  # @type var none: Array[Lyre::State::Migration]
+  # @type var none: Array[Lyre::State::Upgrade::migration]
   none = []
   MIGRATIONS = none.freeze
 

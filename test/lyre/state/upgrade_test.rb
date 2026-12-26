@@ -11,9 +11,7 @@ describe Lyre::State::Upgrade do
 
   after { FileUtils.remove_entry(dir) }
 
-  def migration(files: "runtime/sessions/*.jsonl", &change)
-    Lyre::State::Migration.new(files:, change: -> (lines) { lines.map(&change) })
-  end
+  def migration(files: "runtime/sessions/*.jsonl", &change) = {files => -> (lines) { lines.map(&change) }}
 
   def write(name, content)
     path = File.join(dir, name)
@@ -83,7 +81,7 @@ describe Lyre::State::Upgrade do
       write("runtime/sessions/a.jsonl", "{\"id\":1}\n")
       write("runtime/journals/b.jsonl", "{\"id\":2}\n")
       write("runtime/matrix/store", "keys")
-      update(mark, migration(files: "runtime/journals/*.jsonl") { |line| {**line, journal: true} })
+      update({**mark, **migration(files: "runtime/journals/*.jsonl") { |line| {**line, journal: true} }})
 
       assert_equal(
         ["{\"id\":1,\"marks\":[\"first\"]}\n", "{\"id\":2,\"journal\":true}\n", %w[journals sessions]],
@@ -112,7 +110,7 @@ describe Lyre::State::Upgrade do
     it "starts again from the copy after a migration was cut off" do
       write("runtime/sessions/a.jsonl", "{\"id\":1}\n")
       write("runtime/sessions/b.jsonl", "{\"id\":2}\n")
-      cut_off = migration { |line| line[:id] == 2 ? raise(IOError, "cut off") : mark.change.call([line]).fetch(0) }
+      cut_off = migration { |line| line[:id] == 2 ? raise(IOError, "cut off") : {**line, marks: ["cut"]} }
       begin
         update(cut_off)
       rescue IOError
