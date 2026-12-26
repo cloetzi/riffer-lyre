@@ -9,7 +9,7 @@ class Lyre::Config
   Episodes = Data.define(:idle_hours, :carry_messages)
   Provider = Data.define(:name, :url, :key, :options)
   Model = Data.define(:role, :name, :reasoning)
-  Written = Data.define(:settings, :sources, :extensions, :fingerprint)
+  Written = Data.define(:settings, :sources, :extensions, :jobs, :fingerprint)
   CheckResult = Data.define(:problems, :variables, :notes)
 
   # @type var no_skills: Hash[String, Array[String]]
@@ -31,26 +31,33 @@ class Lyre::Config
 
     servers, problems = resolve_servers(settings, env)
     providers, provider_problems = resolve_providers(settings, env)
-    problems += provider_problems + Lyre::TimeZone.problems(settings.values_at("timezone").compact)
+    problems += provider_problems +
+      Lyre::TimeZone.problems(
+        [
+          settings["timezone"],
+          *written.jobs.map(&:timezone)
+        ].compact.uniq
+      )
     raise Lyre::Invalid, problems if problems.any?
 
     new(written:, servers:, providers:, env:)
   end
 
   def self.read(profile)
-    merged, extensions, problems = validate(profile)
+    merged, extensions, schedule, problems = validate(profile)
     raise Lyre::Invalid, problems if problems.any?
 
     Written.new(
       settings: merged.settings,
-      sources: merged.sources,
+      sources: merged.sources.merge(schedule.jobs.to_h { |job| ["schedule.#{job.name}", profile.schedule_label] }),
       extensions: extensions,
-      fingerprint: fingerprint_of(merged.settings, extensions)
+      jobs: schedule.jobs,
+      fingerprint: fingerprint_of(merged.settings, [schedule, *extensions.values])
     )
   end
 
   def self.check(profile)
-    merged, _extensions, problems = validate(profile)
+    merged, _extensions, _schedule, problems = validate(profile)
     return CheckResult.new(problems: problems, variables: [], notes: []) if problems.any?
 
     CheckResult.new(
@@ -99,18 +106,28 @@ class Lyre::Config
 
   def extensions = @written.extensions
 
+  def jobs = @written.jobs
+
   def fingerprint = @written.fingerprint
 
   def self.validate(profile)
     merged, problems = validate_settings(profile)
-    return [merged, {}, problems] if problems.any?
+    return [merged, {}, Lyre::Schedule::EMPTY, problems] if problems.any?
 
-    disabled = merged.settings.dig("extensions", "disabled") || []
+    settings = merged.settings
+    disabled = settings.dig("extensions", "disabled") || []
     extensions, extension_problems = Lyre::Extensions.load(profile, disabled:)
-    [merged, extensions, extension_problems]
+    schedule, schedule_problems = load_schedule(profile, settings)
+    [merged, extensions, schedule, extension_problems + schedule_problems]
   end
 
   private_class_method :validate
+
+  def self.load_schedule(profile, settings)
+    Lyre::Schedule.load(profile, channels: channels(settings).map(&:name), timezone: settings["timezone"])
+  end
+
+  private_class_method :load_schedule
 
   def self.validate_settings(profile)
     shared_label = profile.shared_settings_label
@@ -252,8 +269,8 @@ class Lyre::Config
 
   private_class_method :provider_keys
 
-  def self.fingerprint_of(settings, extensions)
-    contents = extensions.values.map(&:contents).reduce({"settings" => settings, **WITHOUT_EXTENSIONS}, :merge)
+  def self.fingerprint_of(settings, files)
+    contents = files.map(&:contents).reduce({"settings" => settings, **WITHOUT_EXTENSIONS}, :merge)
     Digest::SHA256.hexdigest(JSON.generate(canonicalize(contents)))
   end
 

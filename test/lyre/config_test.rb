@@ -344,6 +344,15 @@ describe Lyre::Config do
       refute_equal(before, fingerprint_with)
     end
 
+    it "changes the fingerprint with schedule.yml" do
+      settings = {"model" => "mock/model", "channels" => {"matrix" => MatrixSettings::WRITTEN}}
+      profile.write("schedule.yml", ProfileFolder::JOB)
+      before = fingerprint_with(settings)
+      profile.write("schedule.yml", ProfileFolder::JOB.sub("prompt: ", "prompt: Now "))
+
+      refute_equal(before, fingerprint_with(settings))
+    end
+
     it "changes the fingerprint with the text of a skill" do
       profile.write_skill("greet", body: "Say hello.")
       before = fingerprint_with

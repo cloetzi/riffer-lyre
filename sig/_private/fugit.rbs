@@ -1,0 +1,17 @@
+module Fugit
+  class Cron
+    def self.parse: (String line) -> Cron?
+
+    def next_time: (Time from) -> EtOrbi::EoTime
+  end
+end
+
+module EtOrbi
+  class EoTime
+    def translate: (String? zone) -> EoTime
+
+    def to_i: () -> Integer
+
+    def strftime: (String format) -> String
+  end
+end

@@ -17,7 +17,7 @@ module Lyre::CLI
 
   def check: (Array[String] arguments, out: IO, err: IO, env: Hash[String, String]) -> Integer
 
-  def config: (Array[String] arguments, out: IO, err: IO, env: Hash[String, String]) -> Integer
+  def config: (Array[String] arguments, out: IO, err: IO, env: Hash[String, String], ?now: Time) -> Integer
 
   def ask: (Array[String] arguments, out: IO, err: IO, env: Hash[String, String]) -> Integer
 

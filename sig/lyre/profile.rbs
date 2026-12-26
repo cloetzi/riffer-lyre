@@ -2,6 +2,7 @@ class Lyre::Profile
   PERSONA: String
   SKILLS: String
   SETTINGS: String
+  SCHEDULE: String
   SHARED: String
 
   attr_reader path: String
@@ -16,6 +17,10 @@ class Lyre::Profile
   def skills_dir: () -> String
 
   def skills_label: () -> String
+
+  def schedule_path: () -> String
+
+  def schedule_label: () -> String
 
   def settings_path: () -> String
 

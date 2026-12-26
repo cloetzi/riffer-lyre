@@ -5,6 +5,13 @@ require "json"
 require "tmpdir"
 
 class ProfileFolder
+  JOB = <<~YAML
+    - name: morning-brief
+      cron: "30 7 * * *"
+      prompt: What is on today?
+      channel: matrix
+  YAML
+
   attr_reader :path
 
   def initialize(name: "example")

@@ -7,17 +7,25 @@ module Lyre::Config::Report
 
   VARIABLES_ENTRY = /\A(?:mcp\.servers\.[^.]+\.auth\.|providers\.[^.]+\.key\z|channels\.[^.]+\.store_key\z)/
 
-  def lines(written, env:)
+  def lines(written, env:, now:)
     leaves = Lyre::Config::Merge.leaves(written.settings).sort_by(&:first)
     rows = leaves.map { |key, value| row(key, value, written.sources.fetch(key), env) }
+    job_rows = written.jobs.map { |job| job_row(job, written.sources, now) }
 
-    align(rows, ["fingerprint", written.fingerprint])
+    align(rows + job_rows, ["fingerprint", written.fingerprint])
   end
 
   private
 
   def row(key, value, source, env)
     [key, JSON.generate(value), [source, *variable_note(key, value, env)].join("  ")]
+  end
+
+  def job_row(job, sources, now)
+    key = "schedule.#{job.name}"
+    next_run = Lyre::Schedule.next_run(job, after: now)
+    note = next_run ? next_run.strftime("next %a %Y-%m-%d %H:%M %:z") : "this machine doesn't know #{job.timezone}"
+    [key, JSON.generate(job.cron), "#{sources.fetch(key)}  #{note}"]
   end
 
   def variable_note(key, value, env)
