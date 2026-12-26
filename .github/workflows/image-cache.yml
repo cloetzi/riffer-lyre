@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   image-cache:
-    runs-on: ${{ vars.CI_RUNNER || 'lyre-mac' }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     name: image-cache
 
     steps:
