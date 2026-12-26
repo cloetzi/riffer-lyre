@@ -13,6 +13,7 @@ module Lyre::Mcp::ToolResult
     text = items
       .filter_map { |item| item["text"] if item.is_a?(Hash) && item["type"] == "text" }
       .join("\n")
+      .scrub
     left_out = items.filter_map { |item| type_name(item["type"]) if item.is_a?(Hash) && item["type"] != "text" }
     if text.empty? && structured.is_a?(Hash)
       text = JSON.generate(structured)
