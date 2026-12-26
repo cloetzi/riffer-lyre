@@ -80,8 +80,9 @@ async fn obey(client: &Client, allowed: &BTreeSet<OwnedUserId>, mut commands: Co
                 let (client, allowed, events) = (client.clone(), allowed.clone(), events.clone());
                 tokio::spawn(async move {
                     let _ = events.send(match answer(&client, &allowed, &room, &text, transaction).await {
-                        Ok(()) => Event::Sent { request },
-                        Err(error) => Event::NotSent { request, problem: format!("{error:#}") },
+                        Ok(Outcome::Sent) => Event::Sent { request },
+                        Ok(Outcome::RoomGone(problem)) => Event::NotSent { request, problem, room_gone: true },
+                        Err(error) => Event::NotSent { request, problem: format!("{error:#}"), room_gone: false },
                     });
                 });
             }
@@ -94,20 +95,35 @@ async fn obey(client: &Client, allowed: &BTreeSet<OwnedUserId>, mut commands: Co
     std::future::pending().await
 }
 
+#[derive(Debug, PartialEq)]
+pub enum Outcome {
+    Sent,
+    RoomGone(String),
+}
+
 pub async fn answer(
     client: &Client,
     allowed: &BTreeSet<OwnedUserId>,
     room: &RoomId,
     text: &str,
     transaction: OwnedTransactionId,
-) -> Result<()> {
-    let room =
-        client.get_room(room).filter(|room| room.state() == RoomState::Joined).context("Lyre is not in the room")?;
+) -> Result<Outcome> {
+    let Some(room) = client.get_room(room) else {
+        return Ok(Outcome::RoomGone("Lyre is not in the room".into()));
+    };
+    match room.state() {
+        RoomState::Joined => {}
+        RoomState::Invited => bail!("Lyre has not joined the room yet"),
+        RoomState::Left | RoomState::Banned | RoomState::Knocked => {
+            return Ok(Outcome::RoomGone("Lyre is not in the room".into()));
+        }
+    }
     if let Some(trouble) = room::trouble(&room, allowed).await? {
         room::leave(&room, &trouble).await?;
-        bail!("Lyre left the room, because {}", trouble.reason());
+        return Ok(Outcome::RoomGone(format!("Lyre left the room, because {}", trouble.reason())));
     }
-    room::send(&room, text, transaction).await
+    room::send(&room, text, transaction).await?;
+    Ok(Outcome::Sent)
 }
 
 #[derive(Default)]

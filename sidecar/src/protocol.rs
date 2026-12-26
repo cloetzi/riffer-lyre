@@ -56,7 +56,7 @@ pub enum Event {
     Message { room: OwnedRoomId, sender: OwnedUserId, id: String, sent_at_ms: u64, text: String },
     Position { position: String },
     Sent { request: u64 },
-    NotSent { request: u64, problem: String },
+    NotSent { request: u64, problem: String, room_gone: bool },
     Note { text: String },
     Failed { problem: String },
 }

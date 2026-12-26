@@ -78,6 +78,19 @@ describe Lyre::Daemon::Outbox do
       )
     end
 
+    it "drops a text for a room that is gone, and logs that" do
+      gone = "Lyre is not in the room"
+      channel.define_singleton_method(:send_text) { |*, **| raise Lyre::Channel::RoomGone, gone }
+      outbox.send_text("$1", "One", last: true)
+      outbox.finish("$1")
+      outbox.close
+
+      assert_equal(
+        [[], ["$2"], ["a text was dropped, because it can never arrive: Lyre is not in the room"]],
+        [journal.texts, open_messages, log]
+      )
+    end
+
     it "forgets a text once it has arrived" do
       outbox.send_text("$1", "One", last: false)
       outbox.close

@@ -5,4 +5,7 @@ module Lyre::Channel
 
   class NotSent < StandardError
   end
+
+  class RoomGone < StandardError
+  end
 end

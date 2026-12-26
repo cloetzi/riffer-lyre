@@ -88,7 +88,7 @@ describe "the Matrix protocol" do
     channel.send_text("!home:example.org", "Hello", id: "$1-0")
     refused = begin
       channel.send_text("!home:example.org", "Again", id: "$1-1")
-    rescue Lyre::Channel::NotSent => e
+    rescue Lyre::Channel::RoomGone => e
       e.message
     end
 

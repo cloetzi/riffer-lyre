@@ -10,6 +10,6 @@
 {"event":"message","room":"!home:example.org","sender":"@owner:example.org","id":"$1","sent_at_ms":1500,"text":"Hi"}
 {"event":"position","position":"s2"}
 {"event":"sent","request":1}
-{"event":"not_sent","request":2,"problem":"no such room"}
+{"event":"not_sent","request":2,"problem":"no such room","room_gone":true}
 {"event":"note","text":"left a room"}
 {"event":"failed","problem":"the homeserver does not answer"}

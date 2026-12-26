@@ -37,7 +37,7 @@ class Lyre::Daemon::Outbox
 
   def work: () -> void
 
-  def delivered?: (Lyre::State::Journal::Outgoing::Text text) -> bool
+  def settled?: (Lyre::State::Journal::Outgoing::Text text) -> bool
 
-  def sent?: (Lyre::State::Journal::Outgoing::Text text) -> bool
+  def settle: (Lyre::State::Journal::Outgoing::Text text) -> bool
 end
