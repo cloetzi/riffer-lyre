@@ -70,12 +70,14 @@ class Lyre::Config
     attr_reader settings: Hash[String, untyped]
     attr_reader sources: Hash[String, String]
     attr_reader extensions: Hash[String, Lyre::Extensions::Loaded]
+    attr_reader jobs: Array[Lyre::Schedule::Job]
     attr_reader fingerprint: String
 
     def self.new: (
       settings: Hash[String, untyped],
       sources: Hash[String, String],
       extensions: Hash[String, Lyre::Extensions::Loaded],
+      jobs: Array[Lyre::Schedule::Job],
       fingerprint: String
     ) -> instance
   end
@@ -129,9 +131,13 @@ class Lyre::Config
 
   def extensions: () -> Hash[String, Lyre::Extensions::Loaded]
 
+  def jobs: () -> Array[Lyre::Schedule::Job]
+
   def fingerprint: () -> String
 
-  def self.validate: (Lyre::Profile profile) -> [Lyre::Config::Merge::Result, Hash[String, Lyre::Extensions::Loaded], Array[String]]
+  def self.validate: (Lyre::Profile profile) -> [Lyre::Config::Merge::Result, Hash[String, Lyre::Extensions::Loaded], Lyre::Schedule::Loaded, Array[String]]
+
+  def self.load_schedule: (Lyre::Profile profile, Hash[String, untyped] settings) -> [Lyre::Schedule::Loaded, Array[String]]
 
   def self.validate_settings: (Lyre::Profile profile) -> [Lyre::Config::Merge::Result, Array[String]]
 
@@ -155,7 +161,7 @@ class Lyre::Config
 
   def self.provider_keys: () -> Array[String]
 
-  def self.fingerprint_of: (Hash[String, untyped] settings, Hash[String, Lyre::Extensions::Loaded] extensions) -> String
+  def self.fingerprint_of: (Hash[String, untyped] settings, Array[Lyre::Schedule::Loaded | Lyre::Extensions::Loaded] files) -> String
 
   def self.canonicalize: (untyped value) -> untyped
 end

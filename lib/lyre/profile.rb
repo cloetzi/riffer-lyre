@@ -4,6 +4,7 @@ class Lyre::Profile
   PERSONA = "AGENTS.md"
   SKILLS = "skills"
   SETTINGS = "settings.json"
+  SCHEDULE = "schedule.yml"
   SHARED = "_shared"
 
   # @dynamic path, name
@@ -22,6 +23,10 @@ class Lyre::Profile
   def skills_dir = File.join(@path, SKILLS)
 
   def skills_label = File.join(@name, SKILLS)
+
+  def schedule_path = File.join(@path, SCHEDULE)
+
+  def schedule_label = File.join(@name, SCHEDULE)
 
   def settings_path = File.join(@path, settings_file)
 

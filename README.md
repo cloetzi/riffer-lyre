@@ -96,6 +96,7 @@ profiles/
   example/
     AGENTS.md                      who the agent is and how it should behave
     .riffer/settings.json          this profile's settings
+    schedule.yml                   what the agent does at set times (optional)
     skills/weekly-plan/SKILL.md    instructions the agent loads when a task calls for them
 ```
 
@@ -172,6 +173,30 @@ The only job is `review`, for looking back at a finished conversation. Lyre chec
 
 `timezone` is the name of a time zone, such as `America/New_York`. `lyre ask`, `lyre chat` and `lyre serve` use it for every date and time, and in front of each of your messages the model sees when you sent it. Without this setting, the time zone of the process stays, and that is UTC in a container. The start checks that `/usr/share/zoneinfo` has the zone.
 
+### Plan jobs
+
+`schedule.yml` beside `AGENTS.md` lists what the agent does at set times. Lyre checks it with the profile, but doesn't run the jobs yet:
+
+```yaml
+- name: morning-brief
+  cron: "30 7 * * *"
+  prompt: What is on today, and what is still open from yesterday?
+  channel: matrix
+  catch_up: 2h
+```
+
+| Key        | Meaning                                                                                                  |
+| ---------- | -------------------------------------------------------------------------------------------------------- |
+| `name`     | Its own name, of letters, digits, `-` and `_`                                                            |
+| `cron`     | A cron line with five fields: minute, hour, day of the month, month and day of the week. Keep the quotes |
+| `prompt`   | What the agent is told to do                                                                             |
+| `channel`  | Where it tells you the answer: a name under `channels` in the settings                                   |
+| `timezone` | Optional. The time zone of `cron`; the profile's unless set                                              |
+| `catch_up` | Optional. How late a missed run may still start, such as `30m`, `2h` or `1d`; `1h` unless set            |
+| `quiet`    | Optional. `true` runs the job beside the chat instead of in it                                           |
+
+On the day the clocks go forward, a run in the hour that is left out doesn't take place. On the day they go back, a run in the hour that comes twice takes place twice.
+
 ### Decide when a chat starts afresh
 
 `episodes` says when a long chat starts afresh behind the scenes, so that the model never gets all of it: after `idle_hours` of quiet (4 unless set), when it no longer fits the model, or when the profile changed since the last start. The model then sees the last `carry_messages` messages (6 unless set) of what was said before. Every message stays saved. `lyre ask` doesn't use this setting, because it saves nothing.
@@ -204,8 +229,9 @@ The command needs no network and no secrets, so it can run in CI on every pull r
 | Both settings files | Each is a JSON object with known keys, valid values and no secrets, and the models' providers and disabled extensions exist                                    |
 | `AGENTS.md`         | It is a readable UTF-8 file, unless the `persona` extension is disabled                                                                                        |
 | `skills`            | Every `SKILL.md` is readable, has front matter with a valid name and description, and is in a folder with that name, unless the `skills` extension is disabled |
+| `schedule.yml`      | If there is one, it is a list of jobs with known keys and valid values, and each names a channel of the settings                                               |
 
-`AGENTS.md` and the skills are checked once the settings have no problems, because the settings can disable them.
+`AGENTS.md`, the skills and `schedule.yml` are checked once the settings have no problems, because they depend on the settings.
 
 | Exit status | Meaning                                                                                                                                                                                                                                   |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -219,7 +245,7 @@ The command needs no network and no secrets, so it can run in CI on every pull r
 lyre config profiles/example
 ```
 
-This prints one line per setting, sorted by name, with its value and the file it came from. The last line is a fingerprint of the merged settings, `AGENTS.md`, and the name, front matter and text of each skill. It changes when any of them does, but not with the order of the settings or the value of a secret:
+This prints one line per setting, sorted by name, with its value and the file it came from, and then one per job in `schedule.yml` with its next run. The last line is a fingerprint of the merged settings, `AGENTS.md`, `schedule.yml`, and the name, front matter and text of each skill. It changes when any of them does, but not with the order of the settings or the value of a secret:
 
 ```
 mcp.servers.calendar.auth.key               ["CALENDAR_KEY"]                    example/.riffer/settings.json  CALENDAR_KEY is set

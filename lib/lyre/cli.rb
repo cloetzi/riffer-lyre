@@ -71,11 +71,12 @@ module Lyre::CLI
     0
   end
 
-  def config(arguments, out:, err:, env:)
+  def config(arguments, out:, err:, env:, now: Time.now)
     misuse = folder_misuse("config", arguments)
     return refuse(misuse, err) if misuse
 
-    out.puts(Lyre::Config::Report.lines(Lyre::Config.read(Lyre::Profile.new(arguments.fetch(0))), env:))
+    written = Lyre::Config.read(Lyre::Profile.new(arguments.fetch(0)))
+    out.puts(Lyre::Config::Report.lines(written, env:, now:))
     0
   rescue Lyre::Invalid => e
     err.puts(e.problems)

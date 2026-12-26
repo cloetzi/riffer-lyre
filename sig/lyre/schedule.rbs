@@ -1,0 +1,64 @@
+module Lyre::Schedule
+  extend ::Lyre::Schedule
+end
+
+module Lyre::Schedule
+  type json = Lyre::Config::Schema::json
+
+  class Job < Data
+    attr_reader name: String
+    attr_reader cron: String
+    attr_reader prompt: String
+    attr_reader channel: String
+    attr_reader timezone: String?
+    attr_reader catch_up: Integer
+    attr_reader quiet: bool
+
+    def self.new: (
+      name: String,
+      cron: String,
+      prompt: String,
+      channel: String,
+      timezone: String?,
+      catch_up: Integer,
+      quiet: bool
+    ) -> instance
+  end
+
+  class Loaded < Data
+    attr_reader jobs: Array[Job]
+    attr_reader contents: Hash[String, untyped]
+
+    def self.new: (jobs: Array[Job], contents: Hash[String, untyped]) -> instance
+  end
+
+  EMPTY: Loaded
+  DURATION: Regexp
+  UNIT_SECONDS: Hash[String, Integer]
+  PLAIN_CRON: Regexp
+  DEFAULT_CATCH_UP: String
+  REQUIRED: Array[String]
+  NAME_CHECK: ^(json) -> String?
+  CRON_CHECK: ^(json) -> String?
+  TEXT_CHECK: ^(json) -> String?
+  DURATION_CHECK: ^(json) -> String?
+  CHECKS: Hash[String, ^(json) -> String?]
+
+  def load: (Lyre::Profile profile, channels: Array[String], timezone: String?) -> [Loaded, Array[String]]
+
+  def next_run: (Job job, after: Time) -> Time?
+
+  private
+
+  def entry_problems: (json entry, Integer index, Array[String] channels) -> Array[String]
+
+  def key_problems: (Hash[String, json] entry) -> Array[String]
+
+  def channel_problems: (json channel, Array[String] channels) -> Array[String]
+
+  def repeated_names: (Array[json] entries) -> Array[String]
+
+  def job: (Hash[String, untyped] entry, String? timezone) -> Job
+
+  def seconds: (String duration) -> Integer
+end

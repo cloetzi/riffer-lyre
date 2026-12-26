@@ -5,10 +5,11 @@ require "test_helper"
 describe Lyre::Config::Report do
   let(:file) { "example/.riffer/settings.json" }
 
-  def lines(settings, sources, env: {})
+  def lines(settings, sources, env: {}, jobs: [])
     Lyre::Config::Report.lines(
-      Lyre::Config::Written.new(settings:, sources:, extensions: {}, fingerprint: "3f1c"),
-      env:
+      Lyre::Config::Written.new(settings:, sources:, extensions: {}, jobs:, fingerprint: "3f1c"),
+      env:,
+      now: Time.utc(2026, 12, 26)
     )
   end
 
@@ -29,6 +30,32 @@ describe Lyre::Config::Report do
           {"model" => "a/b", "extensions" => {"disabled" => ["web_search"]}},
           {"model" => file, "extensions.disabled" => "_shared/settings.json"}
         )
+      )
+    end
+
+    it "lists the jobs after the settings, with their next run in their own time zone" do
+      jobs = ["Asia/Tokyo", "Mars/Olympus"].map do |timezone|
+        name = timezone[/\w+\z/].downcase
+        Lyre::Schedule::Job.new(
+          name:,
+          cron: "30 7 * * *",
+          prompt: "Hi",
+          channel: "matrix",
+          timezone:,
+          catch_up: 60,
+          quiet: false
+        )
+      end
+
+      sources = {"schedule.tokyo" => "schedule.yml", "schedule.olympus" => "schedule.yml"}
+
+      assert_equal(
+        [
+          "schedule.tokyo    \"30 7 * * *\"  schedule.yml  next Sun 2026-12-27 07:30 +09:00",
+          "schedule.olympus  \"30 7 * * *\"  schedule.yml  this machine doesn't know Mars/Olympus",
+          "fingerprint       3f1c"
+        ],
+        lines({}, sources, jobs:)
       )
     end
 

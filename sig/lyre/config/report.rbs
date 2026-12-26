@@ -5,11 +5,13 @@ end
 module Lyre::Config::Report
   VARIABLES_ENTRY: Regexp
 
-  def lines: (Lyre::Config::Written written, env: Hash[String, String]) -> Array[String]
+  def lines: (Lyre::Config::Written written, env: Hash[String, String], now: Time) -> Array[String]
 
   private
 
   def row: (String key, untyped value, String source, Hash[String, String] env) -> [String, String, String]
+
+  def job_row: (Lyre::Schedule::Job job, Hash[String, String] sources, Time now) -> [String, String, String]
 
   def variable_note: (String key, untyped value, Hash[String, String] env) -> Array[String]
 
