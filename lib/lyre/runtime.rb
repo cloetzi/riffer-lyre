@@ -18,7 +18,7 @@ module Lyre::Runtime
       config.model,
       name: AGENT_NAME,
       cwd: cwd,
-      extensions: extensions.reject { |extension| config.disabled_extensions.include?(extension.name) },
+      extensions: enabled(extensions, config),
       reasoning: config.reasoning,
       max_steps: config.max_steps,
       model_options: model_options(config.model),
@@ -36,6 +36,16 @@ module Lyre::Runtime
   rescue Riffer::ArgumentError, Riffer::Helpers::Dependencies::LoadError => e
     raise Lyre::Invalid, [e.message]
   end
+
+  def self.rebuild(runtime, config, extensions:)
+    runtime.rebuild(extensions: enabled(extensions, config), settings: {})
+  end
+
+  def self.enabled(extensions, config)
+    extensions.reject { |extension| config.disabled_extensions.include?(extension.name) }
+  end
+
+  private_class_method :enabled
 
   def self.endpoint_problems(env)
     (ENDPOINT_VARIABLES & env.keys).map do |name|

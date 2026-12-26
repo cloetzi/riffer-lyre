@@ -3,23 +3,26 @@
 class Lyre::Mcp::Server
   CONNECT_SECONDS = 10
   MAX_PAUSE_SECONDS = 300
+  WAIT = -> (seconds) { sleep(seconds) }
 
-  def self.connect_all(connections, clock:, connect_seconds: CONNECT_SECONDS)
-    results = connections
-      .map { |name, connection| Thread.new { start(name, connection, clock:, connect_seconds:) } }
+  Listing = Data.define(:tools, :problem)
+
+  def self.connect_all(connections, clock:, connect_seconds: CONNECT_SECONDS, wait: WAIT)
+    connections
+      .map { |name, connection| Thread.new { start(name, connection, clock:, connect_seconds:, wait:) } }
       .map(&:value)
-    [results.filter_map { |server, _problem| server }, results.filter_map { |_server, problem| problem }]
   end
 
-  def self.start(name, connection, clock:, connect_seconds:)
+  def self.start(name, connection, clock:, connect_seconds:, wait:)
     tools, reason = try(connect_seconds, connection.secrets) do
       connection.connect
       connection.tools
     end
 
-    return [new(name:, connection:, tools:, clock:, connect_seconds:), nil] if tools
-
-    [nil, "MCP server \"#{name}\" could not be connected, so its tools are missing: #{reason}"]
+    problem = "MCP server \"#{name}\" could not be connected, so its tools are missing: #{reason}" if reason
+    server = new(name:, connection:, listing: Listing.new(tools: tools || [], problem:), clock:, connect_seconds:)
+    server.keep_trying(wait) if problem
+    server
   end
 
   private_class_method :start
@@ -39,12 +42,12 @@ class Lyre::Mcp::Server
     Lyre::OneLine.of(Lyre::Mcp::Redaction.call((cause || error).message, secrets))
   end
 
-  # @dynamic name, tools
-  attr_reader :name, :tools
+  # @dynamic name, listing
+  attr_reader :name, :listing
 
-  def initialize(name:, connection:, tools:, clock:, connect_seconds: CONNECT_SECONDS)
+  def initialize(name:, connection:, listing:, clock:, connect_seconds: CONNECT_SECONDS)
     @name = name
-    @tools = tools
+    @listing = listing
     @clock = clock
     @connect_seconds = connect_seconds
     @secrets = connection.secrets
@@ -52,6 +55,7 @@ class Lyre::Mcp::Server
     @current = Lyre::Mcp::SharedConnection.new(connection, close_seconds: connect_seconds)
     @unclosed = [@current]
     @reconnecting = nil
+    @retrying = nil
     @failures = 0
     @paused_until = 0.0
   end
@@ -60,9 +64,15 @@ class Lyre::Mcp::Server
     call_once(tool_name, arguments, repeat_expired: true, &)
   end
 
+  def keep_trying(wait)
+    pause_after(@current)
+    @retrying = Thread.new { retry_until_connected(wait) }
+    nil
+  end
+
   def close
-    reconnecting = @lock.synchronize { @reconnecting }
-    reconnecting&.kill&.join
+    attempts = @lock.synchronize { [@retrying, @reconnecting] }
+    attempts.compact.each { |attempt| attempt.kill.join }
     @lock.synchronize { @unclosed }.map(&:close).each(&:join)
     nil
   end
@@ -108,7 +118,7 @@ class Lyre::Mcp::Server
         return [nil, "MCP server \"#{@name}\" is down. The next try is possible in #{wait} seconds."] if wait.positive?
         return [@current, nil] if @current.acquire
 
-        @reconnecting ||= Thread.new { reconnect }
+        @reconnecting ||= Thread.new { reconnect_for_calls }
       end
 
       until reconnecting.join(Lyre::Mcp::Connection::STOP_CHECK_SECONDS)
@@ -120,13 +130,42 @@ class Lyre::Mcp::Server
     end
   end
 
-  def reconnect
+  def reconnect_for_calls
     Thread.current.report_on_exception = false
-    fresh, reason = Lyre::Mcp::Server.try(@connect_seconds, @secrets) { @current.reconnect }
-    @lock.synchronize { fresh ? replace_current(fresh) : pause }
+    reason = reconnect
     "MCP server \"#{@name}\" could not be reached, so the call was not sent: #{reason}" if reason
   ensure
     @lock.synchronize { @reconnecting = nil }
+  end
+
+  def retry_until_connected(wait)
+    loop do
+      wait.call([@paused_until - @clock.call, 0.0].max)
+      break unless reconnect
+    end
+
+    @lock.synchronize { @failures = 0 }
+  end
+
+  def reconnect
+    # @type var fresh: Lyre::Mcp::Connection?
+    fresh = nil
+    tools, reason = Lyre::Mcp::Server.try(@connect_seconds, @secrets) do
+      fresh = connection = @current.reconnect
+      connection.tools
+    end
+
+    @lock.synchronize do
+      replace_current(fresh) if fresh
+      if tools
+        @listing = Listing.new(tools:, problem: nil)
+      else
+        @current.retire
+        pause
+      end
+    end
+
+    reason
   end
 
   def replace_current(connection)

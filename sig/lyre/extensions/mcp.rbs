@@ -1,5 +1,20 @@
 module Lyre::Extensions::Mcp
-  type offered_tool = [String, String?, singleton(Riffer::Tool)?, String?]
+  type definition = [Lyre::Mcp::Connection::json, Lyre::Mcp::Connection::json]
+  type offered_tool = [String, String?, (^() -> singleton(Riffer::Tool))?, String?, definition?]
+
+  class Offer < Data
+    attr_reader extension: Riffer::Rig::Extension
+    attr_reader definitions: Hash[String, definition?]
+    attr_reader down: Hash[String, String]
+    attr_reader left_out: Array[String]
+
+    def self.new: (
+      extension: Riffer::Rig::Extension,
+      definitions: Hash[String, definition?],
+      down: Hash[String, String],
+      left_out: Array[String]
+    ) -> instance
+  end
 
   MAX_IDENTIFIER_LENGTH: Integer
 
@@ -7,9 +22,9 @@ module Lyre::Extensions::Mcp
 
   MAX_PRINTED_NAME_LENGTH: Integer
 
-  def self.call: (Array[Lyre::Mcp::Server] servers, Array[Lyre::Config::Server] settings) -> [Riffer::Rig::Extension, Array[String]]
+  def self.call: (Array[Lyre::Mcp::Server] servers, Array[Lyre::Config::Server] settings) -> Offer
 
-  def self.offered_tools: (Lyre::Mcp::Server server, Lyre::Config::Server settings) -> Array[offered_tool]
+  def self.offered_tools: (Lyre::Mcp::Server server, Array[Lyre::Mcp::Connection::_ToolDefinition] definitions, Lyre::Config::Server settings) -> Array[offered_tool]
 
   def self.caller_for: (Lyre::Mcp::Server server, String tool_name, Lyre::Config::Server settings) -> Lyre::Mcp::Tool::_ToolCaller?
 
