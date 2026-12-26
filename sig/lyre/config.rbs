@@ -3,6 +3,7 @@ class Lyre::Config
     attr_reader name: String
     attr_reader url: String
     attr_reader headers: Hash[String, String]
+    attr_reader secrets: Array[String]
     attr_reader allow: Array[String]
     attr_reader ask: Array[String]
     attr_reader timeout: Integer | Float
@@ -12,6 +13,7 @@ class Lyre::Config
       name: String,
       url: String,
       headers: Hash[String, String],
+      secrets: Array[String],
       allow: Array[String],
       ask: Array[String],
       timeout: Integer | Float,

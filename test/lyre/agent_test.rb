@@ -19,9 +19,9 @@ describe Lyre::Agent do
     profile.remove
   end
 
-  def run_server(era = :modern)
+  def run_server(era = :modern, **)
     tool_calls = called
-    server = McpTestServer.public_send(era) do |mcp|
+    server = McpTestServer.public_send(era, **) do |mcp|
       %w[greet say.hi say_hi].each do |name|
         mcp.define_tool(name:, description: "Greets", input_schema: {type: "object"}) do
           tool_calls << name
@@ -39,8 +39,8 @@ describe Lyre::Agent do
     profile.write_settings({"model" => "scripted/model", "mcp" => {"servers" => servers}, **settings})
   end
 
-  def open_agent(allow_writable: true, &)
-    env = ScriptedProvider::ENVIRONMENT
+  def open_agent(allow_writable: true, env: {}, &)
+    env = {**ScriptedProvider::ENVIRONMENT, **env}
     Lyre::Agent.open(Lyre::Profile.new(profile.path), env:, clock: -> { 0.0 }, allow_writable:, &)
   end
 
@@ -150,6 +150,32 @@ describe Lyre::Agent do
       seen = methods_seen(server)
 
       assert_equal([2, 2, 1], [ids.uniq.size, called.size, seen.count("initialize")])
+    end
+
+    it "never tells the user or the model a key that a server takes in its url" do
+      server = run_server(answers: {"tools/call" => -> (_request) { [500, {}, []] }})
+      servers = {"greeter" => server.url, "down" => "http://127.0.0.1:9"}.transform_values do |url|
+        {
+          "url" => "#{url}/${key}?api_key=${key}",
+          "insecure_http" => true,
+          "auth" => {"key" => ["GREETER_KEY"]},
+          "tools" => {"allow" => ["greet"]}
+        }
+      end
+
+      write_settings("mcp" => {"servers" => servers})
+      provider = ScriptedProvider.answer_with({tool_calls: [greeting]}, {content: "Sorry."})
+      missing = open_agent(env: {"GREETER_KEY" => "hunter2"}) do |agent|
+        build_runtime(agent).ask("Greet me.")
+        agent.missing
+      end
+
+      told = provider.calls.last.fetch(:messages).to_s
+
+      assert_equal(
+        [true, false],
+        [told.include?("#{server.url}/[secret]?api_key=[secret]"), [told, *missing].join.include?("hunter2")]
+      )
     end
 
     it "continues a saved conversation" do

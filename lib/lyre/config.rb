@@ -4,7 +4,7 @@ require "digest"
 require "json"
 
 class Lyre::Config
-  Server = Data.define(:name, :url, :headers, :allow, :ask, :timeout, :max_result)
+  Server = Data.define(:name, :url, :headers, :secrets, :allow, :ask, :timeout, :max_result)
   Written = Data.define(:settings, :sources, :fingerprint)
   CheckResult = Data.define(:problems, :variables)
 
@@ -105,16 +105,18 @@ class Lyre::Config
 
   def self.resolve_server(name, server, env)
     tools = server["tools"] || {}
-    headers, problems = Lyre::Config::Secrets.resolve_headers(
+    filled, problems = Lyre::Config::Secrets.fill(
       server: name,
+      url: server.fetch("url"),
       headers: server["headers"] || {},
       auth: server["auth"] || {},
       env: env
     )
     resolved = Server.new(
       name: name,
-      url: server.fetch("url"),
-      headers: headers,
+      url: filled.url,
+      headers: filled.headers,
+      secrets: filled.secrets,
       allow: tools["allow"] || [],
       ask: tools["ask"] || [],
       timeout: server.fetch("timeout", DEFAULT_TIMEOUT),
@@ -129,9 +131,8 @@ class Lyre::Config
     servers = settings.dig("mcp", "servers") || {}
     servers
       .flat_map do |_name, server|
-        headers = server["headers"] || {}
         auth = server["auth"] || {}
-        fields = headers.values.flat_map { |value| value.scan(Lyre::Config::Secrets::PLACEHOLDER).flatten }.uniq
+        fields = Lyre::Config::Secrets.fields(url: server.fetch("url"), headers: server["headers"] || {})
         # @type var no_variables: Array[String]
         no_variables = []
         fields.flat_map { |field| auth.fetch(field, no_variables) }

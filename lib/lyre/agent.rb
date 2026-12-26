@@ -23,7 +23,13 @@ class Lyre::Agent
     return {} if config.disabled_extensions.include?("mcp")
 
     config.servers.to_h do |server|
-      [server.name, Lyre::Mcp::Connection.new(url: server.url, timeout: server.timeout, headers: server.headers)]
+      connection = Lyre::Mcp::Connection.new(
+        url: server.url,
+        timeout: server.timeout,
+        headers: server.headers,
+        secrets: server.secrets
+      )
+      [server.name, connection]
     end
   end
 

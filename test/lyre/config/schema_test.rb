@@ -149,13 +149,17 @@ describe Lyre::Config::Schema do
       )
     end
 
-    ["https://a b/mcp", "https://", "https:///mcp", "https://a.example/${key}"].each do |url|
+    ["https://a b/mcp", "https://", "https:///mcp", "https://a.example/{key}"].each do |url|
       it "reports the unusable url #{url}, without repeating it" do
         assert_equal(
           ["#{path}: \"mcp.servers.calendar.url\" must be an \"http://\" or \"https://\" URL"],
           check_server({"url" => url}, "url")
         )
       end
+    end
+
+    it "accepts a url with placeholders" do
+      assert_empty(check_server({"url" => "https://a.example/${key}/mcp?api_key=${my key}"}, "url"))
     end
 
     it "reports an insecure_http that is not a boolean" do
