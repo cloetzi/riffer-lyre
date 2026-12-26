@@ -82,8 +82,9 @@ class Lyre::Conversation
   def runtime_from: (
     String? episode,
     Array[Lyre::State::Entries::entry] entries,
-    Lyre::Extensions::Mcp::Offer mcp
+    Lyre::Extensions::Mcp::Offer mcp,
+    ?note: String?
   ) -> Riffer::Rig::Runtime
 
-  def offered: (String id) -> Lyre::Extensions::Episode
+  def offered: (String id, ?note: String?) -> Lyre::Extensions::Episode
 end

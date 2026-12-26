@@ -8,8 +8,6 @@ module Lyre::Memory::Facts
 
   def show: (Lyre::Extensions::Episode::_Learned learned) -> String
 
-  def shown_at_start: (Array[Riffer::Messages::Base] messages) -> String?
-
   private
 
   def bullet: (String entry) -> String

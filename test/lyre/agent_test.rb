@@ -276,6 +276,7 @@ describe Lyre::Agent do
         id: "a",
         sessions: folder.sessions,
         learned: folder.learned,
+        note: nil,
         source: -> { "review" },
         tell: -> (_line) { }
       )

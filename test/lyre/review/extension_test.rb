@@ -20,6 +20,7 @@ describe Lyre::Review::Extension do
         id: "a",
         sessions: folder.sessions,
         learned: draft,
+        note: nil,
         source: -> { "review" },
         tell: -> (_line) { }
       )

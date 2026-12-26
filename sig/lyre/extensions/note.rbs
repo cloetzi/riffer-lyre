@@ -1,0 +1,5 @@
+module Lyre::Extensions::Note
+  def self.load: (Lyre::Profile _profile, Hash[String, untyped] settings) -> [Lyre::Extensions::Loaded, Array[String]]
+
+  def self.call: (Lyre::Extensions::Episode episode) -> Riffer::Rig::Extension
+end

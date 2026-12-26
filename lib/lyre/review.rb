@@ -82,6 +82,7 @@ class Lyre::Review
       id:,
       sessions: @sessions,
       learned: draft,
+      note: nil,
       source: -> { SOURCE },
       tell: -> (_line) { }
     )

@@ -1,3 +1,3 @@
 # frozen_string_literal: true
 
-Lyre::Extensions::Episode = Data.define(:id, :sessions, :learned, :source, :tell)
+Lyre::Extensions::Episode = Data.define(:id, :sessions, :learned, :note, :source, :tell)

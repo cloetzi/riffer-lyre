@@ -18,13 +18,6 @@ module Lyre::Memory::Facts
     parts.empty? ? "" : [PREAMBLE, *parts].join("\n\n")
   end
 
-  def shown_at_start(messages)
-    head = messages.first
-    return unless head.is_a?(Riffer::Messages::System)
-
-    Riffer::Rig::Runtime::SystemPrompt.sections(head.content).fetch(:memory, "")
-  end
-
   private
 
   def bullet(entry) = "- #{entry.gsub("\n", "\n  ")}"

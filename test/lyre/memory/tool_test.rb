@@ -26,6 +26,7 @@ describe Lyre::Memory::Tool do
       id: "a",
       sessions:,
       learned: folder.learned,
+      note: nil,
       source: -> { turn },
       tell: lambda { |line|
         told << line
