@@ -9,6 +9,8 @@ module Lyre::CLI::Ask
 
   private
 
+  def failure: (StandardError error) -> String
+
   def with_servers: (Lyre::Config config, IO err) { (Array[Lyre::Mcp::Server]) -> Integer } -> Integer
 
   def connections: (Lyre::Config config) -> Hash[String, Lyre::Mcp::Connection]

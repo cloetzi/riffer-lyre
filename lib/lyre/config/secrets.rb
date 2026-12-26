@@ -16,29 +16,42 @@ module Lyre::Config::Secrets
   /ix
   URL_USER_INFO = %r{\A[^/?#]*//[^/?#]+@}
   VARIABLE_NAME = /\A[A-Z][A-Z0-9_]*\z/
-  USE_A_VARIABLE = "holds a secret; name an environment variable in \"auth\" instead"
 
   def check(settings, path)
-    hash_at(hash_at(settings, "mcp"), "servers").flat_map do |name, server|
-      next [] unless server.is_a?(Hash)
-
+    servers = entries(hash_at(settings, "mcp"), "servers").flat_map do |name, server|
       auth = hash_at(server, "auth")
-      problems = url_problems(server["url"]) + auth_problems(auth) + header_problems(hash_at(server, "headers"), auth)
-      problems.map { |key, problem| "#{path}: #{"mcp.servers.#{name}.#{key}".inspect} #{problem}" }
+      problems = url_problems(server["url"], "auth") +
+        auth.flat_map { |field, names| variable_problems("auth.#{field}", names) } +
+        header_problems(hash_at(server, "headers"), auth)
+      problems.map { |key, problem| ["mcp.servers.#{name}.#{key}", problem] }
     end
+
+    providers = entries(settings, "providers").flat_map do |name, provider|
+      problems = url_problems(provider["url"], "key") + variable_problems("key", provider["key"])
+      problems.map { |key, problem| ["providers.#{name}.#{key}", problem] }
+    end
+
+    (servers + providers).map { |key, problem| "#{path}: #{key.inspect} #{problem}" }
   end
 
   def resolve_headers(server:, headers:, auth:, env:)
     fields = headers.values.flat_map { |value| placeholders(value) }.uniq
     secrets = fields.to_h { |field| [field, first_set(auth.fetch(field), env)] }.compact
     missing = fields - secrets.keys
-    return [{}, [missing_variables(server, auth.fetch_values(*missing))]] if missing.any?
+    return [{}, [missing_variables("server", server, auth.fetch_values(*missing))]] if missing.any?
 
     filled_in = headers.transform_values do |value|
       value.gsub(PLACEHOLDER) { |placeholder| secrets.fetch(placeholder[2..-2]) }
     end
 
     [filled_in, []]
+  end
+
+  def resolve_key(provider:, names:, env:)
+    key = first_set(names, env)
+    return [nil, [missing_variables("provider", provider, [names])]] unless key
+
+    [key, []]
   end
 
   def set?(name, env)
@@ -52,10 +65,14 @@ module Lyre::Config::Secrets
     value.is_a?(Hash) ? value : {}
   end
 
-  def url_problems(url)
+  def entries(settings, key)
+    hash_at(settings, key).filter_map { |name, entry| [name, entry] if entry.is_a?(Hash) }
+  end
+
+  def url_problems(url, variables_key)
     return [] unless url.is_a?(String) && (url.match?(URL_USER_INFO) || credential_parameter?(url))
 
-    [["url", USE_A_VARIABLE]]
+    [["url", use_a_variable(variables_key)]]
   end
 
   def credential_parameter?(url)
@@ -70,12 +87,14 @@ module Lyre::Config::Secrets
     true
   end
 
-  def auth_problems(auth)
-    auth.filter_map do |field, names|
-      next unless names.is_a?(Array) && names.grep(String).grep_v(VARIABLE_NAME).any?
+  def variable_problems(key, names)
+    return [] unless names.is_a?(Array) && names.grep(String).grep_v(VARIABLE_NAME).any?
 
-      ["auth.#{field}", "must list only environment variable names, such as CALENDAR_KEY"]
-    end
+    [[key, "must list only environment variable names, such as CALENDAR_KEY"]]
+  end
+
+  def use_a_variable(variables_key)
+    "holds a secret; name an environment variable in \"#{variables_key}\" instead"
   end
 
   def header_problems(headers, auth)
@@ -88,7 +107,7 @@ module Lyre::Config::Secrets
   end
 
   def header_problem(name, value, auth)
-    return USE_A_VARIABLE if name.match?(CREDENTIAL_NAME) && !value.match?(WITHOUT_LITERAL_SECRET)
+    return use_a_variable("auth") if name.match?(CREDENTIAL_NAME) && !value.match?(WITHOUT_LITERAL_SECRET)
     return unless placeholders(value).any? { |field| Array(auth[field]).empty? }
 
     "has a placeholder for which \"auth\" names no environment variable"
@@ -103,9 +122,9 @@ module Lyre::Config::Secrets
     env.fetch(name) if name
   end
 
-  def missing_variables(server, alternatives)
-    variables = alternatives.map { |names| names.map { |name| printable(name) }.join(" or ") }
-    "server \"#{server}\" is missing environment variables: #{variables.join(", ")}"
+  def missing_variables(kind, name, alternatives)
+    variables = alternatives.map { |names| names.map { |variable| printable(variable) }.join(" or ") }
+    "#{kind} \"#{name}\" is missing environment variables: #{variables.join(", ")}"
   end
 
   def printable(name)

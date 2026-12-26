@@ -177,6 +177,22 @@ describe Lyre::Config::Secrets do
       assert_empty(check(server))
     end
 
+    it "skips a provider that is not a hash" do
+      assert_empty(Lyre::Config::Secrets.check({"providers" => {"local" => "hunter2"}}, path))
+    end
+
+    it "reports the secrets of a provider without repeating them" do
+      provider = {"url" => "https://hunter2@example.com", "key" => ["hunter2"]}
+
+      assert_equal(
+        [
+          "#{path}: \"providers.local.url\" holds a secret; name an environment variable in \"key\" instead",
+          "#{path}: \"providers.local.key\" must list only environment variable names, such as CALENDAR_KEY"
+        ],
+        Lyre::Config::Secrets.check({"providers" => {"local" => provider}}, path)
+      )
+    end
+
     it "reports every problem of every server" do
       settings = {
         "mcp" => {
@@ -256,6 +272,23 @@ describe Lyre::Config::Secrets do
 
     it "ignores a missing variable that no header uses" do
       assert_equal([{"Accept" => "text/plain"}, []], resolve({}, headers: {"Accept" => "text/plain"}))
+    end
+  end
+
+  describe ".resolve_key" do
+    def resolve(env)
+      Lyre::Config::Secrets.resolve_key(provider: "local", names: %w[LOCAL_KEY SHARED_KEY], env:)
+    end
+
+    it "names the provider and every variable when none is set" do
+      assert_equal(
+        [nil, ["provider \"local\" is missing environment variables: LOCAL_KEY or SHARED_KEY"]],
+        resolve({"LOCAL_KEY" => " "})
+      )
+    end
+
+    it "takes the first variable that is set" do
+      assert_equal(["second", []], resolve({"LOCAL_KEY" => "", "SHARED_KEY" => "second"}))
     end
   end
 

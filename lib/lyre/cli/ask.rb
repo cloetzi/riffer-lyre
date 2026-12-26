@@ -17,14 +17,20 @@ module Lyre::CLI::Ask
   rescue Lyre::Invalid => e
     err.puts(e.problems)
     1
-  rescue Riffer::Error, Riffer::ArgumentError, Faraday::Error => e
-    err.puts("the model failed: #{e.message.split.join(" ")}")
+  rescue Riffer::Error, Riffer::ArgumentError, Faraday::Error, OpenAI::Errors::Error => e
+    err.puts("the model failed: #{failure(e).split.join(" ")}")
     1
   rescue Interrupt
     Lyre::CLI::Answer::INTERRUPTED
   end
 
   private
+
+  def failure(error)
+    return "#{error.message} url=#{error.url}" if error.is_a?(OpenAI::Errors::APIConnectionError)
+
+    Riffer::Rig::Runtime::ErrorMessage.of(error)
+  end
 
   def with_servers(config, err)
     servers, problems = Lyre::Mcp::Server.connect_all(connections(config), clock: CLOCK)

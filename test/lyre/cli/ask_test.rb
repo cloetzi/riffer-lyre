@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "stringio"
+require "support/chat_endpoint"
 require "support/mcp_test_server"
 require "support/profile_folder"
 require "support/scripted_provider"
@@ -16,6 +17,7 @@ describe Lyre::CLI::Ask do
 
   after do
     running.each(&:stop)
+    Riffer::Providers::Repository.unregister("local")
     ScriptedProvider.unregister
     profile.remove
   end
@@ -46,6 +48,15 @@ describe Lyre::CLI::Ask do
     status = Lyre::CLI::Ask.call(Lyre::Profile.new(profile.path), "Hello?", out:, err:, env:)
     [status, out.string, err.string]
   end
+
+  def run_endpoint(*answers, **)
+    endpoint = ChatEndpoint.new(*answers)
+    running << endpoint
+    write_settings("model" => "local/qwen", "providers" => local(endpoint.url), **)
+    endpoint
+  end
+
+  def local(url) = {"local" => {"url" => url, "insecure_http" => true}}
 
   def text_sent
     provider = ScriptedProvider.answer_with({content: "Hello."})
@@ -110,6 +121,22 @@ describe Lyre::CLI::Ask do
       assert_equal(["greet"], Array.new(called.size) { called.pop })
     end
 
+    it "answers with a tool through the profile's own provider" do
+      servers = {"greeter" => {"url" => run_server.url, "tools" => {"allow" => ["greet"]}}}
+      endpoint = run_endpoint(ChatEndpoint.tool_call("greeter__greet"), ChatEndpoint.text("Greeted."), servers:)
+      result = ask(env: {})
+      tool_message = endpoint.requests.fetch(1).body.fetch("messages").last
+
+      assert_equal(
+        [
+          [0, "Greeted.\n", fingerprint],
+          ["greet"],
+          {"role" => "tool", "tool_call_id" => "call_1", "content" => "Hello"}
+        ],
+        [result, Array.new(called.size) { called.pop }, tool_message]
+      )
+    end
+
     it "gives the agent its persona" do
       write_settings
       profile.write("AGENTS.md", "Be terse.")
@@ -160,6 +187,20 @@ describe Lyre::CLI::Ask do
       ScriptedProvider.fail_after("", Faraday::ConnectionFailed.new("no route to host"))
 
       assert_equal([1, "", "#{fingerprint}the model failed: no route to host\n"], ask)
+    end
+
+    it "prints why the profile's own provider refused the request and returns 1" do
+      endpoint = run_endpoint(ChatEndpoint.failure(404, "no model\nqwen"))
+      url = "#{endpoint.url}/chat/completions"
+
+      assert_equal([1, "", "#{fingerprint}the model failed: status=404 url=#{url}: no model qwen\n"], ask(env: {}))
+    end
+
+    it "names the address of a provider that could not be reached and returns 1" do
+      write_settings("model" => "local/qwen", "providers" => local("http://127.0.0.1:9/v1"))
+      failure = "the model failed: Connection error. url=http://127.0.0.1:9/v1/chat/completions\n"
+
+      assert_equal([1, "", "#{fingerprint}#{failure}"], ask(env: {}))
     end
 
     it "closes the connections when the model fails" do

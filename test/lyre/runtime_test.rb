@@ -60,7 +60,8 @@ describe Lyre::Runtime do
       "MOCK_API_KEY" => nil,
       "OPENAI_BASE_URL" => nil,
       "ANTHROPIC_BASE_URL" => nil,
-      "AZURE_OPENAI_ENDPOINT" => nil
+      "AZURE_OPENAI_ENDPOINT" => nil,
+      "OPENAI_CUSTOM_HEADERS" => nil
     }.merge(env)
     script = File.expand_path("../support/ask_in_child.rb", __dir__)
     output, = Open3.capture2e(child_env, RbConfig.ruby, "-Ilib", "-Itest", *ruby_options, script, profile_dir)
@@ -69,18 +70,20 @@ describe Lyre::Runtime do
   end
 
   describe "ENDPOINT_VARIABLES" do
-    it "names OPENAI_BASE_URL, which the openai gem reads, and every endpoint variable riffer's providers name" do
+    it "names what the openai gem reads and every endpoint variable riffer's providers name" do
       sources = Dir[File.join(Gem.loaded_specs.fetch("riffer").full_gem_path, "lib/riffer/providers/**/*.rb")]
       names = sources.flat_map { |source|
         File.read(source).scan(/["']([A-Z0-9_]+_(?:BASE_URL|ENDPOINT|URL|HOST))["']/)
       }
 
-      assert_equal(["OPENAI_BASE_URL", *names.flatten].uniq.sort, Lyre::Runtime::ENDPOINT_VARIABLES.sort)
+      read_by_openai = %w[OPENAI_BASE_URL OPENAI_CUSTOM_HEADERS]
+
+      assert_equal((read_by_openai + names.flatten).uniq.sort, Lyre::Runtime::ENDPOINT_VARIABLES.sort)
     end
   end
 
   describe ".build" do
-    %w[OPENAI_BASE_URL ANTHROPIC_BASE_URL AZURE_OPENAI_ENDPOINT].each do |name|
+    %w[OPENAI_BASE_URL ANTHROPIC_BASE_URL AZURE_OPENAI_ENDPOINT OPENAI_CUSTOM_HEADERS].each do |name|
       it "refuses to start when #{name} is set" do
         assert_refused(
           "#{name} is set; unset it, because the environment may not decide where conversations are sent",
@@ -110,6 +113,23 @@ describe Lyre::Runtime do
 
     it "does not ask the host for a missing key" do
       assert_empty(questions_when_refused(env: {}))
+    end
+
+    it "uses a provider of the profile, without a key in the environment" do
+      write_settings("model" => "local/org/qwen:4b", "providers" => {"local" => {"url" => "https://a.example/v1"}})
+
+      assert_equal("local/org/qwen:4b", build(env: {}).model)
+    ensure
+      Riffer::Providers::Repository.unregister("local")
+    end
+
+    it "finds the same class for a provider of the profile on every lookup" do
+      write_settings("model" => "local/qwen", "providers" => {"local" => {"url" => "https://a.example/v1"}})
+      build(env: {})
+
+      assert_same(*Array.new(2) { Riffer::Providers::Repository.find("local") })
+    ensure
+      Riffer::Providers::Repository.unregister("local")
     end
 
     it "uses the model and reasoning of the profile" do
@@ -168,18 +188,18 @@ describe Lyre::Runtime do
     end
 
     it "refuses a provider whose gem is missing" do
-      write_settings("model" => "openai/model")
+      write_settings("model" => "amazon_bedrock/model")
 
       assert_refused(
-        "Could not load openai. Please ensure that the openai gem is installed.",
-        env: {"OPENAI_API_KEY" => "x"}
+        "Could not load aws-sdk-bedrockruntime. Please ensure that the aws-sdk-bedrockruntime gem is installed.",
+        env: {"AWS_REGION" => "x"}
       )
     end
 
     it "does not offer to install a missing gem" do
-      write_settings("model" => "openai/model")
+      write_settings("model" => "amazon_bedrock/model")
 
-      assert_empty(questions_when_refused(env: {"OPENAI_API_KEY" => "x"}))
+      assert_empty(questions_when_refused(env: {"AWS_REGION" => "x"}))
     end
 
     it "does not run rig.rb in the home folder" do
