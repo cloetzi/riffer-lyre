@@ -13,7 +13,7 @@ class ConversationFolder
     @now = Time.at(0)
     @profile = ProfileFolder.new
     @dir = Dir.mktmpdir
-    @sessions = Lyre::State::Sessions.new(@dir)
+    @sessions = Lyre::State::Sessions.new(@dir, Lyre::State::WriteLock.new(@dir))
     server = {"url" => mcp_url, "insecure_http" => true, "tools" => {"allow" => allow}}
     servers = mcp_url ? {"server" => server} : {}
     @profile.write("AGENTS.md", "Be terse.")

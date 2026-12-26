@@ -8,13 +8,15 @@ module Lyre::State::Upgrade
   FIRST = 1
   FILE = "version"
   UNFINISHED = ".unfinished"
+  INVALID = "the file #{FILE} in it does not hold a version number".freeze
+  OLDER = "an older Lyre wrote it; start this Lyre with it once"
   NUMBER = /\A[1-9]\d*\n?\z/
 
   def call(dir, migrations)
     current = FIRST + migrations.size
     found = version_of(dir, current)
-    return "the file #{FILE} in it does not hold a version number" unless found
-    return "a newer Lyre wrote it (version #{found}, this Lyre knows #{current})" if found > current
+    return INVALID unless found
+    return newer(found, current) if found > current
 
     migrate(dir, found, migrations.drop(found - FIRST)) if found < current
     Lyre::State::Folder.replace_file(File.join(dir, FILE), "#{current}\n")
@@ -22,12 +24,27 @@ module Lyre::State::Upgrade
     nil
   end
 
+  def outdated(dir, migrations)
+    return "no Lyre has used it yet" unless used?(dir)
+
+    current = FIRST + migrations.size
+    found = version_of(dir, current)
+    return INVALID unless found
+    return newer(found, current) if found > current
+
+    OLDER if found < current
+  end
+
   private
+
+  def newer(found, current) = "a newer Lyre wrote it (version #{found}, this Lyre knows #{current})"
+
+  def used?(dir) = Dir.exist?(File.join(dir, "runtime"))
 
   def version_of(dir, current)
     path = File.join(dir, FILE)
     unless File.exist?(path)
-      return Dir.exist?(File.join(dir, "runtime")) ? FIRST : current
+      return used?(dir) ? FIRST : current
     end
 
     text = File.binread(path)

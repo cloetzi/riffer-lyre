@@ -53,6 +53,24 @@ describe Lyre::State do
       2.times { assert_match(/\A#{dir}: a newer Lyre wrote it \(version 99,/, problem(dir)) }
     end
 
+    it "changes no format while another command holds the folder" do
+      open_state { |state| state.sessions.append("a", SessionHeader.build) }
+      saved = File.join(dir, "runtime/sessions/a.jsonl")
+      before = File.read(saved)
+      migrations = [{"runtime/sessions/*.jsonl" => -> (_lines) { [] }}]
+      profile = Lyre::Profile.new(profile_dir)
+      upgrade = nil
+      during = Lyre::State.open_beside(dir, profile:) do |beside|
+        beside.hold_writes do
+          upgrade = Thread.new { Lyre::State.open(dir, profile:, migrations:) { File.read(saved) } }
+          upgrade.join(0.05)
+          File.read(saved)
+        end
+      end
+
+      assert_equal([before, ""], [during, upgrade.value])
+    end
+
     it "creates folders that only its own user can open, whatever the umask" do
       before = File.umask(0)
       begin
@@ -97,6 +115,56 @@ describe Lyre::State do
       end
 
       assert_equal(:opened, open_state { :opened })
+    end
+  end
+
+  describe ".open_beside" do
+    def open_beside(path = dir, &)
+      Lyre::State.open_beside(path, profile: Lyre::Profile.new(profile_dir), &)
+    end
+
+    def problem(path)
+      open_beside(path) { flunk }
+    rescue Lyre::Invalid => e
+      e.message
+    end
+
+    def open_state(&) = Lyre::State.open(dir, profile: Lyre::Profile.new(profile_dir), &)
+
+    it "refuses a folder that may not hold the state, naming it" do
+      path = File.join(profile_dir, "state")
+
+      assert_match(/\A#{path}: the state folder cannot be inside the profile/, problem(path))
+    end
+
+    it "refuses a folder that no Lyre has used, and leaves it as it is" do
+      FileUtils.mkdir(dir, mode: 0o700)
+
+      assert_equal(["#{dir}: no Lyre has used it yet", []], [problem(dir), Dir.children(dir)])
+    end
+
+    it "refuses a folder that cannot be found" do
+      path = File.join(root, "missing", "state")
+
+      assert_match(/\A#{path}: cannot be the state folder: No such file or directory/, problem(path))
+    end
+
+    it "holds the writes of a Lyre that uses the folder" do
+      quiet = open_state { |state|
+        write = nil
+        saved = open_beside do |beside|
+          beside.hold_writes do
+            write = Thread.new { state.sessions.append("a", SessionHeader.build) }
+            write.join(0.05)
+            state.sessions.list
+          end
+        end
+
+        write.join
+        [saved, state.sessions.list.map(&:id)]
+      }
+
+      assert_equal([[], ["a"]], quiet)
     end
   end
 end

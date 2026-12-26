@@ -6,7 +6,8 @@ require "tmpdir"
 describe Lyre::State::Journal do
   let(:dir) { Dir.mktmpdir }
   let(:path) { File.join(dir, "matrix.jsonl") }
-  let(:journal) { Lyre::State::Journal.new(path, longest: 4) }
+  let(:writes) { Lyre::State::WriteLock.new(dir, patience: 0) }
+  let(:journal) { Lyre::State::Journal.new(path, writes, longest: 4) }
 
   after { FileUtils.remove_entry(dir) }
 
@@ -21,7 +22,7 @@ describe Lyre::State::Journal do
     )
   end
 
-  def reopened = Lyre::State::Journal.new(path)
+  def reopened = Lyre::State::Journal.new(path, writes)
 
   def text(text, last:) = Lyre::State::Journal::Text.new(text:, last:)
 
@@ -35,6 +36,16 @@ describe Lyre::State::Journal do
 
   it "is empty at first" do
     assert_equal([[], nil, false], [journal.entries, journal.position, journal.known?("$1")])
+  end
+
+  it "notes nothing while another command holds the folder" do
+    begin
+      writes.alone { journal.receive(received("$1")) }
+    rescue Errno::ETIMEDOUT => e
+      failure = e.class
+    end
+
+    assert_equal([Errno::ETIMEDOUT, [], []], [failure, journal.entries, reopened.entries])
   end
 
   it "keeps an open message with all that happened to it" do
@@ -87,5 +98,18 @@ describe Lyre::State::Journal do
     journal.finish("$2")
 
     assert_equal([8, journal.entries, "s1"], [File.readlines(path).size, reopened.entries, reopened.position])
+  end
+
+  it "gets shorter only when no other command holds the folder" do
+    shared = []
+    counting = Object.new
+    counting.define_singleton_method(:share) do |&write|
+      shared << :share
+      write.call
+    end
+
+    Lyre::State::Journal.new(path, counting, longest: 0).move_to("s1")
+
+    assert_equal(%i[share share], shared)
   end
 end

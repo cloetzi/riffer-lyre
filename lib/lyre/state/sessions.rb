@@ -4,16 +4,20 @@ class Lyre::State::Sessions
   class Unwritable < StandardError
   end
 
-  def initialize(dir)
+  def initialize(dir, writes)
     @dir = dir
+    @writes = writes
   end
 
   def append(id, entry)
-    Lyre::State::Lines.append(
-      path_of(id),
-      Lyre::State::Entries.dump(entry),
-      create: entry.is_a?(Riffer::Rig::Stores::Header)
-    )
+    @writes.share do
+      Lyre::State::Lines.append(
+        path_of(id),
+        Lyre::State::Entries.dump(entry),
+        create: entry.is_a?(Riffer::Rig::Stores::Header)
+      )
+    end
+
   rescue JSON::GeneratorError
     raise Unwritable, "session #{id}: a message has text that is not valid UTF-8", cause: nil
   end
@@ -37,7 +41,7 @@ class Lyre::State::Sessions
   end
 
   def delete(id)
-    File.delete(path_of(id))
+    @writes.share { File.delete(path_of(id)) }
   rescue Errno::ENOENT
     nil
   end

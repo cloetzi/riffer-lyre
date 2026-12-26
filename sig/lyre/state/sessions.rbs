@@ -3,8 +3,9 @@ class Lyre::State::Sessions
   end
 
   @dir: String
+  @writes: Lyre::State::WriteLock
 
-  def initialize: (String dir) -> void
+  def initialize: (String dir, Lyre::State::WriteLock writes) -> void
 
   def append: (String id, Lyre::State::Entries::entry entry) -> void
 

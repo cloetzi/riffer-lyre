@@ -7,7 +7,8 @@ require "tmpdir"
 
 describe Lyre::State::Sessions do
   let(:dir) { Dir.mktmpdir }
-  let(:sessions) { Lyre::State::Sessions.new(dir) }
+  let(:sessions) { Lyre::State::Sessions.new(dir, writes) }
+  let(:writes) { Lyre::State::WriteLock.new(dir, patience: 0) }
   let(:path) { File.join(dir, "a.jsonl") }
 
   after { FileUtils.remove_entry(dir) }
@@ -22,6 +23,10 @@ describe Lyre::State::Sessions do
   def saved_messages = sessions.read("a").drop(1).map { |entry| entry.message.fetch(:content) }
 
   describe "#append" do
+    it "saves nothing while another command holds the folder" do
+      assert_raises(Errno::ETIMEDOUT) { writes.alone { save } }
+    end
+
     it "refuses text that is not UTF-8" do
       assert_raises_with_message(
         Lyre::State::Sessions::Unwritable,
@@ -146,6 +151,12 @@ describe Lyre::State::Sessions do
   end
 
   describe "#delete" do
+    it "keeps the session while another command holds the folder" do
+      save
+
+      assert_raises(Errno::ETIMEDOUT) { writes.alone { sessions.delete("a") } }
+    end
+
     it "removes the session" do
       save
       sessions.delete("a")

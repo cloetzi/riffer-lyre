@@ -1,0 +1,22 @@
+class Lyre::State::WriteLock
+  FILE: String
+  PATIENCE: Integer
+  PAUSE: Float
+
+  @path: String
+  @patience: Integer | Float
+
+  def initialize: (String dir, ?patience: Integer | Float) -> void
+
+  def share: [T] () { () -> T } -> T
+
+  def alone: [T] () { () -> T } -> T
+
+  private
+
+  def hold: [T] (Integer mode) { () -> T } -> T
+
+  def wait_for: (File file, Integer mode) -> void
+
+  def now: () -> Float
+end

@@ -7,7 +7,7 @@ require "tmpdir"
 describe Lyre::Daemon::RoomOutput do
   let(:dir) { Dir.mktmpdir }
   let(:channel) { FakeChannel.new }
-  let(:journal) { Lyre::State::Journal.new(File.join(dir, "matrix.jsonl")) }
+  let(:journal) { Lyre::State::Journal.new(File.join(dir, "matrix.jsonl"), Lyre::State::WriteLock.new(dir)) }
   let(:outbox) {
     Lyre::Daemon::Outbox.new(channel, journal, room: "!home", log: -> (_line) { }, broken: -> (_problem) { })
   }
