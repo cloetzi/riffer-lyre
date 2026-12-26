@@ -1,12 +1,13 @@
 # frozen_string_literal: true
 
 class Lyre::Daemon::RoomOutput
-  def initialize(channel, journal, outbox, room:, id:)
+  def initialize(channel, journal, outbox, room:, id:, only_answer:)
     @channel = channel
     @journal = journal
     @outbox = outbox
     @room = room
     @id = id
+    @only_answer = only_answer
     @text = +""
   end
 
@@ -42,7 +43,9 @@ class Lyre::Daemon::RoomOutput
   def write_text(last:)
     text = @text.strip
     @text = +""
-    write(text, last:) unless text.empty?
+    return if text.empty? || (@only_answer && (!last || Lyre::Silence.kept?(text)))
+
+    write(text, last:)
   end
 
   def write(text, last:) = @outbox.send_text(@id, text, last:)

@@ -4,6 +4,7 @@ class Lyre::Daemon::RoomOutput
   @outbox: Lyre::Daemon::Outbox
   @room: String
   @id: String
+  @only_answer: bool
   @text: String
 
   def initialize: (
@@ -11,7 +12,8 @@ class Lyre::Daemon::RoomOutput
     Lyre::State::Journal journal,
     Lyre::Daemon::Outbox outbox,
     room: String,
-    id: String
+    id: String,
+    only_answer: bool
   ) -> void
 
   def during_turn: (Array[Lyre::Prompt] prompts) { () -> Symbol? } -> Symbol?

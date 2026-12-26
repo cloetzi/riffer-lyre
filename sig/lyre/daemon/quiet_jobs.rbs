@@ -1,0 +1,23 @@
+class Lyre::Daemon::QuietJobs
+  @timetable: Lyre::Schedule::Timetable
+  @last_runs: Lyre::State::LastRuns
+  @routers: Hash[String, Lyre::Daemon::Router]
+  @clock: ^() -> Time
+  @log: ^(String) -> void
+  @start_turn: ^(String channel) -> Lyre::SideTurn
+  @let_run_at: Time?
+
+  def initialize: (
+    Lyre::Schedule::Timetable timetable,
+    Lyre::State::LastRuns last_runs,
+    Hash[String, Lyre::Daemon::Router] routers,
+    clock: ^() -> Time,
+    log: ^(String) -> void
+  ) { (String channel) -> Lyre::SideTurn } -> void
+
+  def let_run: (Time now) -> void
+
+  def due: (Time now) -> Array[Lyre::Daemon::QuietRun]
+
+  def next_at: () -> Time?
+end

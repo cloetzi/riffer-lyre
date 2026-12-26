@@ -1,0 +1,39 @@
+class Lyre::Daemon::Jobs
+  LONGEST_WAIT: Float
+
+  @timetable: Lyre::Schedule::Timetable
+  @last_runs: Lyre::State::LastRuns
+  @routers: Hash[String, Lyre::Daemon::Router]
+  @quiet: Lyre::Daemon::QuietJobs
+  @background: Lyre::Background
+  @clock: ^() -> Time
+  @log: ^(String) -> void
+  @mutex: Thread::Mutex
+  @changed: Thread::ConditionVariable
+  @closing: bool
+  @worker: Thread?
+
+  def initialize: (
+    Lyre::Schedule::Timetable timetable,
+    Lyre::State::LastRuns last_runs,
+    Hash[String, Lyre::Daemon::Router] routers,
+    quiet: Lyre::Daemon::QuietJobs,
+    background: Lyre::Background,
+    clock: ^() -> Time,
+    log: ^(String) -> void
+  ) -> void
+
+  def start: (broken: ^(String problem) -> void) -> void
+
+  def run_due: () -> void
+
+  def seconds_to_wait: () -> Float
+
+  def close: () -> void
+
+  private
+
+  def work_until_closed: () -> void
+
+  def run: (Lyre::Schedule::Job job, Time now) -> void
+end

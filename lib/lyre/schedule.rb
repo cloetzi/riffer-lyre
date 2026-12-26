@@ -69,6 +69,11 @@ module Lyre::Schedule
     Time.at(time.to_i, in: time.strftime("%:z"))
   end
 
+  def due?(job, last_at:, now:)
+    missed = next_run(job, after: [last_at, now - job.catch_up].max)
+    !missed.nil? && missed <= now
+  end
+
   private
 
   def entry_problems(entry, index, channels)

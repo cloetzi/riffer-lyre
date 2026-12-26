@@ -9,6 +9,7 @@ class Lyre::Background
   interface _Source
     def due: (Time now) -> Array[_Work]
     def next_at: () -> Time?
+    def !=: (untyped other) -> bool
   end
 
   class Failure < Data
@@ -16,6 +17,13 @@ class Lyre::Background
     attr_reader again_at: Time
 
     def self.new: (count: Integer, again_at: Time) -> instance
+  end
+
+  class Due < Data
+    attr_reader source: _Source
+    attr_reader work: _Work
+
+    def self.new: (source: _Source, work: _Work) -> instance
   end
 
   PAUSES: Array[Integer]
@@ -32,7 +40,7 @@ class Lyre::Background
   @failures: Hash[String, Failure]
   @closing: bool
   @cancelled: bool
-  @running: _Work?
+  @running: Due?
   @worker: Thread?
 
   def initialize: (
@@ -48,6 +56,8 @@ class Lyre::Background
 
   def idle: (String conversation) -> void
 
+  def make_way_for: (_Source source) -> void
+
   def close: (?seconds: Integer | Float) -> void
 
   def run_due: () -> void
@@ -62,7 +72,7 @@ class Lyre::Background
 
   def take: () -> _Work?
 
-  def due: () -> [Array[_Work], Array[_Work]]
+  def due: () -> [Array[Due], Array[Due]]
 
   def run: (_Work work) -> void
 

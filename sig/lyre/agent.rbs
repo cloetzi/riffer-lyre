@@ -27,6 +27,9 @@ class Lyre::Agent
   def channels: () -> Array[Lyre::Config::Channel]
 
   def episodes: () -> Lyre::Config::Episodes
+
+  def jobs: () -> Array[Lyre::Schedule::Job]
+
   def env: () -> Hash[String, String]
 
   def mcp: () -> Lyre::Extensions::Mcp::Offer

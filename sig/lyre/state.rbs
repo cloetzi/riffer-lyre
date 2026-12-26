@@ -27,6 +27,8 @@ class Lyre::State
     clock: ^() -> Time
   ) -> Lyre::State::Conversations
 
+  def last_runs: () -> Lyre::State::LastRuns
+
   def journal: (String channel) -> Lyre::State::Journal
 
   def learned: (clock: ^() -> Time) -> Lyre::State::Learned

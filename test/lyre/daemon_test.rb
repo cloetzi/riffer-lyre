@@ -21,33 +21,42 @@ describe Lyre::Daemon do
     router
   end
 
-  def background
-    background = Object.new
+  def worker(name)
+    worker = Object.new
     recorded = events
-    background.define_singleton_method(:start) { |**| recorded << %i[background start] }
-    background.define_singleton_method(:close) { recorded << %i[background close] }
-    background
+    worker.define_singleton_method(:start) { |**| recorded << [name, :start] }
+    worker.define_singleton_method(:close) { recorded << [name, :close] }
+    worker
   end
+
+  def run_daemon(*routers) = Lyre::Daemon.run(routers, worker(:background), worker(:jobs), stopping:)
 
   def recorded = Array.new(events.size) { events.pop }
 
   describe ".run" do
     it "closes everything when a channel can't connect" do
       begin
-        Lyre::Daemon.run([router(:matrix, problem: "matrix: no answer")], background, stopping:)
+        run_daemon(router(:matrix, problem: "matrix: no answer"))
       rescue Lyre::Invalid => e
         events << e.message
       end
 
       assert_equal(
-        [%i[matrix start], %i[matrix stop], %i[background close], %i[matrix close], "matrix: no answer"],
+        [
+          %i[matrix start],
+          %i[matrix stop],
+          %i[jobs close],
+          %i[background close],
+          %i[matrix close],
+          "matrix: no answer"
+        ],
         recorded
       )
     end
 
     it "returns the problem of a channel that breaks down" do
       matrix = router(:matrix)
-      running = Thread.new { Lyre::Daemon.run([matrix], background, stopping:) }
+      running = Thread.new { run_daemon(matrix) }
       events.pop(timeout: 10)
       sleep(0.01) until running.stop?
       matrix.break_down("matrix: gone")
@@ -55,14 +64,14 @@ describe Lyre::Daemon do
       assert_equal("matrix: gone", running.value)
     end
 
-    it "stops all channels, then the background work, and only then closes the channels" do
+    it "stops all channels, then the jobs and the background work, and only then closes the channels" do
       stopping << nil
-      Lyre::Daemon.run([router(:matrix), router(:signal)], background, stopping:)
+      run_daemon(router(:matrix), router(:signal))
 
       steps = %i[matrix signal].product([:start]) +
-        [%i[background start]] +
+        [%i[background start], %i[jobs start]] +
         %i[matrix signal].product([:stop]) +
-        [%i[background close]] +
+        [%i[jobs close], %i[background close]] +
         %i[matrix signal].product([:close])
 
       assert_equal(steps, recorded)

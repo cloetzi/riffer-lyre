@@ -128,15 +128,27 @@ describe Lyre::State::Transcript do
   end
 
   describe ".last_at" do
-    it "is the time of the last message, whatever Lyre noted since" do
+    it "is the time of the owner's last message, whatever Lyre, the model or a job said since" do
       episode = Lyre::State::Episode.new(id: "a", conversation: "room", previous: nil, fingerprint: nil, recorded_at:)
       line = Lyre::State::Line.new(text: "Stopped.", recorded_at: "2026-01-03T00:00:00.000Z")
-      message = entry({role: "user"}, recorded_at: "2026-01-02T05:00:00.000Z")
+      message = entry({role: "user", source: "owner"}, recorded_at: "2026-01-02T05:00:00.000Z")
+      later = %w[model job].map { |source|
+        entry({role: "assistant", source:}, recorded_at: "2026-01-02T06:00:00.000Z")
+      }
 
       assert_equal(
         [Time.utc(2026, 1, 2, 3, 4, 5), Time.utc(2026, 1, 2, 5)],
-        [[episode, line], [episode, message, line]].map { |entries| Lyre::State::Transcript.last_at(entries) }
+        [[episode, line], [episode, message, *later, line]].map { |entries| Lyre::State::Transcript.last_at(entries) }
       )
+    end
+  end
+
+  describe ".last_at with carried messages" do
+    it "is the time that the episode began, because they are older" do
+      episode = Lyre::State::Episode.new(id: "a", conversation: "room", previous: nil, fingerprint: nil, recorded_at:)
+      carried = entry({role: "user", source: "owner", carried: true}, recorded_at: "2026-01-01T05:00:00.000Z")
+
+      assert_equal(Time.utc(2026, 1, 2, 3, 4, 5), Lyre::State::Transcript.last_at([episode, carried]))
     end
   end
 

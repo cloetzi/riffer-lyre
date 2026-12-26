@@ -1,0 +1,29 @@
+class Lyre::Daemon::QuietRun
+  @job: Lyre::Schedule::Job
+  @last_runs: Lyre::State::LastRuns
+  @router: Lyre::Daemon::Router
+  @turn: Lyre::SideTurn
+  @at: Time
+  @log: ^(String) -> void
+
+  attr_reader id: String
+
+  def initialize: (
+    Lyre::Schedule::Job job,
+    Lyre::State::LastRuns last_runs,
+    Lyre::Daemon::Router router,
+    Lyre::SideTurn turn,
+    at: Time,
+    log: ^(String) -> void
+  ) -> void
+
+  def run: () -> void
+
+  def cancel: () -> void
+
+  def give_up: () -> void
+
+  private
+
+  def note: (String what) -> void
+end

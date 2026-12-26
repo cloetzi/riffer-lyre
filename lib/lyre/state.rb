@@ -97,6 +97,8 @@ class Lyre::State
     Lyre::State::Conversations.new(@sessions, settings:, fingerprint:, clock:)
   end
 
+  def last_runs = Lyre::State::LastRuns.new(File.join(@runtime, "last-run.json"), @writes)
+
   def journal(channel)
     Lyre::State::Journal.new(File.join(runtime_folder("journals"), "#{channel}.jsonl"), @writes)
   end

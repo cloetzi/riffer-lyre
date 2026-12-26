@@ -12,7 +12,7 @@ describe Lyre::Daemon::RoomOutput do
   let(:outbox) {
     Lyre::Daemon::Outbox.new(channel, journal, room: "!home", log: -> (_line) { }, broken: -> (_problem) { })
   }
-  let(:output) { Lyre::Daemon::RoomOutput.new(channel, journal, outbox, room: "!home", id: "$1") }
+  let(:output) { build_output }
 
   before do
     journal.receive(
@@ -31,6 +31,10 @@ describe Lyre::Daemon::RoomOutput do
   after do
     outbox.close
     FileUtils.remove_entry(dir)
+  end
+
+  def build_output(only_answer: false)
+    Lyre::Daemon::RoomOutput.new(channel, journal, outbox, room: "!home", id: "$1", only_answer:)
   end
 
   def entry = journal.entries.first
@@ -103,6 +107,18 @@ describe Lyre::Daemon::RoomOutput do
   end
 
   describe "#end_answer" do
+    it "sends nothing else for a job, and not even that when there is nothing to say" do
+      output = build_output(only_answer: true)
+      output.text("Let me look.")
+      output.end_text
+      ["Rain at noon.", "NOTHING"].each do |answer|
+        output.text(answer)
+        output.end_answer
+      end
+
+      assert_equal([["!home", "Rain at noon."]], sent)
+    end
+
     it "sends the text and notes that it is the last one" do
       output.text("It is noon.")
       output.end_answer

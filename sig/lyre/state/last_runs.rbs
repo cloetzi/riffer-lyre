@@ -1,0 +1,43 @@
+class Lyre::State::LastRuns
+  class Told < Data
+    attr_reader text: String
+    attr_reader at: Time
+
+    def self.new: (text: String, at: Time) -> instance
+  end
+
+  class Run < Data
+    attr_reader at: Time
+    attr_reader told: Told?
+
+    def self.new: (at: Time, told: Told?) -> instance
+    def with: (?at: Time, ?told: Told?) -> instance
+  end
+
+  @path: String
+  @writes: Lyre::State::WriteLock
+  @mutex: Thread::Mutex
+  @runs: Hash[String, Run]
+
+  def initialize: (String path, Lyre::State::WriteLock writes) -> void
+
+  def watch: (Array[String] names, Time now) -> void
+
+  def last_at: (String name) -> Time
+
+  def last_told: (String name) -> Told?
+
+  def start: (String name, Time now) -> void
+
+  def tell: (String name, String text, Time now) -> void
+
+  private
+
+  def change: (String name) { (Run run) -> Run } -> void
+
+  def read: (String path) -> Hash[String, Run]
+
+  def save: (Hash[String, Run] runs) -> void
+
+  def timestamp: (Time time) -> String
+end

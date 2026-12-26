@@ -1,0 +1,22 @@
+class Lyre::SideTurn
+  @agent: Lyre::Agent
+  @clock: ^() -> Time
+  @on_turn: ^(Array[Riffer::Messages::Base], Symbol?, Float) -> void
+  @carried: ^(String room) -> Array[Riffer::Rig::Stores::MessageEntry]
+  @cancelled: bool
+  @runtime: Riffer::Rig::Runtime?
+
+  def initialize: (
+    Lyre::Agent agent,
+    clock: ^() -> Time,
+    on_turn: ^(Array[Riffer::Messages::Base] messages, Symbol? stop_reason, Float seconds) -> void
+  ) { (String room) -> Array[Riffer::Rig::Stores::MessageEntry] } -> void
+
+  def call: (String room, String text) -> [Symbol?, String?]
+
+  def cancel: () -> void
+
+  private
+
+  def build_runtime: (String room) { (Riffer::Messages::Base message) -> void } -> Riffer::Rig::Runtime
+end

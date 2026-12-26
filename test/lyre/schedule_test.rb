@@ -139,4 +139,30 @@ describe Lyre::Schedule do
       )
     end
   end
+
+  describe ".due?" do
+    def due?(last_at, now, timezone: "UTC") = Lyre::Schedule.due?(job("30 7 * * *", timezone), last_at:, now:)
+
+    it "is false when the machine doesn't know the time zone" do
+      refute(due?(Time.utc(2026, 12, 25, 7, 30), Time.utc(2026, 12, 26, 7, 30), timezone: "Mars/Olympus"))
+    end
+
+    it "is false until the time has come" do
+      refute(due?(Time.utc(2026, 12, 25, 7, 30), Time.utc(2026, 12, 26, 7, 29, 59)))
+    end
+
+    it "is false once the job ran" do
+      refute(due?(Time.utc(2026, 12, 26, 7, 30, 1), Time.utc(2026, 12, 26, 7, 30, 2)))
+    end
+
+    it "is false when the missed time is longer ago than the job catches up" do
+      refute(due?(Time.utc(2026, 12, 20), Time.utc(2026, 12, 26, 8, 30, 1)))
+    end
+
+    it "is true from the time on, as long as the job catches up" do
+      times = [Time.utc(2026, 12, 26, 7, 30), Time.utc(2026, 12, 26, 8, 29, 59)]
+
+      assert_equal([true, true], times.map { |now| due?(Time.utc(2026, 12, 20), now) })
+    end
+  end
 end

@@ -1,0 +1,10 @@
+class Lyre::Schedule::Timetable
+  @jobs: Array[Lyre::Schedule::Job]
+  @last_runs: Lyre::State::LastRuns
+
+  def initialize: (Array[Lyre::Schedule::Job] jobs, Lyre::State::LastRuns last_runs) -> void
+
+  def due: (Time now) -> Array[Lyre::Schedule::Job]
+
+  def next_at: (Time now) -> Time?
+end

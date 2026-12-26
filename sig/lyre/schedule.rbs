@@ -48,6 +48,8 @@ module Lyre::Schedule
 
   def next_run: (Job job, after: Time) -> Time?
 
+  def due?: (Job job, last_at: Time, now: Time) -> bool
+
   private
 
   def entry_problems: (json entry, Integer index, Array[String] channels) -> Array[String]

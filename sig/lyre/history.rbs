@@ -6,7 +6,6 @@ module Lyre::History
   ANSWERING: Array[String]
   ASKING: Array[String]
   SAID: Array[String]
-  OPENING: Array[String]
 
   def last_said: (Array[Lyre::State::Entries::entry] entries, Integer count) -> Array[Riffer::Rig::Stores::MessageEntry]
 
@@ -16,11 +15,19 @@ module Lyre::History
 
   private
 
+  def without_silent_runs: (Array[Lyre::State::Entries::entry] entries) -> Array[Lyre::State::Entries::entry]
+
+  def asks?: (Lyre::State::Entries::entry entry, ?String? source) -> bool
+
+  def silent?: (Lyre::State::Entries::entry entry) -> bool
+
   def carried: (Lyre::State::Entries::entry entry) -> Riffer::Rig::Stores::MessageEntry?
 
   def said: (Hash[Symbol, untyped] saved, String? recorded_at) -> Riffer::Rig::Stores::MessageEntry?
 
   def copy: (Hash[Symbol, untyped] message, String? recorded_at) -> Riffer::Rig::Stores::MessageEntry
+
+  def text_of: (Hash[Symbol, untyped] message) -> String
 
   def source_of: (Riffer::Rig::Stores::MessageEntry entry) -> String
 end

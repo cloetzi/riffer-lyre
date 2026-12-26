@@ -326,6 +326,17 @@ describe Lyre::Daemon::Router do
     end
   end
 
+  describe "#last_room" do
+    it "is the room that the owner wrote in last, also after a restart" do
+      router = start
+      before = router.last_room
+      say("One", room: "!work")
+      restart
+
+      assert_equal([nil, "!work", "!work"], [before, router.last_room, @restarted.last_room])
+    end
+  end
+
   describe "#stop" do
     it "stops the channel" do
       start.stop

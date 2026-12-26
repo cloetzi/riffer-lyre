@@ -45,7 +45,7 @@ module Lyre::State::Transcript
     times = entries.filter_map do |entry|
       case entry
       when Riffer::Rig::Stores::MessageEntry
-        entry.recorded_at unless entry.message[:job]
+        entry.recorded_at if entry.message[:source] == "owner" && !entry.message[:carried]
       when Lyre::State::Episode
         entry.recorded_at
       end

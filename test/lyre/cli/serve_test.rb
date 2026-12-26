@@ -195,6 +195,40 @@ describe Lyre::CLI::Serve do
       assert_equal(["quiet"], SavedEpisode.closings(sessions))
     end
 
+    it "runs the jobs that are due, in the chat and beside it" do
+      serve do
+        channel.say("Hello?")
+        channel.take(1)
+      end
+
+      jobs = [false, true].map do |quiet|
+        {
+          "name" => quiet ? "check" : "brief",
+          "cron" => "* * * * *",
+          "prompt" => "News?",
+          "channel" => "matrix",
+          "quiet" => quiet
+        }
+      end
+
+      profile.write("schedule.yml", JSON.generate(jobs))
+      path = File.join(state_dir, "runtime/last-run.json")
+      last_runs = Lyre::State::LastRuns.new(path, Lyre::State::WriteLock.new(state_dir))
+      last_runs.watch(%w[brief check], Time.now - 120)
+      ScriptedProvider.answer_with(*Array.new(20) { {content: "Rain."} })
+      restarted = FakeChannel.new
+      running = Thread.new { call(channel: restarted) }
+      restarted.wait_until_started
+      sent = restarted.take(2)
+      Process.kill("TERM", Process.pid)
+      running.value
+
+      assert_equal(
+        [[["!home", "Rain."]] * 2, "Rain."],
+        [sent, Lyre::State::LastRuns.new(path, Lyre::State::WriteLock.new(state_dir)).last_told("check")&.text]
+      )
+    end
+
     it "logs a turn with its profile and channel" do
       serve do
         channel.say("Hello?")

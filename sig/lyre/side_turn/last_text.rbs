@@ -1,0 +1,9 @@
+class Lyre::SideTurn::LastText
+  include Lyre::Turn::_Output
+
+  @text: String
+
+  attr_reader answer: String?
+
+  def initialize: () -> void
+end

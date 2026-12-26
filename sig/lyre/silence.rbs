@@ -1,0 +1,5 @@
+module Lyre::Silence
+  ANSWER: Regexp
+
+  def self.kept?: (String text) -> bool
+end

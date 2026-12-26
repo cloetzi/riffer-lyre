@@ -78,8 +78,9 @@ describe Lyre::State::Episodes do
       assert_nil(episodes.over)
     end
 
-    it "is quiet after the quiet hours, whatever Lyre noted since" do
+    it "is quiet after the quiet hours, whatever Lyre noted or a job asked since" do
       later(4)
+      episodes.save(Riffer::Messages::User.new("Brief"), OwnerPrompt.build("Brief", source: "job"))
       episodes.note("I was away.")
 
       assert_equal("quiet", episodes.over)
