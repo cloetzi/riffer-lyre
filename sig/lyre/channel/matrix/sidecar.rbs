@@ -1,0 +1,27 @@
+class Lyre::Channel::Matrix::Sidecar
+  PROGRAM: String
+  ENVIRONMENT: Array[String]
+  CLOSE_SECONDS: Integer
+  OWNER_ONLY: Integer
+
+  @input: IO
+  @output: IO
+  @process: Process::Waiter
+  @mutex: Thread::Mutex
+
+  def self.start: (
+    String mode,
+    Lyre::Config::Channel settings,
+    folder: String,
+    env: Hash[String, String],
+    ?program: String
+  ) -> Lyre::Channel::Matrix::Sidecar
+
+  def initialize: (String program, Hash[String, String] env) -> void
+
+  def write: (Hash[String, String | Integer | bool | Array[String]] command) -> void
+
+  def each_event: () { (Hash[String, untyped] event) -> void } -> void
+
+  def close: (?seconds: Integer | Float) -> Process::Status
+end

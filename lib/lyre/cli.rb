@@ -8,6 +8,7 @@ module Lyre::CLI
            lyre config PROFILE_DIR
            lyre ask [--dev] PROFILE_DIR QUESTION
            lyre chat [--dev] --state DIR PROFILE_DIR
+           lyre login --state DIR PROFILE_DIR
            lyre serve [--dev] --state DIR PROFILE_DIR
   TEXT
 
@@ -27,9 +28,23 @@ module Lyre::CLI
         Lyre::CLI::Chat.call(profile, state_dir, dev:, input:, out:, err:, env:)
       end
 
+    when "login"
+      with_state_dir("login", rest, err) do |profile, state_dir, _dev|
+        start_sidecar = Lyre::CLI::Login::START_SIDECAR
+        Lyre::CLI::Login.call(profile, state_dir, start_sidecar:, input:, out:, err:, env:)
+      end
+
     when "serve"
       with_state_dir("serve", rest, err) do |profile, state_dir, dev|
-        Lyre::CLI::Serve.call(profile, state_dir, channels: {}, dev:, out:, err:, env:)
+        Lyre::CLI::Serve.call(
+          profile,
+          state_dir,
+          open_channel: Lyre::CLI::Serve::OPEN_CHANNEL,
+          dev:,
+          out:,
+          err:,
+          env:
+        )
       end
     else
       refuse("unknown command #{command.inspect}", err)

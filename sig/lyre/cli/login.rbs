@@ -1,0 +1,44 @@
+class Lyre::CLI::Login
+  type start_sidecar = ^(
+    String mode,
+    Lyre::Config::Channel settings,
+    String folder,
+    Hash[String, String] env
+  ) -> Lyre::Channel::Matrix::Sidecar
+
+  START_SIDECAR: start_sidecar
+
+  @channel: Lyre::Config::Channel
+  @sidecar: Lyre::Channel::Matrix::Sidecar
+  @input: IO
+  @out: IO
+
+  def self.call: (
+    Lyre::Profile profile,
+    String state_dir,
+    start_sidecar: start_sidecar,
+    input: IO,
+    out: IO,
+    err: IO,
+    env: Hash[String, String]
+  ) -> Integer
+
+  def initialize: (
+    Lyre::Config::Channel channel,
+    Lyre::Channel::Matrix::Sidecar sidecar,
+    input: IO,
+    out: IO
+  ) -> void
+
+  def run: () -> void
+
+  private
+
+  def follow: (Hash[String, untyped] event) -> void
+
+  def ask_password: () -> String
+
+  def ask_to_verify: (String user) -> void
+
+  def same?: (Array[Hash[String, String]] emoji) -> bool
+end

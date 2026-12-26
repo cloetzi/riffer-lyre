@@ -32,6 +32,8 @@ module Lyre::Config::Schema
   HEADER_NAME: Regexp
   HTTP_SCHEME: Regexp
   PLAIN_HTTP_SCHEME: Regexp
+  HOMESERVER: Regexp
+  MATRIX_USER: Regexp
   REASONING_LEVELS: Array[String]
 
   EXTENSIONS: Array[String]
@@ -54,13 +56,19 @@ module Lyre::Config::Schema
   SERVER_NAME_CHECK: ^(String) -> String?
   PROVIDER_NAME_CHECK: ^(String) -> String?
   MODEL_PROVIDER_CHECK: ^(Hash[String, json]) -> Array[[String, String]]
+  HOMESERVER_CHECK: ^(json) -> String?
+  MATRIX_USER_CHECK: ^(json) -> String?
+  MATRIX_USERS_CHECK: ^(json) -> String?
   HTTP_CHECK: ^(Hash[String, json]) -> Array[[String, String]]
+  HOMESERVER_HTTP_CHECK: ^(Hash[String, json]) -> Array[[String, String]]
 
   SCHEMA: Branch
 
   def check: (Hash[String, json] settings, Hash[String, String] sources) -> Array[String]
 
   private
+
+  def plain_http_problems: (String key, Hash[String, json] entry) -> Array[[String, String]]
 
   def http_url?: (String value) -> bool
 

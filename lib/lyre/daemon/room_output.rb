@@ -7,6 +7,13 @@ class Lyre::Daemon::RoomOutput
     @text = +""
   end
 
+  def during_turn
+    @channel.show_typing(@room, true)
+    yield
+  ensure
+    @channel.show_typing(@room, false)
+  end
+
   def text(piece)
     @text << piece
   end

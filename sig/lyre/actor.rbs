@@ -1,4 +1,10 @@
 class Lyre::Actor
+  interface _Output
+    include Lyre::Turn::_Output
+
+    def during_turn: () { () -> Symbol? } -> Symbol?
+  end
+
   class Dropped < Data
     attr_reader reason: String
     attr_reader lost: Integer
@@ -13,7 +19,7 @@ class Lyre::Actor
   CANCEL_SECONDS: Integer
 
   @conversation: Lyre::Conversation
-  @output: Lyre::Turn::_Output
+  @output: _Output
   @log: ^(String) -> void
   @idle_seconds: Integer | Float
   @close_seconds: Integer | Float
@@ -29,7 +35,7 @@ class Lyre::Actor
 
   def initialize: (
     Lyre::Conversation conversation,
-    output: Lyre::Turn::_Output,
+    output: _Output,
     log: ^(String) -> void,
     ?idle_seconds: Integer | Float,
     ?close_seconds: Integer | Float,

@@ -129,7 +129,9 @@ class Lyre::Actor
     @failed = nil
     # @type var stop_reason: Symbol?
     stop_reason = nil
-    error = failure_of { stop_reason = @conversation.turn(message, @output, stopped: -> { @stopped }) }
+    error = failure_of {
+      @output.during_turn { stop_reason = @conversation.turn(message, @output, stopped: -> { @stopped }) }
+    }
     if error
       recover(error, message)
     elsif !%i[completed cancelled].include?(stop_reason)

@@ -34,6 +34,8 @@ module Lyre::Config::Schema
   HEADER_NAME = /\A[A-Za-z0-9!#$%&'*+.^_`|~-]+\z/
   HTTP_SCHEME = %r{\Ahttps?://}i
   PLAIN_HTTP_SCHEME = %r{\Ahttp://}i
+  HOMESERVER = %r{\Ahttps?://[^/?\#@$\s]+/?\z}i
+  MATRIX_USER = /\A@[^:\s]+:\S+\z/
   REASONING_LEVELS = %w[off low medium high xhigh max].freeze
 
   EXTENSIONS = %w[mcp persona skills].freeze
@@ -122,12 +124,22 @@ module Lyre::Config::Schema
     [["model", "names an unknown provider \"#{provider}\""]]
   end
 
-  HTTP_CHECK = lambda do |entry|
-    url = entry["url"]
-    next [] unless url.is_a?(String) && url.match?(PLAIN_HTTP_SCHEME) && entry["insecure_http"] != true
-
-    [["url", "must use \"https://\" or set \"insecure_http\": true"]]
+  HOMESERVER_CHECK = lambda do |value|
+    known = value.is_a?(String) && HOMESERVER.match?(value)
+    known ? nil : "must be the address of a homeserver, such as \"https://matrix.example.org\""
   end
+
+  MATRIX_USER_CHECK = lambda do |value|
+    value.is_a?(String) && MATRIX_USER.match?(value) ? nil : "must be a Matrix user, such as \"@name:example.org\""
+  end
+
+  MATRIX_USERS_CHECK = lambda do |value|
+    known = value.is_a?(Array) && value.none?(&MATRIX_USER_CHECK)
+    known ? nil : "must be an array of Matrix users, such as \"@name:example.org\""
+  end
+
+  HTTP_CHECK = -> (entry) { plain_http_problems("url", entry) }
+  HOMESERVER_HTTP_CHECK = -> (entry) { plain_http_problems("homeserver", entry) }
 
   SCHEMA = Branch.new(
     cross_check: MODEL_PROVIDER_CHECK,
@@ -155,7 +167,18 @@ module Lyre::Config::Schema
       ),
       "extensions" => Branch.new(children: {"disabled" => Leaf.new(check: EXTENSIONS_CHECK)}),
       "channels" => Branch.new(
-        children: {"matrix" => Branch.new(children: {"allowed" => Leaf.new(check: STRING_ARRAY_CHECK)})}
+        children: {
+          "matrix" => Branch.new(
+            children: {
+              "homeserver" => Leaf.new(check: HOMESERVER_CHECK, required: true),
+              "insecure_http" => Leaf.new(check: BOOLEAN_CHECK),
+              "user" => Leaf.new(check: MATRIX_USER_CHECK, required: true),
+              "allowed" => Leaf.new(check: MATRIX_USERS_CHECK),
+              "store_key" => Leaf.new(check: KEY_CHECK, required: true)
+            },
+            cross_check: HOMESERVER_HTTP_CHECK
+          )
+        }
       ),
       "mcp" => Branch.new(
         children: {
@@ -192,6 +215,13 @@ module Lyre::Config::Schema
   end
 
   private
+
+  def plain_http_problems(key, entry)
+    url = entry[key]
+    return [] unless url.is_a?(String) && url.match?(PLAIN_HTTP_SCHEME) && entry["insecure_http"] != true
+
+    [[key, "must use \"https://\" or set \"insecure_http\": true"]]
+  end
 
   def http_url?(value)
     return false unless value.match?(HTTP_SCHEME)

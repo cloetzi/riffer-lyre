@@ -1,0 +1,83 @@
+use matrix_sdk::{
+    Client,
+    deserialized_responses::{AlgorithmInfo, EncryptionInfo, TimelineEvent, TimelineEventKind, VerificationState},
+    ruma::{
+        OwnedEventId, OwnedUserId,
+        events::{
+            AnySyncMessageLikeEvent, AnySyncTimelineEvent, SyncMessageLikeEvent,
+            room::message::{MessageType, OriginalSyncRoomMessageEvent, Relation},
+        },
+    },
+};
+
+#[derive(Debug, PartialEq)]
+pub enum Reading {
+    Nothing,
+    Text { sender: OwnedUserId, id: OwnedEventId, sent_at_ms: u64, text: String },
+    Verification { sender: OwnedUserId, id: OwnedEventId },
+    NotText,
+    KeyMissing,
+    Untrusted,
+}
+
+pub async fn read(client: &Client, event: &TimelineEvent) -> Reading {
+    let message = message(event);
+    match (&event.kind, message) {
+        (_, Some(message)) if is_verification(&message) => content(message),
+        (TimelineEventKind::Decrypted(decrypted), Some(message)) => {
+            if verified(client, &decrypted.encryption_info).await { content(message) } else { Reading::Untrusted }
+        }
+        (TimelineEventKind::UnableToDecrypt { utd_info, .. }, _) if utd_info.reason.is_missing_room_key() => {
+            Reading::KeyMissing
+        }
+        (TimelineEventKind::UnableToDecrypt { .. }, _) | (TimelineEventKind::PlainText { .. }, Some(_)) => {
+            Reading::Untrusted
+        }
+        (_, None) => Reading::Nothing,
+    }
+}
+
+fn message(event: &TimelineEvent) -> Option<OriginalSyncRoomMessageEvent> {
+    match event.raw().deserialize().ok()? {
+        AnySyncTimelineEvent::MessageLike(AnySyncMessageLikeEvent::RoomMessage(SyncMessageLikeEvent::Original(
+            message,
+        ))) => Some(message),
+        _ => None,
+    }
+}
+
+fn is_verification(message: &OriginalSyncRoomMessageEvent) -> bool {
+    matches!(message.content.msgtype, MessageType::VerificationRequest(_))
+}
+
+fn content(message: OriginalSyncRoomMessageEvent) -> Reading {
+    if matches!(message.content.relates_to, Some(Relation::Replacement(_))) {
+        return Reading::Nothing;
+    }
+    let text = match message.content.msgtype {
+        MessageType::Text(text) => text.body,
+        MessageType::Emote(emote) => emote.body,
+        MessageType::Notice(_) => return Reading::Nothing,
+        MessageType::VerificationRequest(_) => {
+            return Reading::Verification { sender: message.sender, id: message.event_id };
+        }
+        _ => return Reading::NotText,
+    };
+    Reading::Text {
+        sender: message.sender,
+        id: message.event_id,
+        sent_at_ms: message.origin_server_ts.get().into(),
+        text,
+    }
+}
+
+async fn verified(client: &Client, info: &EncryptionInfo) -> bool {
+    if info.verification_state == VerificationState::Verified {
+        return true;
+    }
+    let Some(device) = &info.sender_device else { return false };
+    let Ok(Some(device)) = client.encryption().get_device(&info.sender, device).await else { return false };
+    let AlgorithmInfo::MegolmV1AesSha2 { curve25519_key, .. } = &info.algorithm_info else { return false };
+    device.is_verified_with_cross_signing()
+        && device.curve25519_key().is_some_and(|key| key.to_base64() == *curve25519_key)
+}

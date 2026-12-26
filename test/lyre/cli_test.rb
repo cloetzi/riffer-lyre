@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/matrix_settings"
 require "stringio"
 require "support/profile_folder"
 
@@ -9,6 +10,7 @@ describe Lyre::CLI do
   let(:usage) {
     "Usage: lyre check PROFILE_DIR\n       lyre config PROFILE_DIR\n       lyre ask [--dev] PROFILE_DIR QUESTION\n" \
       "       lyre chat [--dev] --state DIR PROFILE_DIR\n" \
+      "       lyre login --state DIR PROFILE_DIR\n" \
       "       lyre serve [--dev] --state DIR PROFILE_DIR\n"
   }
 
@@ -228,13 +230,18 @@ describe Lyre::CLI do
       assert_equal([2, "", "lyre: serve takes one profile folder\n#{usage}"], start("serve", "--state", "state"))
     end
 
-    it "refuses to serve a profile whose channel Lyre does not have yet" do
-      profile = mock_profile("channels" => {"matrix" => {"allowed" => ["@owner"]}})
-      result = Dir.mktmpdir do |root|
-        start("serve", "--dev", "--state", File.join(root, "state"), profile, env: {"MOCK_API_KEY" => "x"})
-      end
+    {"login" => {}, "serve" => {"MOCK_API_KEY" => "x"}}.each do |command, env|
+      it "starts the matrix channel for #{command}" do
+        profile = mock_profile("channels" => {"matrix" => MatrixSettings::WRITTEN})
+        _status, _out, err = Dir.mktmpdir do |root|
+          start(command, "--dev", "--state", File.join(root, "state"), profile, env:)
+        end
 
-      assert_equal([1, "", "channel \"matrix\" is not part of this version of Lyre\n"], result)
+        assert_equal(
+          "channel \"matrix\" is missing environment variables: LYRE_MATRIX_KEY",
+          err.lines(chomp: true).last
+        )
+      end
     end
   end
 end

@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "fileutils"
+require "support/matrix_settings"
 require "support/profile_folder"
 require "tmpdir"
 
@@ -490,8 +491,18 @@ describe Lyre::Config do
       )
     end
 
+    it "returns the variables that hold the key of a channel's store" do
+      profile.write_settings("model" => "mock/model", "channels" => {"matrix" => MatrixSettings::WRITTEN})
+
+      assert_equal(["LYRE_MATRIX_KEY"], check_profile.variables)
+    end
+
     it "returns a note for each channel that nobody may write on" do
-      notes = [{}, {"allowed" => []}, {"allowed" => ["@owner"]}].map do |channel|
+      notes = [
+        MatrixSettings::WRITTEN.except("allowed"),
+        MatrixSettings::WRITTEN.merge("allowed" => []),
+        MatrixSettings::WRITTEN
+      ].map do |channel|
         profile.write_settings("model" => "mock/model", "channels" => {"matrix" => channel})
         check_profile.notes
       end

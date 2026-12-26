@@ -1,4 +1,6 @@
 class Lyre::State
+  @runtime: String
+
   attr_reader sessions: Lyre::State::Sessions
 
   def self.open: [T] (String dir, profile: Lyre::Profile) { (Lyre::State) -> T } -> T
@@ -6,4 +8,10 @@ class Lyre::State
   def self.claim: (String dir, Lyre::Profile profile) -> [Lyre::State, File]
 
   def initialize: (String path) -> void
+
+  def channel_folder: (String name) -> String
+
+  private
+
+  def runtime_folder: (String name) -> String
 end
