@@ -16,7 +16,7 @@ expect() {
 }
 
 run() {
-  "${compose[@]}" run --rm --no-TTY "$@" 2>&1 || echo "exit status $?"
+  { "${compose[@]}" run --rm --no-TTY "$@" 2>&1 || echo "exit status $?"; } | sed '/^$/d'
 }
 
 "${compose[@]}" --progress auto build
