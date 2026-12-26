@@ -8,12 +8,15 @@ class Lyre::Config
   Channel = Data.define(:name, :homeserver, :user, :allowed, :store_key)
   Episodes = Data.define(:idle_hours, :carry_messages)
   Provider = Data.define(:name, :url, :key, :options)
+  Model = Data.define(:role, :name, :reasoning)
   Written = Data.define(:settings, :sources, :extensions, :fingerprint)
   CheckResult = Data.define(:problems, :variables, :notes)
 
   # @type var no_skills: Hash[String, Array[String]]
   no_skills = {}
   WITHOUT_EXTENSIONS = {"persona" => nil, "skills" => no_skills}.freeze
+  CHAT = "chat"
+
   DEFAULT_MAX_STEPS = 50
   DEFAULT_IDLE_HOURS = 4
   DEFAULT_CARRY_MESSAGES = 6
@@ -68,9 +71,17 @@ class Lyre::Config
     freeze
   end
 
-  def model = @written.settings.fetch("model")
+  def models = [CHAT, *Lyre::Config::Schema::ROLES].map { |role| model(role) }
 
-  def reasoning = @written.settings["reasoning"]
+  def model(role)
+    settings = @written.settings
+    own = settings.dig("models", role) || {}
+    Model.new(
+      role: role,
+      name: own.fetch("model") { settings.fetch("model") },
+      reasoning: own.fetch("reasoning") { settings["reasoning"] }
+    )
+  end
 
   def max_steps = @written.settings.fetch("max_steps", DEFAULT_MAX_STEPS)
 

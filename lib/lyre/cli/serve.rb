@@ -26,7 +26,8 @@ module Lyre::CLI::Serve
             out,
             profile: profile.name,
             fingerprint: agent.fingerprint,
-            channel: settings.name
+            channel: settings.name,
+            model: agent.model(Lyre::Config::CHAT)
           )
           build_router(agent, state, settings, channel, turn_log, log:)
         end

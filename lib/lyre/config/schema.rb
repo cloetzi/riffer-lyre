@@ -38,6 +38,7 @@ module Lyre::Config::Schema
   MATRIX_USER = /\A@[^:\s]+:\S+\z/
   REASONING_LEVELS = %w[off low medium high xhigh max].freeze
 
+  ROLES = %w[review].freeze
   RESERVED_OPTIONS = %w[model messages tools stream stream_options].freeze
 
   STRING_ARRAY_CHECK = lambda do |value|
@@ -112,15 +113,16 @@ module Lyre::Config::Schema
   end
 
   MODEL_PROVIDER_CHECK = lambda do |settings|
-    model = settings["model"]
-    next [] unless model.is_a?(String) && MODEL.match?(model)
-
-    provider = model.split("/").fetch(0)
     providers = settings["providers"]
-    next [] if providers.is_a?(Hash) && providers.key?(provider)
-    next [] if Riffer::Providers::Repository.find(provider)
+    named_models(settings).filter_map do |key, model|
+      next unless model.is_a?(String) && MODEL.match?(model)
 
-    [["model", "names an unknown provider \"#{provider}\""]]
+      provider = model.split("/").fetch(0)
+      next if providers.is_a?(Hash) && providers.key?(provider)
+      next if Riffer::Providers::Repository.find(provider)
+
+      [key, "names an unknown provider \"#{provider}\""]
+    end
   end
 
   HOMESERVER_CHECK = lambda do |value|
@@ -140,11 +142,16 @@ module Lyre::Config::Schema
   HTTP_CHECK = -> (entry) { plain_http_problems("url", entry) }
   HOMESERVER_HTTP_CHECK = -> (entry) { plain_http_problems("homeserver", entry) }
 
+  ROLE = Branch.new(
+    children: {"model" => Leaf.new(check: MODEL_CHECK), "reasoning" => Leaf.new(check: REASONING_CHECK)}
+  )
+
   SCHEMA = Branch.new(
     cross_check: MODEL_PROVIDER_CHECK,
     children: {
       "model" => Leaf.new(check: MODEL_CHECK, required: true),
       "reasoning" => Leaf.new(check: REASONING_CHECK),
+      "models" => Branch.new(children: ROLES.to_h { |role| [role, ROLE] }),
       "max_steps" => Leaf.new(check: POSITIVE_INTEGER_CHECK),
       "episodes" => Branch.new(
         children: {
@@ -214,6 +221,15 @@ module Lyre::Config::Schema
   end
 
   private
+
+  def named_models(settings)
+    # @type var chat: [String, json]
+    chat = ["model", settings["model"]]
+    models = settings["models"]
+    return [chat] unless models.is_a?(Hash)
+
+    [chat, *models.filter_map { |role, own| ["models.#{role}.model", own["model"]] if own.is_a?(Hash) }]
+  end
 
   def plain_http_problems(key, entry)
     url = entry[key]

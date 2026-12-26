@@ -175,11 +175,36 @@ describe Lyre::Config do
     end
 
     it "loads the model from the profile file" do
-      assert_equal("anthropic/claude-sonnet-4-5", load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).model)
+      assert_equal(
+        "anthropic/claude-sonnet-4-5",
+        load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).model("chat").name
+      )
     end
 
     it "loads the reasoning from the shared file" do
-      assert_equal("high", load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).reasoning)
+      assert_equal("high", load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).model("chat").reasoning)
+    end
+
+    it "uses what a role names and the chat's value for the rest" do
+      roles = [{"model" => "mock/big"}, {"reasoning" => "high"}, {}].map do |review|
+        profile.write_settings("model" => "mock/model", "reasoning" => "low", "models" => {"review" => review})
+        Lyre::Config.load(Lyre::Profile.new(profile.path), env: {}).model("review")
+      end
+
+      assert_equal(
+        [["mock/big", "low"], ["mock/model", "high"], ["mock/model", "low"]],
+        roles.map { |model| [model.name, model.reasoning] }
+      )
+    end
+
+    it "gives every role the chat's model when the settings name none" do
+      profile.write_settings("model" => "mock/model")
+      models = Lyre::Config.load(Lyre::Profile.new(profile.path), env: {}).models
+
+      assert_equal(
+        [["chat", "mock/model", nil], ["review", "mock/model", nil]],
+        models.map { |model| [model.role, model.name, model.reasoning] }
+      )
     end
 
     it "loads the step limit" do
@@ -233,7 +258,9 @@ describe Lyre::Config do
     it "works without a shared file" do
       config = load_fixture("no_shared")
 
-      assert_equal(["anthropic/claude-sonnet-4-5", "low", 1], [config.model, config.reasoning, config.servers.size])
+      model = config.model("chat")
+
+      assert_equal(["anthropic/claude-sonnet-4-5", "low", 1], [model.name, model.reasoning, config.servers.size])
     end
 
     it "loads the extensions that are not disabled" do

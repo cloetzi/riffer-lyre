@@ -20,6 +20,8 @@ class Lyre::Agent
 
   def fingerprint: () -> String
 
+  def model: (String role) -> Lyre::Config::Model
+
   def channels: () -> Array[Lyre::Config::Channel]
 
   def episodes: () -> Lyre::Config::Episodes
@@ -31,6 +33,7 @@ class Lyre::Agent
 
   def build_runtime: (
     host: Riffer::Rig::Hosts::_Host,
+    ?role: String,
     ?mcp: Lyre::Extensions::Mcp::Offer,
     ?snapshot: Hash[Symbol, untyped]?
   ) -> Riffer::Rig::Runtime

@@ -6,6 +6,7 @@ class Lyre::Agent
     raise Lyre::Invalid, [Lyre::Config::ReadOnly.problem(writable)] if writable
 
     config = Lyre::Config.load(profile, env:)
+    Lyre::Providers.prepare(config.providers, config.models, env: config.env)
     servers = Lyre::Mcp::Server.connect_all(connections(config), clock:)
     begin
       yield(new(config:, cwd: profile.path, servers:))
@@ -41,6 +42,8 @@ class Lyre::Agent
 
   def fingerprint = @config.fingerprint
 
+  def model(role) = @config.model(role)
+
   def channels = @config.channels
 
   def episodes = @config.episodes
@@ -54,8 +57,16 @@ class Lyre::Agent
     offer.down.values + offer.left_out
   end
 
-  def build_runtime(host:, mcp: self.mcp(), snapshot: nil)
-    Lyre::Runtime.build(@config, cwd: @cwd, extensions: extensions(mcp), host:, env: @config.env, snapshot:)
+  def build_runtime(host:, role: Lyre::Config::CHAT, mcp: self.mcp(), snapshot: nil)
+    Lyre::Runtime.build(
+      model(role),
+      max_steps: @config.max_steps,
+      cwd: @cwd,
+      extensions: extensions(mcp),
+      host:,
+      env: @config.env,
+      snapshot:
+    )
   end
 
   def rebuild_runtime(runtime, mcp:)

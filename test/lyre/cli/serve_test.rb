@@ -192,7 +192,10 @@ describe Lyre::CLI::Serve do
 
       line = JSON.parse(out.string)
 
-      assert_equal(["example", "matrix", 1, "completed"], line.values_at("profile", "channel", "steps", "stop_reason"))
+      assert_equal(
+        ["example", "matrix", "chat", "scripted/model", 1, "completed"],
+        line.values_at("profile", "channel", "role", "model", "steps", "stop_reason")
+      )
     end
 
     it "prints no text, sender or room of a message" do

@@ -110,7 +110,8 @@ describe Lyre::CLI::Ask do
 
     it "returns 130 when Ctrl-C comes before the question is asked" do
       write_settings
-      ScriptedProvider.register { raise Interrupt }
+      providers = [Riffer::Providers::Mock.new]
+      ScriptedProvider.register { providers.shift || raise(Interrupt) }
 
       assert_equal([130, "", fingerprint], ask)
     end

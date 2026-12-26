@@ -36,6 +36,7 @@ module Lyre::Config::Schema
   MATRIX_USER: Regexp
   REASONING_LEVELS: Array[String]
 
+  ROLES: Array[String]
   RESERVED_OPTIONS: Array[String]
 
   STRING_ARRAY_CHECK: ^(json) -> String?
@@ -61,11 +62,14 @@ module Lyre::Config::Schema
   HTTP_CHECK: ^(Hash[String, json]) -> Array[[String, String]]
   HOMESERVER_HTTP_CHECK: ^(Hash[String, json]) -> Array[[String, String]]
 
+  ROLE: Branch
   SCHEMA: Branch
 
   def check: (Hash[String, json] settings, Hash[String, String] sources) -> Array[String]
 
   private
+
+  def named_models: (Hash[String, json] settings) -> Array[[String, json]]
 
   def plain_http_problems: (String key, Hash[String, json] entry) -> Array[[String, String]]
 

@@ -66,6 +66,18 @@ An option replaces a field of the same name that Lyre sends, such as `reasoning_
 
 Conversations only go where the settings say. Lyre refuses to start when a variable such as `OPENAI_BASE_URL` or `OPENAI_CUSTOM_HEADERS` is set.
 
+### Use another model for a job
+
+`models` names a model for a job of its own. What a job leaves out is the same as in the chat, and a job never falls back to another model when its own is down:
+
+```json
+"models": { "review": { "model": "local/qwen3:30b", "reasoning": "high" } }
+```
+
+The only job is `review`, for looking back at a finished conversation. Lyre checks its model and key at the start, but doesn't run it yet.
+
+### Decide when a chat starts afresh
+
 `episodes` says when a long chat starts afresh behind the scenes, so that the model never gets all of it: after `idle_hours` of quiet (4 unless set), or when it no longer fits the model. The model then sees the last `carry_messages` messages (6 unless set) of what was said before. Every message stays saved. `lyre ask` doesn't use this setting, because it saves nothing.
 
 ```json
@@ -93,7 +105,7 @@ The command needs no network and no secrets, so it can run in CI on every pull r
 
 | Part                | What must hold                                                                                                                                                 |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Both settings files | Each is a JSON object with known keys, valid values and no secrets, and the model's provider and disabled extensions exist                                     |
+| Both settings files | Each is a JSON object with known keys, valid values and no secrets, and the models' providers and disabled extensions exist                                    |
 | `AGENTS.md`         | It is a readable UTF-8 file, unless the `persona` extension is disabled                                                                                        |
 | `skills`            | Every `SKILL.md` is readable, has front matter with a valid name and description, and is in a folder with that name, unless the `skills` extension is disabled |
 
@@ -264,7 +276,7 @@ On TERM or Ctrl-C it takes no more messages and gives running answers 20 seconds
 After each turn, one line of JSON goes to the standard output. It never holds the text of a message, a tool's arguments, a sender or a secret:
 
 ```json
-{"profile":"example","fingerprint":"a6ec…","channel":"matrix","steps":2,"tools":["calendar__list_events"],"tokens":{"input_tokens":5120,"output_tokens":96},"seconds":3.4,"stop_reason":"completed"}
+{"profile":"example","fingerprint":"a6ec…","channel":"matrix","role":"chat","model":"anthropic/claude-sonnet-5-6","steps":2,"tools":["calendar__list_events"],"tokens":{"input_tokens":5120,"output_tokens":96},"seconds":3.4,"stop_reason":"completed"}
 ```
 
 `tokens` is `null` when the provider doesn't report them. `stop_reason` is `failed` when the turn ended in an error. Everything else goes to the error output.

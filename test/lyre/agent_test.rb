@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/chat_endpoint"
 require "support/conversation_folder"
 require "support/mcp_test_server"
 require "support/profile_folder"
@@ -61,6 +62,14 @@ describe Lyre::Agent do
 
       assert_raises_with_message(Lyre::Invalid, Lyre::Config::ReadOnly.problem(profile.path)) do
         open_agent(allow_writable: false) { :opened }
+      end
+    end
+
+    it "refuses a missing key of a role's provider" do
+      write_settings("models" => {"review" => {"model" => "mock/big"}})
+
+      assert_raises_with_message(Lyre::Invalid, "model provider \"mock\" has no api_key in the environment") do
+        open_agent { :opened }
       end
     end
 
@@ -161,6 +170,49 @@ describe Lyre::Agent do
       profile.write_skill("weekly-plan", description: "Plans a week")
 
       assert_includes(text_sent, "Plans a week")
+    end
+
+    it "answers with the model of the role, and with the chat's beside it" do
+      endpoints = %w[Small. Big.].map { |text| ChatEndpoint.new(*[ChatEndpoint.text(text)] * 2) }
+      small, big = endpoints.map { |endpoint| {"url" => endpoint.url, "insecure_http" => true} }
+      write_settings(
+        "model" => "small/a",
+        "reasoning" => "low",
+        "models" => {"review" => {"model" => "big/b", "reasoning" => "high"}},
+        "providers" => {"small" => small, "big" => big}
+      )
+      answers = open_agent do |agent|
+        runtimes = [build_runtime(agent), build_runtime(agent, role: "review")]
+        Array.new(2) { runtimes.map { |runtime| runtime.ask("Hello?").content } }
+      end
+
+      sent = endpoints.map { |endpoint| endpoint.requests.last.body.values_at("model", "reasoning_effort") }
+
+      assert_equal([[%w[Small. Big.]] * 2, [%w[a low], %w[b high]]], [answers, sent])
+    ensure
+      endpoints.each(&:stop)
+      %w[small big].each { |name| Riffer::Providers::Repository.unregister(name) }
+    end
+
+    it "sends the options of a provider and the results of tools" do
+      server = run_server
+      endpoint = ChatEndpoint.new(ChatEndpoint.tool_call("greeter__greet"), ChatEndpoint.text("Greeted."))
+      local = {"url" => endpoint.url, "insecure_http" => true, "options" => {"top_k" => 20}}
+      write_settings({"greeter" => server.url}, "model" => "local/qwen", "providers" => {"local" => local})
+      answer = open_agent { |agent| build_runtime(agent).ask("Greet me.").content }
+      bodies = endpoint.requests.map(&:body)
+
+      assert_equal(
+        ["Greeted.", [20, 20], %w[tool call_1]],
+        [
+          answer,
+          bodies.map { |body| body.fetch("top_k") },
+          bodies.last.fetch("messages").last.values_at("role", "tool_call_id")
+        ]
+      )
+    ensure
+      endpoint.stop
+      Riffer::Providers::Repository.unregister("local")
     end
 
     it "keeps the skills from before an edit" do

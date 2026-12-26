@@ -3,11 +3,12 @@
 require "json"
 
 class Lyre::Daemon::TurnLog
-  def initialize(out, profile:, fingerprint:, channel:)
+  def initialize(out, profile:, fingerprint:, channel:, model:)
     @out = out
     @profile = profile
     @fingerprint = fingerprint
     @channel = channel
+    @model = model
   end
 
   def write(messages, stop_reason, seconds)
@@ -15,6 +16,8 @@ class Lyre::Daemon::TurnLog
       profile: @profile,
       fingerprint: @fingerprint,
       channel: @channel,
+      role: @model.role,
+      model: @model.name,
       steps: messages.count { |message| message.is_a?(Riffer::Messages::Assistant) },
       tools: known_tools(messages),
       tokens: tokens(messages),
