@@ -3,9 +3,11 @@ module Lyre::State::Entries
 end
 
 module Lyre::State::Entries
-  def dump: (Riffer::Rig::Stores::entry entry) -> Hash[Symbol, untyped]
+  type entry = Riffer::Rig::Stores::entry | Lyre::State::Episode
 
-  def load: (Hash[Symbol, untyped] saved, updated: Time) -> Riffer::Rig::Stores::entry
+  def dump: (entry entry) -> Hash[Symbol, untyped]
+
+  def load: (Hash[Symbol, untyped] saved, updated: Time) -> entry
 
   private
 

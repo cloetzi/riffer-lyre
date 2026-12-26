@@ -108,6 +108,14 @@ describe Lyre::Agent do
     end
   end
 
+  describe "#episodes" do
+    it "is what the profile says about episodes" do
+      write_settings({}, "episodes" => {"idle_hours" => 8})
+
+      assert_equal(8, open_agent(&:episodes).idle_hours)
+    end
+  end
+
   describe "#missing" do
     it "is empty when every server and tool can be used" do
       write_settings

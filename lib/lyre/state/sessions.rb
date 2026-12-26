@@ -28,9 +28,16 @@ class Lyre::State::Sessions
   end
 
   def list(cwd: nil)
-    paths = Dir.children(@dir).sort.map { |name| File.join(@dir, name) }
     headers = paths.filter_map { |path| header_of(path) }
     cwd ? headers.select { |header| header.cwd == cwd } : headers
+  end
+
+  def latest_episode(conversation)
+    episodes = paths
+      .filter_map { |path| episode_of(path) }
+      .select { |episode| episode.conversation == conversation }
+    followed = episodes.map(&:previous)
+    episodes.reject { |episode| followed.include?(episode.id) }.last
   end
 
   def delete(id)
@@ -40,6 +47,8 @@ class Lyre::State::Sessions
   end
 
   private
+
+  def paths = Dir.children(@dir).sort.map { |name| File.join(@dir, name) }
 
   def path_of(id)
     File.join(@dir, "#{id}.jsonl")
@@ -64,6 +73,11 @@ class Lyre::State::Sessions
     Lyre::State::Entries.load(JSON.parse(line, symbolize_names: true), updated:)
   rescue JSON::ParserError
     nil
+  end
+
+  def episode_of(path)
+    entry = entries(path).first(2).last
+    entry if entry.is_a?(Lyre::State::Episode)
   end
 
   def header_of(path)

@@ -21,6 +21,13 @@ class Lyre::Config
     ) -> instance
   end
 
+  class Episodes < Data
+    attr_reader idle_hours: Integer | Float
+    attr_reader carry_messages: Integer
+
+    def self.new: (idle_hours: Integer | Float, carry_messages: Integer) -> instance
+  end
+
   class Provider < Data
     attr_reader name: String
     attr_reader url: String
@@ -52,6 +59,8 @@ class Lyre::Config
   end
 
   DEFAULT_MAX_STEPS: Integer
+  DEFAULT_IDLE_HOURS: Integer
+  DEFAULT_CARRY_MESSAGES: Integer
   DEFAULT_TIMEOUT: Integer
   DEFAULT_MAX_RESULT: Integer
 
@@ -64,6 +73,7 @@ class Lyre::Config
   attr_reader model: String
   attr_reader reasoning: String?
   attr_reader max_steps: Integer
+  attr_reader episodes: Episodes
   attr_reader disabled_extensions: Array[String]
   attr_reader servers: Array[Server]
   attr_reader providers: Array[Provider]
@@ -74,6 +84,7 @@ class Lyre::Config
     model: String,
     reasoning: String?,
     max_steps: Integer,
+    episodes: Episodes,
     disabled_extensions: Array[String],
     servers: Array[Server],
     providers: Array[Provider],
@@ -86,6 +97,8 @@ class Lyre::Config
   def self.validate_settings: (Lyre::Profile profile) -> [Lyre::Config::Merge::Result, Array[String]]
 
   def self.read_settings: (String path, String label, required: bool) -> [Hash[String, untyped], Array[String]]
+
+  def self.episodes: (Hash[String, untyped] settings) -> Episodes
 
   def self.disabled_extensions: (Hash[String, untyped] settings) -> Array[String]
 

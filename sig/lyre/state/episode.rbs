@@ -1,0 +1,8 @@
+class Lyre::State::Episode < Data
+  attr_reader id: String
+  attr_reader conversation: String
+  attr_reader previous: String?
+  attr_reader recorded_at: String
+
+  def self.new: (id: String, conversation: String, previous: String?, recorded_at: String) -> instance
+end

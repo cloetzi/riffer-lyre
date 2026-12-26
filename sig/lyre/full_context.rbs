@@ -1,0 +1,5 @@
+module Lyre::FullContext
+  PHRASES: Regexp
+
+  def self.reported_by?: (StandardError error) -> bool
+end
