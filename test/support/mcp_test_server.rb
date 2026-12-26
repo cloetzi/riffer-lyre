@@ -58,8 +58,8 @@ class McpTestServer
     body = JSON.parse(payload) unless payload.empty?
     request = Request.new(verb: env["REQUEST_METHOD"], headers: headers(env), body:)
     @mutex.synchronize { @requests << request }
-    answer = @answers[body ? body["method"] : request.verb]
-    return answer.call(request) if answer
+    answer = @answers[body ? body["method"] : request.verb]&.call(request)
+    return answer if answer
 
     @transport.call(env.merge("rack.input" => StringIO.new(payload)))
   end

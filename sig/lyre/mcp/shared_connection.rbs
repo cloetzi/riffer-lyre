@@ -1,0 +1,34 @@
+class Lyre::Mcp::SharedConnection
+  @connection: Lyre::Mcp::Connection
+  @close_seconds: Integer | Float
+  @lock: Mutex
+  @users: Integer
+  @retired: bool
+  @closing: Thread?
+
+  def initialize: (Lyre::Mcp::Connection connection, close_seconds: Integer | Float) -> void
+
+  def acquire: () -> bool
+
+  def release: () -> void
+
+  def retire: () -> bool
+
+  def retired?: () -> bool
+
+  def closed?: () -> bool
+
+  def call_tool: (String name, Hash[Symbol, Lyre::Mcp::Connection::json] arguments) { () -> boolish } -> Hash[String, Lyre::Mcp::Connection::json]?
+
+  def reconnect: () -> Lyre::Mcp::Connection
+
+  def close: () -> Thread
+
+  private
+
+  def close_when_unused: () -> void
+
+  def closing: () -> Thread
+
+  def end_session: () -> void
+end
