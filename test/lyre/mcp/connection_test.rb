@@ -196,7 +196,65 @@ describe Lyre::Mcp::Connection do
     end
   end
 
+  describe "#reconnect" do
+    def add_on_both(server)
+      serve(server) do |connection|
+        fresh = connection.reconnect
+        [connection, fresh].map { |each| each.call_tool("add", {a: 1, b: 2}) { false }["content"].first["text"] }
+      ensure
+        fresh&.close
+      end
+    end
+
+    it "opens a second session and keeps the first" do
+      server = legacy
+      texts = add_on_both(server)
+      calls = server.requests.select { |request| request.body&.fetch("method") == "tools/call" }
+
+      assert_equal([%w[3 3], 2], [texts, calls.map { |call| call.headers["mcp-session-id"] }.uniq.length])
+    end
+
+    it "sends the same headers" do
+      server = legacy
+      serve(server, headers: {"Authorization" => "Bearer secret"}) { |connection| connection.reconnect.close }
+
+      assert_equal(["Bearer secret"], server.requests.map { |request| request.headers["authorization"] }.uniq)
+    end
+
+    it "still sends the arguments that a tool wants as headers" do
+      schema = {type: "object", properties: {city: {type: "string", "x-mcp-header": "City"}}}
+      list = lambda do |request|
+        McpTestServer.json_rpc(request, result: {tools: [{name: "forecast", inputSchema: schema}]})
+      end
+
+      answer = -> (request) { McpTestServer.json_rpc(request, result: {content: []}) }
+      server = modern(answers: {"tools/list" => list, "tools/call" => answer})
+      serve(server) { |connection| connection.reconnect.call_tool("forecast", {city: "Bern"}) { false } }
+
+      assert_equal("Bern", server.requests.last.headers["mcp-param-city"])
+    end
+  end
+
   describe "#call_tool" do
+    {
+      404 => MCP::Client::SessionExpiredError,
+      400 => MCP::Client::SessionExpiredError,
+      500 => MCP::Client::RequestHandlerError
+    }.each do |status, error|
+      it "raises #{error.name[/\w+\z/]} when another call found the session expired and the server answers #{status}" do
+        statuses = [404, status]
+        serve(legacy(answers: {"tools/call" => -> (_request) { [statuses.shift, {}, []] }})) do |connection|
+          raised = Array.new(2) do
+            connection.call_tool("add", {a: 1, b: 2}) { false }
+          rescue MCP::Client::RequestHandlerError => e
+            e.class
+          end
+
+          assert_equal([MCP::Client::SessionExpiredError, error], raised)
+        end
+      end
+    end
+
     it "does not wait for a server that asks it to come back after its timeout" do
       later = lambda { |_request|
         [200, {"content-type" => "text/event-stream"}, ["id: 1\nretry: 1000\ndata:\n\n"]]

@@ -17,10 +17,13 @@ module MCP
     end
 
     class RequestHandlerError < StandardError
+      attr_reader error_type: Symbol
+      attr_reader request: Hash[Symbol, untyped]
       attr_reader original_error: StandardError?
     end
 
     class SessionExpiredError < RequestHandlerError
+      def initialize: (String message, Hash[Symbol, untyped] request, ?original_error: StandardError?) -> void
     end
 
     class ValidationError < StandardError
@@ -41,6 +44,7 @@ module MCP
     class HTTP
       def initialize: (url: String, ?headers: Hash[String, String], ?max_reconnection_wait: Integer | Float) ?{ (Faraday::Connection) -> void } -> void
       def modern?: () -> bool
+      def connected?: () -> bool
       def close: () -> void
     end
 
