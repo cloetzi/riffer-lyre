@@ -1,7 +1,7 @@
 {
   "model": "anthropic/claude-sonnet-4-5",
   "extensions": {
-    "disabled": ["web_search"]
+    "disabled": ["skills"]
   },
   "mcp": {
     "servers": {

@@ -6,7 +6,7 @@ require "json"
 class Lyre::Config
   Server = Data.define(:name, :url, :headers, :allow, :ask, :timeout, :max_result)
   Written = Data.define(:settings, :sources, :fingerprint)
-  CheckResult = Data.define(:problems, :variables)
+  CheckResult = Data.define(:problems, :variables, :notes)
 
   DEFAULT_TIMEOUT = 60
   DEFAULT_MAX_RESULT = 50_000
@@ -20,7 +20,7 @@ class Lyre::Config
     new(
       model: settings.fetch("model"),
       reasoning: settings["reasoning"],
-      disabled_extensions: settings.dig("extensions", "disabled") || [],
+      disabled_extensions: disabled_extensions(settings),
       servers: servers,
       settings: settings,
       sources: written.sources,
@@ -37,7 +37,13 @@ class Lyre::Config
 
   def self.check(profile)
     merged, problems = validate(profile)
-    CheckResult.new(problems: problems, variables: problems.any? ? [] : referenced_variables(merged.settings))
+    return CheckResult.new(problems: problems, variables: [], notes: []) if problems.any?
+
+    CheckResult.new(
+      problems: [],
+      variables: referenced_variables(merged.settings),
+      notes: provider_key_notes(merged.settings)
+    )
   end
 
   # @dynamic model, reasoning, disabled_extensions, servers, settings, sources, fingerprint
@@ -57,41 +63,46 @@ class Lyre::Config
   def self.validate(profile)
     shared_label = profile.shared_settings_label
     label = profile.settings_label
-    shared, shared_problems = read_settings(profile.shared_settings_path, shared_label, if_missing: [])
-    own, own_problems = read_settings(profile.settings_path, label, if_missing: ["#{label}: file is missing"])
+    shared, shared_problems = read_settings(profile.shared_settings_path, shared_label, required: false)
+    own, own_problems = read_settings(profile.settings_path, label, required: true)
     merged = Lyre::Config::Merge.call(shared: shared, shared_path: shared_label, profile: own, profile_path: label)
     file_problems = shared_problems + own_problems
     return [merged, file_problems] if file_problems.any?
 
     secret_problems = Lyre::Config::Secrets.check(shared, shared_label) + Lyre::Config::Secrets.check(own, label)
-    [merged, secret_problems + Lyre::Config::Schema.check(merged.settings, merged.sources)]
+    settings_problems = secret_problems + Lyre::Config::Schema.check(merged.settings, merged.sources)
+    return [merged, settings_problems] if settings_problems.any?
+
+    [merged, extension_problems(profile, merged.settings)]
   end
 
   private_class_method :validate
 
-  def self.read_settings(path, label, if_missing:)
-    parsed = parse_file(path)
+  def self.read_settings(path, label, required:)
+    text, problems = Lyre::TextFile.read(path, label, required:)
+    return [{}, problems] unless text
+
+    parsed = JSON.parse(text)
     return [{}, ["#{label}: must be a JSON object"]] unless parsed.is_a?(Hash)
 
     [parsed, []]
-  rescue Errno::ENOENT
-    [{}, if_missing]
-  rescue SystemCallError => e
-    [{}, ["#{label}: cannot be read: #{SystemCallError.new(nil, e.errno).message}"]]
   rescue JSON::ParserError
     [{}, ["#{label}: invalid JSON"]]
   end
 
   private_class_method :read_settings
 
-  def self.parse_file(path)
-    text = File.read(path, encoding: Encoding::UTF_8)
-    raise JSON::ParserError, "not UTF-8" unless text.valid_encoding?
-
-    JSON.parse(text)
+  def self.extension_problems(profile, settings)
+    disabled = disabled_extensions(settings)
+    checks = {"persona" => Lyre::Extensions::Persona, "skills" => Lyre::Extensions::Skills}.except(*disabled)
+    checks.values.flat_map { |extension| extension.problems(profile) }
   end
 
-  private_class_method :parse_file
+  private_class_method :extension_problems
+
+  def self.disabled_extensions(settings) = settings.dig("extensions", "disabled") || []
+
+  private_class_method :disabled_extensions
 
   def self.resolve_servers(settings, env)
     results = (settings.dig("mcp", "servers") || {}).map { |name, server| resolve_server(name, server, env) }
@@ -137,6 +148,25 @@ class Lyre::Config
   end
 
   private_class_method :referenced_variables
+
+  def self.provider_key_notes(settings)
+    keys = provider_keys
+    (settings.dig("mcp", "servers") || {}).flat_map do |name, server|
+      ((server["auth"] || {}).values.flatten & keys).map do |key|
+        "\"auth\" of server \"#{name}\" lists #{key}, so the server can get the key of a model provider"
+      end
+    end
+  end
+
+  private_class_method :provider_key_notes
+
+  def self.provider_keys
+    Riffer::Providers::Repository::REPO
+      .keys
+      .flat_map { |provider| Riffer::Rig::ProviderSetup.for(provider).fields.select(&:secret).flat_map(&:env) }
+  end
+
+  private_class_method :provider_keys
 
   def self.fingerprint_of(settings)
     Digest::SHA256.hexdigest(JSON.generate(canonicalize(settings)))

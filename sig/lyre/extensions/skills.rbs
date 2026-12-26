@@ -1,3 +1,7 @@
 module Lyre::Extensions::Skills
-  def self.call: (String skills_dir) -> Riffer::Rig::Extension
+  def self.problems: (Lyre::Profile profile) -> Array[String]
+
+  def self.call: (Lyre::Profile profile) -> Riffer::Rig::Extension
+
+  def self.backend: (Lyre::Profile profile) -> Riffer::Skills::FilesystemBackend
 end

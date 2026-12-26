@@ -47,8 +47,8 @@ module Lyre::CLI::Ask
   def with_runtime(config, servers, profile, err, env)
     mcp, notices = Lyre::Extensions::Mcp.call(servers, config.servers)
     err.puts(notices)
-    persona = Lyre::Extensions::Persona.call(profile.persona_path)
-    extensions = [persona, Lyre::Extensions::Skills.call(profile.skills_dir), mcp]
+    persona = Lyre::Extensions::Persona.call(profile)
+    extensions = [persona, Lyre::Extensions::Skills.call(profile), mcp]
     runtime = Lyre::Runtime.build(config, cwd: profile.path, extensions:, host: Riffer::Rig::Hosts::Null.new, env:)
     begin
       yield(runtime)

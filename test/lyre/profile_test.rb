@@ -19,12 +19,12 @@ describe Lyre::Profile do
     )
   end
 
-  it "labels the settings files without the folder around the profile" do
+  it "labels its files without the folder around the profile" do
     profile = Lyre::Profile.new("/srv/example")
 
     assert_equal(
-      %w[example/.riffer/settings.json _shared/settings.json],
-      [profile.settings_label, profile.shared_settings_label]
+      %w[example/AGENTS.md example/skills example/.riffer/settings.json _shared/settings.json],
+      [profile.persona_label, profile.skills_label, profile.settings_label, profile.shared_settings_label]
     )
   end
 
