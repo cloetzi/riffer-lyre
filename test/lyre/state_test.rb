@@ -34,6 +34,12 @@ describe Lyre::State do
       ) { open_state(path) }
     end
 
+    it "refuses a folder it cannot create" do
+      path = File.join(root, "missing", "state")
+
+      assert_match(/\A#{path}: cannot be the state folder: No such file or directory/, problem(path))
+    end
+
     it "refuses a folder that is open already" do
       assert_raises_with_message(Lyre::Invalid, "#{dir}: another Lyre is using the state folder") do
         open_state { open_state }
@@ -67,12 +73,6 @@ describe Lyre::State do
       end
 
       assert_equal(:opened, open_state { :opened })
-    end
-
-    it "refuses a folder it cannot create" do
-      path = File.join(root, "missing", "state")
-
-      assert_match(/\A#{path}: cannot be the state folder: No such file or directory/, problem(path))
     end
   end
 end
