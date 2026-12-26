@@ -16,7 +16,8 @@ module Lyre::Extensions::Memory
   def self.call(episode, max_chars:)
     Riffer::Rig.extension("memory") do |rig|
       rig.prompt(:memory) do |runtime|
-        Lyre::Memory::Facts.shown_at_start(runtime.agent.session.messages) || Lyre::Memory::Facts.show(episode.learned)
+        started = Lyre::Extensions::StartedPrompt.section(:memory, runtime.agent.session.messages)
+        started || Lyre::Memory::Facts.show(episode.learned)
       end
 
       rig.tool(Lyre::Memory::Tool.build(episode, max_chars:))

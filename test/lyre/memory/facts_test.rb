@@ -29,22 +29,4 @@ describe Lyre::Memory::Facts do
       assert_equal([:memory], Riffer::Rig::Runtime::SystemPrompt.sections(prompt).keys)
     end
   end
-
-  describe ".shown_at_start" do
-    def shown(message) = Lyre::Memory::Facts.shown_at_start([message])
-
-    it "knows nothing of an episode that has not started" do
-      assert_nil(shown(Riffer::Messages::User.new("Hello")))
-    end
-
-    it "is empty when the episode started without facts" do
-      assert_equal("", shown(Riffer::Messages::System.new("Be terse.")))
-    end
-
-    it "finds the facts in the system message" do
-      section = Riffer::Rig::Runtime::SystemPrompt.section(:memory, "- Tea")
-
-      assert_equal("- Tea", shown(Riffer::Messages::System.new("Be terse.\n\n#{section}")))
-    end
-  end
 end

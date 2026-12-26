@@ -1,0 +1,19 @@
+module Lyre::Notes
+  extend ::Lyre::Notes
+end
+
+module Lyre::Notes
+  MAX_DAYS: Integer
+  SECONDS_PER_DAY: Integer
+
+  def before: (
+    String? episode,
+    sessions: Lyre::State::Sessions,
+    learned: Lyre::State::Learned,
+    now: Time
+  ) -> String?
+
+  private
+
+  def show: (String note, Time ended) -> String
+end

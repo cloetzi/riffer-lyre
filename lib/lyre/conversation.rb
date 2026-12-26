@@ -181,25 +181,33 @@ class Lyre::Conversation
 
   def start_episode(mcp)
     carried = @episodes.carried
-    runtime = runtime_from(SecureRandom.uuid_v7, carried, mcp)
+    note = Lyre::Notes.before(@episodes.id, sessions: @episodes.sessions, learned: @learned, now: @clock.call)
+    runtime = runtime_from(SecureRandom.uuid_v7, carried, mcp, note:)
     @episodes.start(runtime, carried)
     runtime
   end
 
-  def runtime_from(episode, entries, mcp)
+  def runtime_from(episode, entries, mcp, note: nil)
     snapshot = Lyre::State::Transcript.snapshot(episode, entries)
     @agent.build_runtime(
       host: Riffer::Rig::Hosts::Null.new,
       mcp:,
-      episode: offered(episode.to_s),
+      episode: offered(episode.to_s, note:),
       also: @joins,
       snapshot:
     )
   end
 
-  def offered(id)
+  def offered(id, note: nil)
     source = -> { @prompts.fetch(-1).source }
     tell = -> (line) { @output.notice(line) }
-    Lyre::Extensions::Episode.new(id:, sessions: @episodes.sessions, learned: @learned, source:, tell:)
+    Lyre::Extensions::Episode.new(
+      id:,
+      sessions: @episodes.sessions,
+      learned: @learned,
+      note:,
+      source:,
+      tell:
+    )
   end
 end

@@ -100,7 +100,7 @@ profiles/
     skills/weekly-plan/SKILL.md    instructions the agent loads when a task calls for them
 ```
 
-`.riffer/settings.json` and `AGENTS.md` are required. A profile that needs no `AGENTS.md` says so with `"extensions": {"disabled": ["persona"]}`; `skills`, `mcp` and `memory` can be disabled the same way. A setting in the profile wins over the same one in `_shared`, and an MCP server or a provider that both name is taken whole from the profile.
+`.riffer/settings.json` and `AGENTS.md` are required. A profile that needs no `AGENTS.md` says so with `"extensions": {"disabled": ["persona"]}`; `skills`, `mcp`, `memory` and `note` can be disabled the same way. A setting in the profile wins over the same one in `_shared`, and an MCP server or a provider that both name is taken whole from the profile.
 
 Each entry under `mcp.servers` is a server whose tools the agent may use. The agent only sees the tools that match a pattern under `tools.allow` or `tools.ask`. Settings never hold a secret: `auth` names the environment variable to read it from, and a `${name}` placeholder in `headers`, in the path of `url` or in the value of one of its parameters says where it goes:
 
@@ -229,7 +229,7 @@ In `lyre chat` and `lyre serve`, the model can keep a lasting fact for every lat
 
 Lyre also learns without being asked. When a chat has been quiet for `episodes.idle_hours`, or started afresh for another reason, the model reads it once more while nobody is waiting for an answer. It keeps lasting facts, with the same check of quotes, and a note of at most 1,500 characters on what the chat was about, what was decided and what is still open. It sees which tools ran, with what arguments, but not what they returned. Lyre never writes to you because of this: you see the `Noted: …` lines before the answer to your next message. A chat in which you wrote only one message is left out. When you write in the meantime, your message goes first, and Lyre starts over later. A review that fails is tried three more times and then given up, and the log has the kind of error.
 
-The facts are in the state folder, one paragraph each, in `learned/memory/USER.md` (about you) and `learned/memory/MEMORY.md` (the rest). You can edit both by hand. The notes are in `learned/episodes`. All rooms share them, and the model gets them at the start of an episode. [`lyre learned`](#see-what-lyre-learned) shows them and every change, and takes a change back.
+The facts are in the state folder, one paragraph each, in `learned/memory/USER.md` (about you) and `learned/memory/MEMORY.md` (the rest). You can edit both by hand. The notes are in `learned/episodes`. A new episode starts with the last note of its room, up to seven days old, so the model knows what was open. Disable the `note` extension to start without it. All rooms share them, and the model gets them at the start of an episode. [`lyre learned`](#see-what-lyre-learned) shows them and every change, and takes a change back.
 
 ```json
 "learning": { "memory": "auto" },

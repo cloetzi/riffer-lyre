@@ -1,0 +1,3 @@
+module Lyre::Extensions::StartedPrompt
+  def self.section: (Symbol name, Array[Riffer::Messages::Base] messages) -> String?
+end

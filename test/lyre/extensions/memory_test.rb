@@ -13,6 +13,7 @@ describe Lyre::Extensions::Memory do
       id: "a",
       sessions: folder.sessions,
       learned: folder.learned,
+      note: nil,
       source: lambda {
         "owner"
       },

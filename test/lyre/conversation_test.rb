@@ -541,6 +541,45 @@ describe Lyre::Conversation do
     end
   end
 
+  describe "#turn with a note" do
+    def write_note(text, id: "room")
+      file = Lyre::State::Learned.note(folder.sessions.latest_episode(id).id)
+      edit = Lyre::State::Learned::Edit.new(file:, before: nil, after: text)
+      folder.learned.change([edit], source: "review", episode: nil, max_chars: nil)
+    end
+
+    def notes_seen(provider)
+      provider.calls.map do |call|
+        system = ConversationFolder.texts(call.fetch(:messages)).first
+        Riffer::Rig::Runtime::SystemPrompt.sections(system)[:note]&.lines&.last
+      end
+    end
+
+    it "starts an episode with it, and keeps the prompt when a note comes later" do
+      provider = ScriptedProvider.answer_with(*Array.new(4, {content: "OK."}))
+      ask("First")
+      later(5)
+      ask("Second")
+      write_note("About tea.")
+      ask("Third")
+      later(5)
+      ask("Fourth")
+
+      assert_equal([nil, nil, nil, "> About tea."], notes_seen(provider))
+    end
+
+    it "does not see the note of another room" do
+      provider = ScriptedProvider.answer_with(*Array.new(3, {content: "OK."}))
+      folder.open(id: "other") { |conversation| turn(conversation, "First") }
+      write_note("About tea.", id: "other")
+      ask("Second")
+      later(5)
+      ask("Third")
+
+      assert_equal([nil, nil, nil], notes_seen(provider))
+    end
+  end
+
   describe "#turn after a review" do
     before do
       folder.news.add(
