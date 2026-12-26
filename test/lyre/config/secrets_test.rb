@@ -17,6 +17,10 @@ describe Lyre::Config::Secrets do
     "#{path}: \"mcp.servers.calendar.#{key}\" has a placeholder for which \"auth\" names no environment variable"
   end
 
+  def misplaced
+    "#{path}: \"mcp.servers.calendar.url\" may have placeholders only in its path and in the values of its parameters"
+  end
+
   def not_a_variable_name(key)
     "#{path}: \"mcp.servers.calendar.#{key}\" must list only environment variable names, such as CALENDAR_KEY"
   end
@@ -43,6 +47,27 @@ describe Lyre::Config::Secrets do
     end
 
     %w[
+      ${key}://example.com/mcp
+      https://${key}/mcp
+      https://example.com:${key}/mcp
+      https://example.com${key}
+      https://user:${key}@example.com/mcp
+      https://example.com/mcp?${key}=1
+      https://example.com/mcp?${key}
+      https://example.com/mcp#${key}
+      https://${a/${key}
+      https://${a/b}/mcp
+      ${key}
+    ]
+      .each do |url|
+        it "reports the placeholder in #{url}, which is neither in the path nor in a value" do
+          server = {"url" => url, "auth" => {"key" => ["CALENDAR_KEY"], "a/b" => ["CALENDAR_KEY"]}}
+
+          assert_equal([misplaced], check(server))
+        end
+      end
+
+    %w[
       https://user:hunter2@example.com/mcp
       https://hunter2@example.com
       https://example.com/mcp?api_key=hunter2
@@ -59,6 +84,8 @@ describe Lyre::Config::Secrets do
       https://example.com/mcp?sig=hunter2
       https://example.com/mcp?request_sig=hunter2
       https://example.com/mcp?%6Bey=hunter2
+      https://example.com/mcp?api_key=hunter2${key}
+      https://example.com/mcp?api_key
       https://example.com/mcp?%zz=hunter2
       https://example.com/mcp?%FF=hunter2
     ]
@@ -67,6 +94,21 @@ describe Lyre::Config::Secrets do
           assert_equal([holds_a_secret("url")], check({"url" => url}))
         end
       end
+
+    %w[
+      https://example.com/${other}/mcp
+      https://example.com/mcp?api_key=${other}
+    ].each do |url|
+      it "reports the placeholder in #{url}, which `auth` does not declare" do
+        assert_equal([undeclared("url")], check({"url" => url, "auth" => {"key" => ["CALENDAR_KEY"]}}))
+      end
+    end
+
+    it "accepts declared placeholders in the path and the parameter values of a url" do
+      url = "https://example.com/${key}/v-${key}?api_key=${key}&team=red-${key}#top"
+
+      assert_empty(check({"url" => url, "auth" => {"key" => ["CALENDAR_KEY"]}}))
+    end
 
     it "skips `auth` that is not a hash" do
       assert_empty(check({"auth" => "hunter2"}))
@@ -181,6 +223,22 @@ describe Lyre::Config::Secrets do
       assert_empty(Lyre::Config::Secrets.check({"providers" => {"local" => "hunter2"}}, path))
     end
 
+    it "reports a placeholder in the url of a provider" do
+      provider = {"url" => "https://a.example/${key}/v1", "key" => ["LOCAL_KEY"]}
+
+      assert_equal(
+        ["#{path}: \"providers.local.url\" may not have a placeholder; the key goes in \"key\""],
+        Lyre::Config::Secrets.check({"providers" => {"local" => provider}}, path)
+      )
+    end
+
+    it "reports a secret in a parameter of a provider's url" do
+      assert_equal(
+        ["#{path}: \"providers.local.url\" holds a secret; name an environment variable in \"key\" instead"],
+        Lyre::Config::Secrets.check({"providers" => {"local" => {"url" => "https://a.example?key=hunter2"}}}, path)
+      )
+    end
+
     it "reports the secrets of a provider without repeating them" do
       provider = {"url" => "https://hunter2@example.com", "key" => ["hunter2"]}
 
@@ -219,12 +277,29 @@ describe Lyre::Config::Secrets do
     end
   end
 
-  describe ".resolve_headers" do
+  describe ".fields" do
+    it "lists each field that the url and the headers use once" do
+      fields = Lyre::Config::Secrets.fields(
+        url: "https://example.com/${team}?api_key=${key}",
+        headers: {"Authorization" => "Bearer ${key}", "X-Org" => "${org}"}
+      )
+
+      assert_equal(%w[team key org], fields)
+    end
+  end
+
+  describe ".fill" do
+    let(:url) { "https://example.com/mcp" }
     let(:headers) { {"Authorization" => "Bearer ${key}"} }
     let(:auth) { {"key" => %w[CALENDAR_KEY SHARED_KEY]} }
 
-    def resolve(env, headers: self.headers(), auth: self.auth())
-      Lyre::Config::Secrets.resolve_headers(server: "calendar", headers:, auth:, env:)
+    def fill(env, url: self.url(), headers: self.headers(), auth: self.auth())
+      Lyre::Config::Secrets.fill(server: "calendar", url:, headers:, auth:, env:)
+    end
+
+    def resolve(env, **)
+      filled, problems = fill(env, **)
+      [filled.headers, problems]
     end
 
     it "names the server and every variable that is missing" do
@@ -268,6 +343,22 @@ describe Lyre::Config::Secrets do
 
     it "fills in a secret exactly as it is" do
       assert_equal([{"Authorization" => "Bearer \\0${key}"}, []], resolve({"CALENDAR_KEY" => "\\0${key}"}))
+    end
+
+    it "percent-encodes a secret in the url" do
+      filled, = fill({"CALENDAR_KEY" => "a/b c&d%"}, url: "https://example.com/${key}/mcp?api_key=${key}")
+
+      assert_equal("https://example.com/a%2Fb%20c%26d%25/mcp?api_key=a%2Fb%20c%26d%25", filled.url)
+    end
+
+    it "lists every secret it filled in, as it is in the environment" do
+      filled, = fill(
+        {"CALENDAR_KEY" => "a/b", "ORG_ID" => "7", "UNUSED" => "x"},
+        url: "https://example.com/${org}/mcp",
+        auth: {**auth, "org" => ["ORG_ID"], "unused" => ["UNUSED"]}
+      )
+
+      assert_equal(["7", "a/b"], filled.secrets)
     end
 
     it "ignores a missing variable that no header uses" do

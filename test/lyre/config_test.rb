@@ -156,6 +156,14 @@ describe Lyre::Config do
       assert_equal("high", load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).reasoning)
     end
 
+    it "loads the step limit" do
+      assert_equal(20, load_fixture("no_shared").max_steps)
+    end
+
+    it "limits a turn to 50 steps when the settings name no limit" do
+      assert_equal(50, load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).max_steps)
+    end
+
     it "loads the disabled extensions" do
       assert_equal(["web_search"], load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).disabled_extensions)
     end
@@ -175,6 +183,15 @@ describe Lyre::Config do
       config = load_fixture("valid", env: {"CALENDAR_KEY" => "secret123"})
 
       assert_mail_server(config, timeout: 30, max_result: 50_000)
+    end
+
+    it "fills in the placeholders of a url and lists the secrets" do
+      config = load_fixture("url_placeholders", env: {"NOTES_TEAM" => "red", "NOTES_KEY" => "a b"})
+
+      assert_equal(
+        [["https://notes.example/red/mcp?api_key=a%20b", ["red", "a b"]]],
+        config.servers.map { |server| [server.url, server.secrets] }
+      )
     end
 
     it "works without a shared file" do
@@ -249,7 +266,11 @@ describe Lyre::Config do
       )
     end
 
-    it "returns no variables when no headers use placeholders" do
+    it "returns the variables a url uses" do
+      assert_equal(%w[NOTES_TEAM NOTES_KEY], Lyre::Config.check(fixture("url_placeholders")).variables)
+    end
+
+    it "returns no variables when nothing uses placeholders" do
       assert_empty(Lyre::Config.check(fixture("no_shared")).variables)
     end
 

@@ -4,11 +4,12 @@ require "digest"
 require "json"
 
 class Lyre::Config
-  Server = Data.define(:name, :url, :headers, :allow, :ask, :timeout, :max_result)
+  Server = Data.define(:name, :url, :headers, :secrets, :allow, :ask, :timeout, :max_result)
   Provider = Data.define(:name, :url, :key)
   Written = Data.define(:settings, :sources, :fingerprint)
   CheckResult = Data.define(:problems, :variables)
 
+  DEFAULT_MAX_STEPS = 50
   DEFAULT_TIMEOUT = 60
   DEFAULT_MAX_RESULT = 50_000
 
@@ -23,6 +24,7 @@ class Lyre::Config
     new(
       model: settings.fetch("model"),
       reasoning: settings["reasoning"],
+      max_steps: settings.fetch("max_steps", DEFAULT_MAX_STEPS),
       disabled_extensions: settings.dig("extensions", "disabled") || [],
       servers: servers,
       providers: providers,
@@ -44,12 +46,33 @@ class Lyre::Config
     CheckResult.new(problems: problems, variables: problems.any? ? [] : referenced_variables(merged.settings))
   end
 
-  # @dynamic model, reasoning, disabled_extensions, servers, providers, settings, sources, fingerprint
-  attr_reader :model, :reasoning, :disabled_extensions, :servers, :providers, :settings, :sources, :fingerprint
+  # @dynamic model, reasoning, max_steps, disabled_extensions, servers, providers, settings, sources, fingerprint
+  attr_reader(
+    :model,
+    :reasoning,
+    :max_steps,
+    :disabled_extensions,
+    :servers,
+    :providers,
+    :settings,
+    :sources,
+    :fingerprint
+  )
 
-  def initialize(model:, reasoning:, disabled_extensions:, servers:, providers:, settings:, sources:, fingerprint:)
+  def initialize(
+    model:,
+    reasoning:,
+    max_steps:,
+    disabled_extensions:,
+    servers:,
+    providers:,
+    settings:,
+    sources:,
+    fingerprint:
+  )
     @model = model
     @reasoning = reasoning
+    @max_steps = max_steps
     @disabled_extensions = disabled_extensions
     @servers = servers
     @providers = providers
@@ -107,16 +130,18 @@ class Lyre::Config
 
   def self.resolve_server(name, server, env)
     tools = server["tools"] || {}
-    headers, problems = Lyre::Config::Secrets.resolve_headers(
+    filled, problems = Lyre::Config::Secrets.fill(
       server: name,
+      url: server.fetch("url"),
       headers: server["headers"] || {},
       auth: server["auth"] || {},
       env: env
     )
     resolved = Server.new(
       name: name,
-      url: server.fetch("url"),
-      headers: headers,
+      url: filled.url,
+      headers: filled.headers,
+      secrets: filled.secrets,
       allow: tools["allow"] || [],
       ask: tools["ask"] || [],
       timeout: server.fetch("timeout", DEFAULT_TIMEOUT),
@@ -142,9 +167,8 @@ class Lyre::Config
   def self.referenced_variables(settings)
     servers = settings.dig("mcp", "servers") || {}
     server_variables = servers.flat_map do |_name, server|
-      headers = server["headers"] || {}
       auth = server["auth"] || {}
-      fields = headers.values.flat_map { |value| value.scan(Lyre::Config::Secrets::PLACEHOLDER).flatten }.uniq
+      fields = Lyre::Config::Secrets.fields(url: server.fetch("url"), headers: server["headers"] || {})
       # @type var no_variables: Array[String]
       no_variables = []
       fields.flat_map { |field| auth.fetch(field, no_variables) }

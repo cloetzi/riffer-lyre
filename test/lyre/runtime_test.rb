@@ -6,6 +6,8 @@ require "json"
 require "open3"
 require "rbconfig"
 require "support/agreeing_host"
+require "support/chat_endpoint"
+require "support/scripted_provider"
 require "tmpdir"
 
 describe Lyre::Runtime do
@@ -44,6 +46,14 @@ describe Lyre::Runtime do
 
   def extension(name, &)
     Riffer::Rig.extension(name) { |rig| rig.prompt(name.to_sym, &) }
+  end
+
+  def clock
+    tool = Class.new(Riffer::Tool)
+    tool.identifier("clock")
+    tool.description("Tells the time")
+    tool.define_method(:call) { |**| text("12:00") }
+    Riffer::Rig.extension("clock") { |rig| rig.tool(tool) }
   end
 
   def system_prompt(runtime)
@@ -123,6 +133,22 @@ describe Lyre::Runtime do
       Riffer::Providers::Repository.unregister("local")
     end
 
+    it "runs a turn with a tool call through a provider of the profile" do
+      endpoint = ChatEndpoint.new(ChatEndpoint.tool_call("clock"), ChatEndpoint.text("Noon."))
+      providers = {"local" => {"url" => endpoint.url, "insecure_http" => true}}
+      write_settings("model" => "local/qwen", "reasoning" => "low", "providers" => providers)
+      answer = build(env: {}, extensions: [clock]).ask("Hello?").content
+      bodies = endpoint.requests.map(&:body)
+
+      assert_equal(
+        ["Noon.", %w[low low], {"role" => "tool", "tool_call_id" => "call_1", "content" => "12:00"}],
+        [answer, bodies.map { |body| body["reasoning_effort"] }, bodies.last.fetch("messages").last]
+      )
+    ensure
+      endpoint.stop
+      Riffer::Providers::Repository.unregister("local")
+    end
+
     it "finds the same class for a provider of the profile on every lookup" do
       write_settings("model" => "local/qwen", "providers" => {"local" => {"url" => "https://a.example/v1"}})
       build(env: {})
@@ -136,6 +162,28 @@ describe Lyre::Runtime do
       runtime = build
 
       assert_equal(["mock/model", "low"], [runtime.model, runtime.reasoning])
+    end
+
+    it "stops a turn at the step limit of the profile" do
+      write_settings("model" => "scripted/model", "max_steps" => 2)
+      call = {content: "Again.", tool_calls: [{name: "clock", arguments: {}}]}
+      ScriptedProvider.answer_with(call, call, call)
+      response = build(env: ScriptedProvider::ENVIRONMENT).ask("Hello?")
+
+      assert_equal([:max_steps, 2], [response.outcome.reason, response.steps])
+    ensure
+      ScriptedProvider.unregister
+    end
+
+    it "caches the prompts of an anthropic model" do
+      write_settings("model" => "anthropic/model")
+      runtime = build(env: {"ANTHROPIC_API_KEY" => "x"})
+
+      assert_equal({type: :ephemeral}, runtime.agent.config.model_options[:cache_control])
+    end
+
+    it "sends no cache option to another model" do
+      refute_includes(build.agent.config.model_options, :cache_control)
     end
 
     it "ignores a model and reasoning in the environment" do

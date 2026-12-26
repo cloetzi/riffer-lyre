@@ -5,21 +5,18 @@ end
 module Lyre::CLI::Ask
   CLOCK: ^() -> Float
 
-  def call: (Lyre::Profile profile, String question, out: IO, err: IO, env: Hash[String, String]) -> Integer
+  def call: (
+    Lyre::Profile profile,
+    String question,
+    dev: bool,
+    out: IO,
+    err: IO,
+    env: Hash[String, String]
+  ) -> Integer
 
   private
 
   def failure: (StandardError error) -> String
 
-  def with_servers: (Lyre::Config config, IO err) { (Array[Lyre::Mcp::Server]) -> Integer } -> Integer
-
-  def connections: (Lyre::Config config) -> Hash[String, Lyre::Mcp::Connection]
-
-  def with_runtime: (
-    Lyre::Config config,
-    Array[Lyre::Mcp::Server] servers,
-    Lyre::Profile profile,
-    IO err,
-    Hash[String, String] env
-  ) { (Riffer::Rig::Runtime) -> Integer } -> Integer
+  def answer: (Lyre::Agent agent, String question, IO out, IO err) -> Integer
 end

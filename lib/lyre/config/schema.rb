@@ -99,6 +99,7 @@ module Lyre::Config::Schema
     children: {
       "model" => Leaf.new(check: MODEL_CHECK, required: true),
       "reasoning" => Leaf.new(check: REASONING_CHECK),
+      "max_steps" => Leaf.new(check: POSITIVE_INTEGER_CHECK),
       "providers" => Branch.new(
         dynamic: Branch.new(
           children: {
@@ -150,7 +151,7 @@ module Lyre::Config::Schema
   def http_url?(value)
     return false unless value.match?(HTTP_SCHEME)
 
-    !URI.parse(value).host.to_s.empty?
+    !URI.parse(value.gsub(Lyre::Config::Secrets::PLACEHOLDER, "1")).host.to_s.empty?
   rescue URI::InvalidURIError
     false
   end

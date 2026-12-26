@@ -5,13 +5,10 @@ module Lyre::CLI::Ask
 
   CLOCK = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
 
-  def call(profile, question, out:, err:, env:)
-    config = Lyre::Config.load(profile, env:)
-    err.puts("fingerprint #{config.fingerprint}")
-    with_servers(config, err) do |servers|
-      with_runtime(config, servers, profile, err, env) { |runtime|
-        Lyre::CLI::Answer.call(runtime, question, out:, err:)
-      }
+  def call(profile, question, dev:, out:, err:, env:)
+    Lyre::Agent.open(profile, env:, clock: CLOCK, allow_writable: dev) do |agent|
+      err.puts("fingerprint #{agent.fingerprint}", agent.missing)
+      answer(agent, question, out, err)
     end
 
   rescue Lyre::Invalid => e
@@ -32,32 +29,10 @@ module Lyre::CLI::Ask
     Riffer::Rig::Runtime::ErrorMessage.of(error)
   end
 
-  def with_servers(config, err)
-    servers, problems = Lyre::Mcp::Server.connect_all(connections(config), clock: CLOCK)
+  def answer(agent, question, out, err)
+    runtime = agent.build_runtime(host: Riffer::Rig::Hosts::Null.new)
     begin
-      err.puts(problems)
-      yield(servers)
-    ensure
-      servers.each(&:close)
-    end
-  end
-
-  def connections(config)
-    return {} if config.disabled_extensions.include?("mcp")
-
-    config.servers.to_h do |server|
-      [server.name, Lyre::Mcp::Connection.new(url: server.url, timeout: server.timeout, headers: server.headers)]
-    end
-  end
-
-  def with_runtime(config, servers, profile, err, env)
-    mcp, notices = Lyre::Extensions::Mcp.call(servers, config.servers)
-    err.puts(notices)
-    persona = Lyre::Extensions::Persona.call(profile.persona_path)
-    extensions = [persona, Lyre::Extensions::Skills.call(profile.skills_dir), mcp]
-    runtime = Lyre::Runtime.build(config, cwd: profile.path, extensions:, host: Riffer::Rig::Hosts::Null.new, env:)
-    begin
-      yield(runtime)
+      Lyre::CLI::Answer.call(runtime, question, out:, err:)
     ensure
       runtime.close
     end

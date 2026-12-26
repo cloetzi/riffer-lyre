@@ -16,6 +16,8 @@ module Lyre::Runtime
 
   def self.disabled_problems: (Lyre::Config config, Array[Riffer::Rig::Extension] extensions) -> Array[String]
 
+  def self.model_options: (String model) -> Hash[Symbol, Hash[Symbol, Symbol]]
+
   def self.register_providers: (Array[Lyre::Config::Provider] providers) -> void
 
   def self.install_credentials: (Lyre::Config config, Riffer::Rig::Env rig_env) -> Array[String]

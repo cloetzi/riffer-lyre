@@ -115,6 +115,13 @@ describe Lyre::Config::Schema do
       )
     end
 
+    it "reports a max_steps that is not a positive integer" do
+      assert_equal(
+        ["#{path}: \"max_steps\" must be a positive integer"],
+        check({"model" => "a/b", "max_steps" => 0}, sources_for("model", "max_steps"))
+      )
+    end
+
     it "reports a provider without a url" do
       assert_equal(["missing key \"providers.local.url\""], check_provider({"key" => ["LOCAL_KEY"]}, "key"))
     end
@@ -206,13 +213,17 @@ describe Lyre::Config::Schema do
       )
     end
 
-    ["https://a b/mcp", "https://", "https:///mcp", "https://a.example/${key}"].each do |url|
+    ["https://a b/mcp", "https://", "https:///mcp", "https://a.example/{key}"].each do |url|
       it "reports the unusable url #{url}, without repeating it" do
         assert_equal(
           ["#{path}: \"mcp.servers.calendar.url\" must be an \"http://\" or \"https://\" URL"],
           check_server({"url" => url}, "url")
         )
       end
+    end
+
+    it "accepts a url with placeholders" do
+      assert_empty(check_server({"url" => "https://a.example/${key}/mcp?api_key=${my key}"}, "url"))
     end
 
     it "reports an insecure_http that is not a boolean" do
@@ -348,6 +359,7 @@ describe Lyre::Config::Schema do
       settings = {
         "model" => "anthropic/claude-sonnet-4-5",
         "reasoning" => "high",
+        "max_steps" => 20,
         "extensions" => {"disabled" => %w[web_search bash]},
         "mcp" => {
           "servers" => {
@@ -367,6 +379,7 @@ describe Lyre::Config::Schema do
       sources = sources_for(
         "model",
         "reasoning",
+        "max_steps",
         "extensions.disabled",
         "mcp.servers.calendar.url",
         "mcp.servers.calendar.insecure_http",

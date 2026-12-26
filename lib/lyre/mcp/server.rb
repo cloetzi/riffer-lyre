@@ -13,7 +13,7 @@ class Lyre::Mcp::Server
   end
 
   def self.start(name, connection, clock:, connect_seconds:)
-    tools, reason = try(connect_seconds) do
+    tools, reason = try(connect_seconds, connection.secrets) do
       connection.connect
       connection.tools
     end
@@ -25,19 +25,19 @@ class Lyre::Mcp::Server
 
   private_class_method :start
 
-  def self.try(seconds, &)
+  def self.try(seconds, secrets, &)
     [Timeout.timeout(seconds, nil, "no answer within #{seconds} seconds", &), nil]
   rescue MCP::Client::RequestHandlerError,
     MCP::Client::ValidationError,
     MCP::Client::ServerError,
     MCP::Client::PaginationLimitError,
     Timeout::Error => e
-    [nil, reason(e)]
+    [nil, reason(e, secrets)]
   end
 
-  def self.reason(error)
+  def self.reason(error, secrets)
     cause = error.original_error if error.is_a?(MCP::Client::RequestHandlerError)
-    one_line((cause || error).message)
+    one_line(Lyre::Mcp::Redaction.call((cause || error).message, secrets))
   end
 
   def self.one_line(text)
@@ -52,6 +52,7 @@ class Lyre::Mcp::Server
     @tools = tools
     @clock = clock
     @connect_seconds = connect_seconds
+    @secrets = connection.secrets
     @lock = Mutex.new
     @current = Lyre::Mcp::SharedConnection.new(connection, close_seconds: connect_seconds)
     @unclosed = [@current]
@@ -86,7 +87,8 @@ class Lyre::Mcp::Server
       result
     rescue MCP::Client::ServerError => e
       resume(connection)
-      error(Lyre::Mcp::Server.one_line([e.message, e.data].grep(String).join(": ")))
+      text = [e.message, e.data].grep(String).join(": ")
+      error(Lyre::Mcp::Server.one_line(Lyre::Mcp::Redaction.call(text, @secrets)))
     rescue MCP::Client::InputRequiredError
       resume(connection)
       error("The tool asks for user input, which is not supported.")
@@ -97,7 +99,7 @@ class Lyre::Mcp::Server
       end
 
       pause_after(connection)
-      reason = Lyre::Mcp::Server.reason(e)
+      reason = Lyre::Mcp::Server.reason(e, @secrets)
       error("MCP server \"#{@name}\" failed during the call, which may still have taken effect: #{reason}")
     ensure
       connection.release
@@ -125,7 +127,7 @@ class Lyre::Mcp::Server
 
   def reconnect
     Thread.current.report_on_exception = false
-    fresh, reason = Lyre::Mcp::Server.try(@connect_seconds) { @current.reconnect }
+    fresh, reason = Lyre::Mcp::Server.try(@connect_seconds, @secrets) { @current.reconnect }
     @lock.synchronize { fresh ? replace_current(fresh) : pause }
     "MCP server \"#{@name}\" could not be reached, so the call was not sent: #{reason}" if reason
   ensure

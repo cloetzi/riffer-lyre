@@ -1,0 +1,11 @@
+{
+  "model": "anthropic/claude-sonnet-4-5",
+  "mcp": {
+    "servers": {
+      "notes": {
+        "url": "https://notes.example/${team}/mcp?api_key=${key}",
+        "auth": { "team": ["NOTES_TEAM"], "key": ["NOTES_KEY"] }
+      }
+    }
+  }
+}
