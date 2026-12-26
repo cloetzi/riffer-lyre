@@ -26,19 +26,6 @@ describe Lyre::State::Upgrade do
   def update(*migrations) = Lyre::State::Upgrade.call(dir, migrations)
 
   describe ".call" do
-    it "gives an empty folder the current version" do
-      update(mark)
-
-      assert_equal("2\n", read("version"))
-    end
-
-    it "takes a folder without a version that was used before for version 1" do
-      write("runtime/sessions/a.jsonl", "{\"id\":1}\n")
-      update(mark)
-
-      assert_equal(["2\n", "{\"id\":1,\"marks\":[\"first\"]}\n"], [read("version"), read("runtime/sessions/a.jsonl")])
-    end
-
     ["", "two\n", "0\n"].each do |content|
       it "refuses a version that says #{content.inspect}" do
         write("version", content)
@@ -54,6 +41,19 @@ describe Lyre::State::Upgrade do
         ["a newer Lyre wrote it (version 3, this Lyre knows 2)", "3\n"],
         [update(mark), read("version")]
       )
+    end
+
+    it "gives an empty folder the current version" do
+      update(mark)
+
+      assert_equal("2\n", read("version"))
+    end
+
+    it "takes a folder without a version that was used before for version 1" do
+      write("runtime/sessions/a.jsonl", "{\"id\":1}\n")
+      update(mark)
+
+      assert_equal(["2\n", "{\"id\":1,\"marks\":[\"first\"]}\n"], [read("version"), read("runtime/sessions/a.jsonl")])
     end
 
     it "leaves the files of the current version alone" do
