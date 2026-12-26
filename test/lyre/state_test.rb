@@ -13,12 +13,12 @@ describe Lyre::State do
   after { FileUtils.remove_entry(root) }
 
   describe ".open" do
-    def open_state(path = dir) = Lyre::State.open(path, profile_dir:)
+    def open_state(path = dir) = Lyre::State.open(path, profile: Lyre::Profile.new(profile_dir))
 
     def problem(path)
       open_state(path)
       nil
-    rescue Lyre::State::Invalid => e
+    rescue Lyre::Invalid => e
       e.message
     end
 
@@ -26,7 +26,7 @@ describe Lyre::State do
       path = File.join(profile_dir, "state")
 
       assert_raises_with_message(
-        Lyre::State::Invalid,
+        Lyre::Invalid,
         "#{path}: the state folder cannot be inside the profile or _shared, because Lyre may not write to them"
       ) { open_state(path) }
     end

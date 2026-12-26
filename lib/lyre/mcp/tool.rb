@@ -7,7 +7,7 @@ module Lyre::Mcp::Tool
     "#{clean(server_name)}__#{clean(tool_name)}"
   end
 
-  def self.build(identifier, name, connection, definition, timeout:, max_result:)
+  def self.build(identifier, name, caller, definition, timeout:, max_result:)
     description = definition.description.to_s
     input_schema = definition.input_schema
     tool = Class.new(Riffer::Tool)
@@ -24,7 +24,7 @@ module Lyre::Mcp::Tool
       next Riffer::Tools::Response.error(CONTEXT_REFUSAL) unless context.is_a?(Riffer::Agent::Context)
 
       cancel_flag = context[:cancel_flag]
-      result = connection.call_tool(name, arguments) { cancel_flag&.set? }
+      result = caller.call_tool(name, arguments) { cancel_flag&.set? }
       next Riffer::Tools::Response.error("The call was cancelled.", type: :cancelled) unless result
 
       Lyre::Mcp::ToolResult.to_response(result, max_result:)

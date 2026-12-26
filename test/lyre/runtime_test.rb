@@ -29,16 +29,16 @@ describe Lyre::Runtime do
   end
 
   def build(env: mock_key, extensions: [], **)
-    config = Lyre::Config.load(profile_dir, env:)
-    Lyre::Runtime.build(config, profile_dir:, extensions:, host:, env:, **)
+    config = Lyre::Config.load(Lyre::Profile.new(profile_dir), env:)
+    Lyre::Runtime.build(config, cwd: profile_dir, extensions:, host:, env:, **)
   end
 
   def assert_refused(message, **)
-    assert_raises_with_message(Lyre::Runtime::Invalid, message) { build(**) }
+    assert_raises_with_message(Lyre::Invalid, message) { build(**) }
   end
 
   def questions_when_refused(**)
-    assert_raises(Lyre::Runtime::Invalid) { build(**) }
+    assert_raises(Lyre::Invalid) { build(**) }
     host.questions
   end
 
@@ -100,12 +100,6 @@ describe Lyre::Runtime do
       assert_empty(questions_when_refused(env: {}))
     end
 
-    it "refuses to start with a broken extension" do
-      broken = Riffer::Rig.extension("broken") { raise "no such file" }
-
-      assert_refused("extension \"broken\" failed: no such file", extensions: [broken])
-    end
-
     it "uses the model and reasoning of the profile" do
       runtime = build
 
@@ -153,6 +147,12 @@ describe Lyre::Runtime do
 
     it "gives the agent no tools of its own" do
       assert_empty(build.agent.tools)
+    end
+
+    it "refuses to start with a broken extension" do
+      broken = Riffer::Rig.extension("broken") { raise "no such file" }
+
+      assert_refused("extension \"broken\" failed: no such file", extensions: [broken])
     end
 
     it "refuses a provider whose gem is missing" do

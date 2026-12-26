@@ -8,9 +8,10 @@ module Lyre::State::Folder
   PRIVATE = 0o700
   OTHERS = 0o077
 
-  def refusal(path, profile_dir:, stat: -> (existing) { File.stat(existing) })
-    if inside_settings?(path, File.absolute_path(profile_dir))
-      return "the state folder cannot be inside the profile or _shared, because Lyre may not write to them"
+  def refusal(path, profile:, stat: -> (existing) { File.stat(existing) })
+    if inside_settings?(path, profile)
+      return "the state folder cannot be inside the profile or #{Lyre::Profile::SHARED}, " \
+        "because Lyre may not write to them"
     end
 
     return unless File.exist?(path)
@@ -30,8 +31,8 @@ module Lyre::State::Folder
 
   private
 
-  def inside_settings?(path, profile_dir)
-    [profile_dir, File.join(File.dirname(profile_dir), "_shared")].any? do |settings_dir|
+  def inside_settings?(path, profile)
+    [profile.path, profile.shared_dir].any? do |settings_dir|
       "#{path}/".start_with?("#{File.realdirpath(settings_dir)}/")
     end
   end

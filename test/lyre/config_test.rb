@@ -2,13 +2,17 @@
 
 require "test_helper"
 require "fileutils"
+require "support/profile_folder"
 require "tmpdir"
 
 describe Lyre::Config do
   let(:fixtures) { File.expand_path("../fixtures/config", __dir__) }
+  let(:profile) { ProfileFolder.new }
+
+  after { profile.remove }
 
   def fixture(name)
-    File.join(fixtures, name, "example")
+    Lyre::Profile.new(File.join(fixtures, name, "example"))
   end
 
   def load_fixture(name, env: {})
@@ -49,32 +53,32 @@ describe Lyre::Config do
 
   describe ".load" do
     it "raises Invalid when the profile file is missing" do
-      assert_raises_with_message(Lyre::Config::Invalid, "example/.riffer/settings.json: file is missing") do
+      assert_raises_with_message(Lyre::Invalid, "example/.riffer/settings.json: file is missing") do
         load_fixture("missing_profile")
       end
     end
 
     it "raises Invalid when the profile file has invalid JSON" do
-      assert_raises_with_message(Lyre::Config::Invalid, "example/.riffer/settings.json: invalid JSON") do
+      assert_raises_with_message(Lyre::Invalid, "example/.riffer/settings.json: invalid JSON") do
         load_fixture("invalid_json")
       end
     end
 
     it "raises Invalid when the profile file is not a JSON object" do
-      assert_raises_with_message(Lyre::Config::Invalid, "example/.riffer/settings.json: must be a JSON object") do
+      assert_raises_with_message(Lyre::Invalid, "example/.riffer/settings.json: must be a JSON object") do
         load_fixture("not_an_object")
       end
     end
 
     it "raises Invalid when the shared file is not a JSON object" do
-      assert_raises_with_message(Lyre::Config::Invalid, "_shared/settings.json: must be a JSON object") do
+      assert_raises_with_message(Lyre::Invalid, "_shared/settings.json: must be a JSON object") do
         load_fixture("shared_not_object")
       end
     end
 
     it "raises Invalid listing every secret problem" do
       assert_raises_with_message(
-        Lyre::Config::Invalid,
+        Lyre::Invalid,
         <<~MESSAGE
           example/.riffer/settings.json: "mcp.servers.calendar.url" holds a secret; name an environment variable in "auth" instead
           example/.riffer/settings.json: "mcp.servers.calendar.headers.Cookie" holds a secret; name an environment variable in "auth" instead
@@ -87,7 +91,7 @@ describe Lyre::Config do
 
     it "raises Invalid listing every schema problem" do
       assert_raises_with_message(
-        Lyre::Config::Invalid,
+        Lyre::Invalid,
         <<~MESSAGE
           example/.riffer/settings.json: "reasoning" must be one of "off", "low", "medium", "high", "xhigh", "max"
           example/.riffer/settings.json: unknown key "mcp.servers.calendar.timout"
@@ -99,14 +103,14 @@ describe Lyre::Config do
     end
 
     it "raises Invalid listing problems from both files, secrets before schema" do
-      assert_raises_with_message(Lyre::Config::Invalid, multiple_problems_messages.join("\n")) do
+      assert_raises_with_message(Lyre::Invalid, multiple_problems_messages.join("\n")) do
         load_fixture("multiple_problems")
       end
     end
 
     it "raises Invalid when environment variables are missing" do
       assert_raises_with_message(
-        Lyre::Config::Invalid,
+        Lyre::Invalid,
         "server \"calendar\" is missing environment variables: CALENDAR_KEY, ORG_ID"
       ) do
         load_fixture("missing_variables")
@@ -182,7 +186,7 @@ describe Lyre::Config do
 
   describe ".read" do
     it "raises Invalid when the profile has problems" do
-      assert_raises_with_message(Lyre::Config::Invalid, multiple_problems_messages.join("\n")) do
+      assert_raises_with_message(Lyre::Invalid, multiple_problems_messages.join("\n")) do
         Lyre::Config.read(fixture("multiple_problems"))
       end
     end
@@ -237,7 +241,7 @@ describe Lyre::Config do
 
         assert_equal(
           ["example/.riffer/settings.json: invalid JSON"],
-          Lyre::Config.check(File.join(dir, "example")).problems
+          Lyre::Config.check(Lyre::Profile.new(File.join(dir, "example"))).problems
         )
       end
     end
@@ -250,7 +254,7 @@ describe Lyre::Config do
 
         assert_equal(
           ["é/.riffer/settings.json: unknown key \"clé\""],
-          Lyre::Config.check(File.join(dir, "é").b).problems
+          Lyre::Config.check(Lyre::Profile.new(File.join(dir, "é").b)).problems
         )
       end
     end
@@ -269,6 +273,19 @@ describe Lyre::Config do
       )
     end
 
+    {".riffer" => "example/.riffer", "../_shared" => "_shared"}.each do |folder, label|
+      it "returns the problem when #{label}/settings.json is a folder" do
+        profile.write_settings("model" => "a/b")
+        FileUtils.rm_f(File.join(profile.path, folder, "settings.json"))
+        FileUtils.mkdir_p(File.join(profile.path, folder, "settings.json"))
+
+        assert_equal(
+          "#{label}/settings.json: cannot be read: Is a directory",
+          Lyre::Config.check(Lyre::Profile.new(profile.path)).problems.first
+        )
+      end
+    end
+
     it "returns secret and schema problems together" do
       assert_equal(multiple_problems_messages, Lyre::Config.check(fixture("multiple_problems")).problems)
     end
@@ -276,7 +293,7 @@ describe Lyre::Config do
     it "reads the shared file next to the profile when the path ends in a dot" do
       assert_equal(
         multiple_problems_messages,
-        Lyre::Config.check(File.join(fixture("multiple_problems"), ".")).problems
+        Lyre::Config.check(Lyre::Profile.new(File.join(fixtures, "multiple_problems", "example", "."))).problems
       )
     end
 

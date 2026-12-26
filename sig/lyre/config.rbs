@@ -1,7 +1,4 @@
 class Lyre::Config
-  class Invalid < StandardError
-  end
-
   class Server < Data
     attr_reader name: String
     attr_reader url: String
@@ -44,11 +41,11 @@ class Lyre::Config
   DEFAULT_TIMEOUT: Integer
   DEFAULT_MAX_RESULT: Integer
 
-  def self.load: (String profile_dir, env: Hash[String, String]) -> instance
+  def self.load: (Lyre::Profile profile, env: Hash[String, String]) -> instance
 
-  def self.read: (String profile_dir) -> Written
+  def self.read: (Lyre::Profile profile) -> Written
 
-  def self.check: (String profile_dir) -> CheckResult
+  def self.check: (Lyre::Profile profile) -> CheckResult
 
   attr_reader model: String
   attr_reader reasoning: String?
@@ -68,22 +65,15 @@ class Lyre::Config
     fingerprint: String
   ) -> void
 
-  def self.validate: (String profile_dir) -> [Hash[String, untyped], Hash[String, String]]
+  def self.validate: (Lyre::Profile profile) -> [Lyre::Config::Merge::Result, Array[String]]
 
-  def self.validate_settings: (
-    Hash[String, untyped]? shared,
-    Hash[String, untyped] profile,
-    String shared_display,
-    String profile_display
-  ) -> [Hash[String, untyped], Hash[String, String]]
-
-  def self.read_required_settings: (String path, String display) -> Hash[String, untyped]
-
-  def self.read_optional_settings: (String path, String display) -> [Hash[String, untyped]?, Array[String]]
+  def self.read_settings: (String path, String label, if_missing: Array[String]) -> [Hash[String, untyped], Array[String]]
 
   def self.parse_file: (String path) -> untyped
 
   def self.resolve_servers: (Hash[String, untyped] settings, Hash[String, String] env) -> [Array[Server], Array[String]]
+
+  def self.resolve_server: (String name, Hash[String, untyped] server, Hash[String, String] env) -> [Server, Array[String]]
 
   def self.referenced_variables: (Hash[String, untyped] settings) -> Array[String]
 

@@ -43,7 +43,7 @@ describe Lyre::CLI::Ask do
   def ask(env: ScriptedProvider::ENVIRONMENT)
     out = StringIO.new
     err = StringIO.new
-    status = Lyre::CLI::Ask.call(profile.path, "Hello?", out:, err:, env:)
+    status = Lyre::CLI::Ask.call(Lyre::Profile.new(profile.path), "Hello?", out:, err:, env:)
     [status, out.string, err.string]
   end
 
@@ -53,7 +53,7 @@ describe Lyre::CLI::Ask do
     provider.calls.first.fetch(:messages).map { |message| message.fetch(:content) }.join("\n")
   end
 
-  def fingerprint = "fingerprint #{Lyre::Config.read(profile.path).fingerprint}\n"
+  def fingerprint = "fingerprint #{Lyre::Config.read(Lyre::Profile.new(profile.path)).fingerprint}\n"
 
   def verbs(server) = server.requests.map(&:verb)
 

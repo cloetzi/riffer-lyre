@@ -32,20 +32,20 @@ describe Lyre::Extensions::Skills do
   describe ".call" do
     it "names the extension skills" do
       Dir.mktmpdir do |dir|
-        assert_equal("skills", Lyre::Extensions::Skills.call(dir).name)
+        assert_equal("skills", Lyre::Extensions::Skills.call(File.join(dir, "skills")).name)
       end
     end
 
     it "lists no skills when the profile has no skills folder" do
       Dir.mktmpdir do |dir|
-        assert_empty(skills_backend(Lyre::Extensions::Skills.call(dir)).list_skills)
+        assert_empty(skills_backend(Lyre::Extensions::Skills.call(File.join(dir, "skills"))).list_skills)
       end
     end
 
     it "lists the skills in the profile's skills folder" do
       Dir.mktmpdir do |dir|
         write_skill(dir, "Greet the user")
-        backend = skills_backend(Lyre::Extensions::Skills.call(dir))
+        backend = skills_backend(Lyre::Extensions::Skills.call(File.join(dir, "skills")))
 
         assert_equal(["greet"], backend.list_skills.map(&:name))
       end
