@@ -35,7 +35,8 @@ class Lyre::State
       "runtime/sessions/*.jsonl" => lambda { |lines|
         lines.map { |line| line.fetch(:type) == "review" ? {**line, lines: no_lines} : line }
       }
-    }
+    },
+    only_new_entries
   ].freeze
 
   def self.version = Upgrade::FIRST + MIGRATIONS.size
@@ -112,6 +113,8 @@ class Lyre::State
     path
   end
 
+  def self.profile_skills_path(path) = File.join(path, "runtime", "profile_skills.jsonl")
+
   private_class_method :new, :claim, :claim_empty, :lock, :beside, :allowed_path
 
   # @dynamic sessions
@@ -132,6 +135,10 @@ class Lyre::State
   end
 
   def last_runs = Lyre::State::LastRuns.new(File.join(@runtime, "last-run.json"), @writes)
+
+  def keep_profile_skills(names)
+    @writes.share { Lyre::State::Lines.replace(Lyre::State.profile_skills_path(@path), [{names:}]) }
+  end
 
   def journal(channel)
     Lyre::State::Journal.new(File.join(runtime_folder("journals"), "#{channel}.jsonl"), @writes)

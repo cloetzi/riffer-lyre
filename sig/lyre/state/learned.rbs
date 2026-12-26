@@ -5,6 +5,8 @@ class Lyre::State::Learned
   JOBS: String
   LISTS: Array[String]
   NAMED_FILES: Regexp
+  SKILL_FILE: Regexp
+  OFFER_FILE: Regexp
   OWNER: String
   FRACTION_DIGITS: Integer
 
@@ -16,9 +18,13 @@ class Lyre::State::Learned
 
   def self.skill: (String name) -> String
 
+  def self.offer: (String name) -> String
+
   def initialize: (String dir, Lyre::State::WriteLock writes, clock: ^() -> Time) -> void
 
   def files: () -> Array[String]
+
+  def skill_names: () -> Array[String]
 
   def entries: (String file) -> Array[String]
 

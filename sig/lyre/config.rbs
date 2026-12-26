@@ -129,6 +129,10 @@ class Lyre::Config
 
   def episodes: () -> Episodes
 
+  def skill_learning: () -> String
+
+  def profile_skills: () -> Array[String]
+
   def channels: () -> Array[Channel]
 
   def extensions: () -> Hash[String, Lyre::Extensions::Loaded]

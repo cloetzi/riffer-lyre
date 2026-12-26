@@ -6,6 +6,7 @@ class Lyre::State::Conversations
   @mutex: Thread::Mutex
   @unreviewed: Array[Lyre::State::Episode]
   @news: Hash[String, Lyre::State::News]
+  @offers: Hash[String, Lyre::State::Offers]
   @episodes: Hash[String, Lyre::State::Episodes]
 
   def initialize: (
@@ -26,6 +27,8 @@ class Lyre::State::Conversations
   def next_quiet_at: () -> Time?
 
   def news: (String id) -> Lyre::State::News
+
+  def offers: (String id) -> Lyre::State::Offers
 
   def mark_reviewed: (Lyre::State::Episode episode, String outcome, Array[String] lines) -> void
 

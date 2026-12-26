@@ -1,5 +1,6 @@
 class Lyre::Extensions::Episode < Data
   interface _Learned
+    def skill_names: () -> Array[String]
     def entries: (String file) -> Array[String]
     def change: (
       Array[Lyre::State::Learned::Edit] edits,

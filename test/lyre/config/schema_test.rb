@@ -311,6 +311,15 @@ describe Lyre::Config::Schema do
       )
     end
 
+    it "reports a learning.skills that is no known way to learn" do
+      settings = {"model" => "mock/model", "learning" => {"skills" => "on"}}
+
+      assert_equal(
+        ["#{path}: \"learning.skills\" must be one of \"ask\", \"auto\", \"off\""],
+        check(settings, sources_for("model", "learning.skills"))
+      )
+    end
+
     it "reports an extensions.disabled that is not an array" do
       settings = {"model" => "mock/model", "extensions" => {"disabled" => "skills"}}
 
@@ -528,7 +537,7 @@ describe Lyre::Config::Schema do
         "timezone" => "America/New_York",
         "max_steps" => 20,
         "episodes" => {"idle_hours" => 0.5, "carry_messages" => 0, "max_tokens" => 9000},
-        "learning" => {"memory" => "off"},
+        "learning" => {"memory" => "off", "skills" => "auto"},
         "memory" => {"max_chars" => 2000},
         "schedule" => {"chat_jobs" => false},
         "backup" => {"key" => %w[BACKUP_KEY]},
@@ -560,6 +569,7 @@ describe Lyre::Config::Schema do
         "episodes.carry_messages",
         "episodes.max_tokens",
         "learning.memory",
+        "learning.skills",
         "memory.max_chars",
         "schedule.chat_jobs",
         "backup.key",

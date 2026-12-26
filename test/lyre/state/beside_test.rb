@@ -23,4 +23,21 @@ describe Lyre::State::Beside do
       assert_equal([[dir, :refused], :written], [held, write.call])
     end
   end
+
+  describe "#profile_skills" do
+    let(:beside) { Lyre::State::Beside.new(dir, Lyre::State::WriteLock.new(dir)) }
+
+    it "has none before a Lyre has run" do
+      assert_empty(beside.profile_skills)
+    end
+
+    it "has the names that the last Lyre has kept" do
+      profile = Lyre::Profile.new("/nowhere")
+      Lyre::State.open(dir, profile:) { |state|
+        [["old"], %w[greet plan]].each { |names| state.keep_profile_skills(names) }
+      }
+
+      assert_equal(%w[greet plan], beside.profile_skills)
+    end
+  end
 end

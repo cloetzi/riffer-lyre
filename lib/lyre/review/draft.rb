@@ -3,8 +3,8 @@
 class Lyre::Review::Draft
   UNSAVED = 0
 
-  # @dynamic note
-  attr_reader :note
+  # @dynamic note, proposed
+  attr_reader :note, :proposed
 
   def initialize(learned, episode)
     @learned = learned
@@ -13,6 +13,7 @@ class Lyre::Review::Draft
     files = {}
     @files = files
     @remembered = []
+    @shown = []
   end
 
   def entries(file) = @files.fetch(file) { @learned.entries(file) }
@@ -32,10 +33,24 @@ class Lyre::Review::Draft
     @note = text
   end
 
+  def skill_names = @learned.skill_names
+
+  def show_skill(name)
+    return if @shown.include?(name)
+
+    @shown += [name]
+    @learned.entries(Lyre::State::Learned.skill(name)).first
+  end
+
+  def propose_skill(name, file, text)
+    @proposed = name
+    @skill = Lyre::State::Learned::Edit.new(file:, before: @learned.entries(file).first, after: text)
+  end
+
   def edits
     note = @note
-    return @remembered unless note
-
-    [*@remembered, Lyre::State::Learned::Edit.new(file: Lyre::State::Learned.note(@episode), before: nil, after: note)]
+    written = Lyre::State::Learned::Edit.new(file: Lyre::State::Learned.note(@episode), before: nil, after: note)
+    skill = @skill unless @skill&.before == @skill&.after
+    [*@remembered, skill, (written if note)].compact
   end
 end

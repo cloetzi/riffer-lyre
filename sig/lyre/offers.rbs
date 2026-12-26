@@ -1,0 +1,22 @@
+class Lyre::Offers
+  interface _Kind
+    def question: (String name) -> String?
+    def accept: (Lyre::State::Offer offer) -> String?
+    def decline: (Lyre::State::Offer offer) -> nil
+  end
+
+  YES: Regexp
+
+  @saved: Lyre::State::Offers
+  @kinds: Hash[String, _Kind]
+
+  def initialize: (Lyre::State::Offers saved, Hash[String, _Kind] kinds) -> void
+
+  def make: () { (String question) -> void } -> void
+
+  def answer: (String words) -> String?
+
+  private
+
+  def of_kinds: (Array[Lyre::State::Offer] offers) -> Array[[Lyre::State::Offer, _Kind]]
+end

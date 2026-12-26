@@ -2,6 +2,8 @@ class Lyre::State::Sessions
   class Unwritable < StandardError
   end
 
+  MARKS: Array[Class]
+
   @dir: String
   @writes: Lyre::State::WriteLock
 
@@ -24,6 +26,8 @@ class Lyre::State::Sessions
   def unreviewed_episodes: () -> Array[Lyre::State::Episode]
 
   def untold_reviews: (String conversation) -> Hash[Lyre::State::Episode, Lyre::State::Review]
+
+  def offers: (String conversation) -> Array[Lyre::State::Offer]
 
   def delete: (String id) -> void
 

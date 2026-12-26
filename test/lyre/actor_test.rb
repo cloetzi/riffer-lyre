@@ -5,6 +5,7 @@ require "support/conversation_folder"
 require "support/mcp_test_server"
 require "support/owner_prompt"
 require "support/recorded_output"
+require "support/saved_episode"
 
 describe Lyre::Actor do
   let(:folder) { ConversationFolder.new }
@@ -441,6 +442,87 @@ describe Lyre::Actor do
       end
 
       assert_equal(%w[First One. Second], states.last(3))
+    end
+  end
+
+  describe "#post with a skill to offer" do
+    let(:question) { "I worked out how to do \"plan\": Plans\nKeep it for next time? Answer \"yes\" to keep it." }
+    let(:kept) { "Kept. I'll use \"plan\" from our next conversation on." }
+
+    before do
+      SavedEpisode.start(folder.sessions, id: "old", conversation: "other")
+      folder.learned.change(
+        [
+          Lyre::State::Learned::Edit.new(
+            file: "offers/plan/SKILL.md",
+            before: nil,
+            after: Lyre::SkillText.render("plan", "Plans", "Steps")
+          )
+        ],
+        source: "review",
+        episode: "old",
+        max_chars: nil
+      )
+      folder.offers.add("old", "skill", "plan")
+    end
+
+    def skill = folder.learned.entries("skills/plan/SKILL.md").size
+
+    def post(*texts, source: "owner")
+      with_actor { |actor| texts.flat_map { |text| post_one(actor, text, source) } }
+    end
+
+    def post_one(actor, text, source)
+      own = RecordedOutput.new
+      actor.post(prompt(text, source:), own)
+      deadline = Time.now + RecordedOutput::WAIT_SECONDS
+      sleep(0.01) until own.finished.positive? || Time.now > deadline
+      own.rest
+    end
+
+    it "keeps the offer for a turn that the owner starts" do
+      ScriptedProvider.answer_with({content: "Good morning."})
+
+      assert_equal([[:answer, "Good morning."]], post("Brief me", source: "job"))
+    end
+
+    it "keeps the offer when the answer itself asks something" do
+      ScriptedProvider.answer_with({content: "Shall I book it?"}, {content: "Booked."})
+      lines = post("Find a table", "yes")
+
+      assert_equal([%i[answer answer notice], question], [lines.map(&:first), lines.last.last])
+    end
+
+    it "keeps the offer while other messages wait" do
+      answer_when_told_to_go_on("One.", "Two.")
+      lines = with_actor do |actor|
+        actor.post(prompt("First"), output)
+        wait_until_begun
+        actor.post(prompt("retry"), output)
+        2.times { go_on << true }
+        output.take(3)
+      end
+
+      assert_equal(%i[answer answer notice], lines.map(&:first))
+    end
+
+    it "offers it once after the answer, and keeps it on yes without asking the model" do
+      provider = ScriptedProvider.answer_with({content: "Hello."}, {content: "Bye."})
+      lines = post("Hi", "Yes!", "yes")
+
+      assert_equal(
+        [[[:answer, "Hello."], [:notice, question], [:notice, kept], [:answer, "Bye."]], 1, 2],
+        [lines, skill, provider.calls.size]
+      )
+    end
+
+    ["What now?", "stop", "retry"].each do |words|
+      it "takes #{words.inspect} for a no" do
+        ScriptedProvider.answer_with({content: "Hello."}, {content: "One."}, {content: "Two."})
+        post("Hi", words, "yes")
+
+        assert_equal([0, []], [skill, folder.learned.entries("offers/plan/SKILL.md")])
+      end
     end
   end
 

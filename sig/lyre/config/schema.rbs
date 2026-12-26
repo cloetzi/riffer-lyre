@@ -47,7 +47,9 @@ module Lyre::Config::Schema
   POSITIVE_INTEGER_CHECK: ^(json) -> String?
   COUNT_CHECK: ^(json) -> String?
   LEARNING: Array[String]
+  SKILL_LEARNING: Array[String]
   LEARNING_CHECK: ^(json) -> String?
+  SKILL_LEARNING_CHECK: ^(json) -> String?
   EXTENSIONS_CHECK: ^(json) -> String?
 
   MODEL_CHECK: ^(json) -> String?

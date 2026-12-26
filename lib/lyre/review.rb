@@ -9,6 +9,7 @@ class Lyre::Review
 
   SOURCE = "review"
   LEAST_MESSAGES = 2
+  LEARNED = "Learned how to do \"%s\". See or undo it with lyre learned."
 
   def self.enough?(messages)
     messages.count { |message| message.fetch(:source) == "owner" } >= LEAST_MESSAGES
@@ -45,8 +46,14 @@ class Lyre::Review
 
   def finish(outcome, edits)
     remembered = edits.select { |edit| Lyre::State::Learned::MEMORY_FILES.include?(edit.file) }
-    @conversations.mark_reviewed(@episode, outcome, remembered.map { |edit| Lyre::Memory::Tool.line(edit) })
+    offers = @conversations.offers(@episode.conversation)
+    skills_in(edits, Lyre::State::Learned::OFFER_FILE).each { |name| offers.add(id, Lyre::SkillOffers::KIND, name) }
+    kept = skills_in(edits, Lyre::State::Learned::SKILL_FILE)
+    lines = remembered.map { |edit| Lyre::Memory::Tool.line(edit) } + kept.map { |name| format(LEARNED, name) }
+    @conversations.mark_reviewed(@episode, outcome, lines)
   end
+
+  def skills_in(edits, pattern) = edits.filter_map { |edit| edit.file[pattern, 1] }
 
   def saved_edits
     @learned.changes.find { |change| change.source == SOURCE && change.episode == id }&.edits
@@ -83,16 +90,7 @@ class Lyre::Review
   end
 
   def ask(part, draft)
-    offered = Lyre::Extensions::Episode.new(
-      id:,
-      sessions: @sessions,
-      learned: draft,
-      note: -> (_started) { },
-      source: -> { SOURCE },
-      clock: @clock,
-      tell: -> (_line) { }
-    )
-    runtime = @agent.build_review(offered, Extension.call(draft))
+    runtime = @agent.build_review(offered(draft), extensions(draft))
     begin
       @runtime = runtime
       runtime.on_message { runtime.cancel if @cancelled }
@@ -101,6 +99,26 @@ class Lyre::Review
       @runtime = nil
       runtime.close
     end
+  end
+
+  def offered(draft)
+    Lyre::Extensions::Episode.new(
+      id:,
+      sessions: @sessions,
+      learned: draft,
+      note: -> (_started) { },
+      source: -> { SOURCE },
+      clock: @clock,
+      tell: -> (_line) { }
+    )
+  end
+
+  def extensions(draft)
+    learning = @agent.skill_learning
+    return [Extension.call(draft)] if learning == "off"
+
+    skill = SkillExtension.call(draft, profile_skills: @agent.profile_skills, auto: learning == "auto")
+    [Extension.call(draft), skill]
   end
 
   def stop_reason_of(runtime, part)

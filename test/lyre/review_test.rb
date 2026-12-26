@@ -80,7 +80,7 @@ describe Lyre::Review do
       said = prompts(provider).first.last.lines(chomp: true).first(2).map { |line| line[19..] }
 
       assert_equal(
-        [%w[remember write_note], ["Owner: I have a dog", "Lyre: You said: I have a dog"]],
+        [%w[remember write_note propose_skill], ["Owner: I have a dog", "Lyre: You said: I have a dog"]],
         [provider.calls.first.fetch(:tools).map(&:name), said]
       )
     end
@@ -188,6 +188,51 @@ describe Lyre::Review do
       review
 
       assert_equal([[], ["done", ["Noted: Has a dog"]]], [provider.calls, outcome])
+    end
+  end
+
+  describe "#run with a skill" do
+    let(:text) { Lyre::SkillText.render("plan", "Plans", "Steps") }
+
+    def propose = use("propose_skill", name: "plan", description: "Plans", instructions: "Steps")
+
+    def review_with_skill
+      talk("Plan my week", "Great, thanks")
+      ScriptedProvider.answer_with(propose, note("A plan."), {content: "Done."}).tap { review }
+    end
+
+    def kept = %w[offers/plan/SKILL.md skills/plan/SKILL.md].map { |file| learned.entries(file).first }
+
+    def waiting = conversations.offers("room").waiting.map(&:name)
+
+    it "waits with the offer, as one change with the note" do
+      review_with_skill
+
+      assert_equal([["done", []], [text, nil], ["plan"], 1], [outcome, kept, waiting, learned.changes.size])
+    end
+
+    describe "with auto" do
+      let(:settings) { {"learning" => {"skills" => "auto"}} }
+
+      it "keeps it and says so in one line" do
+        review_with_skill
+        line = "Learned how to do \"plan\". See or undo it with lyre learned."
+
+        assert_equal([["done", [line]], [nil, text], []], [outcome, kept, waiting])
+      end
+    end
+
+    describe "with off" do
+      let(:settings) { {"learning" => {"skills" => "off"}} }
+
+      it "has no tool for it" do
+        provider = review_with_skill
+
+        assert_equal(
+          [%w[remember write_note], [nil, nil], []],
+          [provider.calls.first.fetch(:tools).map(&:name), kept, waiting]
+        )
+      end
     end
   end
 

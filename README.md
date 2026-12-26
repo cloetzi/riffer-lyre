@@ -100,7 +100,7 @@ profiles/
     skills/weekly-plan/SKILL.md    instructions the agent loads when a task calls for them
 ```
 
-`.riffer/settings.json` and `AGENTS.md` are required. A profile that needs no `AGENTS.md` says so with `"extensions": {"disabled": ["persona"]}`; `skills`, `mcp`, `memory`, `note`, `reminders` and `recall` can be disabled the same way. A setting in the profile wins over the same one in `_shared`, and an MCP server or a provider that both name is taken whole from the profile.
+`.riffer/settings.json` and `AGENTS.md` are required. A profile that needs no `AGENTS.md` says so with `"extensions": {"disabled": ["persona"]}`; `skills`, `learned_skills`, `mcp`, `memory`, `note`, `reminders` and `recall` can be disabled the same way. A setting in the profile wins over the same one in `_shared`, and an MCP server or a provider that both name is taken whole from the profile.
 
 Each entry under `mcp.servers` is a server whose tools the agent may use. The agent only sees the tools that match a pattern under `tools.allow` or `tools.ask`. Settings never hold a secret: `auth` names the environment variable to read it from, and a `${name}` placeholder in `headers`, in the path of `url` or in the value of one of its parameters says where it goes:
 
@@ -260,12 +260,23 @@ Lyre also learns without being asked. When a chat has been quiet for `episodes.i
 
 The facts are in the state folder, one paragraph each, in `learned/memory/USER.md` (about you) and `learned/memory/MEMORY.md` (the rest). You can edit both by hand. The notes are in `learned/episodes`. A new episode starts with the last note of its room, up to seven days old, so the model knows what was open. Disable the `note` extension to start without it. All rooms share them, and the model gets them at the start of an episode. [`lyre learned`](#see-what-lyre-learned) shows them and every change, and takes a change back.
 
+When Lyre worked out how to do something that is likely to come again, such as your weekly plan, the same reading can propose it as a skill: a name, a description and the steps, with the tools to call and what didn't work. Lyre offers it once, after the answer to your next message:
+
+```text
+I worked out how to do "weekly-plan": Plans the week from the calendar.
+Keep it for next time? Answer "yes" to keep it.
+```
+
+Only "yes" as your next message keeps it, within seven days. Anything else means no. Lyre waits with the offer while its own answer ends with a question, so that a "yes" can't mean two things. `lyre learned` shows the steps before you decide. A kept skill is in `learned/skills`, and the model has it from the next episode on. It holds only a name, a description and text: every other field and file is ignored, and a tool that it names still needs its rule in the profile. A skill in the profile with the same name wins. Lyre can propose a new version of a skill that it learned, never of one in the profile.
+
 ```json
-"learning": { "memory": "auto" },
+"learning": { "memory": "auto", "skills": "ask" },
 "memory": { "max_chars": 4000 }
 ```
 
-With `"memory": "off"`, or with the `memory` extension disabled, Lyre neither reads nor writes the two files, and a review only writes its note. `max_chars` is the most that each of them may hold; when one is full, the model has to shorten or remove something first.
+`"skills": "auto"` keeps a skill without asking, and Lyre says so in one line. With `"off"`, or with the `learned_skills` extension disabled, Lyre proposes none and doesn't use the ones it has.
+
+With `"memory": "off"`, or with the `memory` extension disabled, Lyre neither reads nor writes the two files, and a review keeps no facts. `max_chars` is the most that each of them may hold; when one is full, the model has to shorten or remove something first.
 
 Nine commands work on a profile or its state folder. From a checkout of this repository, run them as `exe/lyre`:
 
@@ -487,7 +498,7 @@ lyre learned --state /state undo 12
 
 The first form shows everything that Lyre has learned, each with the day and the number of its last change. `log` lists the changes, the newest first: the number, the time, who made it, and the text before and after. `owner` stands for you, also when you edited a file by hand. `undo` takes one change back. That is a change too, so it can be undone in turn. When a later change has touched the same text, Lyre refuses and names that change.
 
-The command needs no profile and works while Lyre runs. A conversation notices an undo when its next episode starts.
+The command needs no profile and works while Lyre runs. A conversation notices an undo when its next episode starts. The first form also shows a skill that Lyre offered and that waits for your "yes", and says when a learned skill isn't used because the profile had one with the same name when Lyre last started.
 
 | Exit status | Meaning                                                                                 |
 | ----------- | --------------------------------------------------------------------------------------- |

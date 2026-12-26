@@ -1,0 +1,9 @@
+class Lyre::State::Offer < Data
+  attr_reader episode: String
+  attr_reader kind: String
+  attr_reader name: String
+  attr_reader status: String
+  attr_reader recorded_at: String
+
+  def self.new: (episode: String, kind: String, name: String, status: String, recorded_at: String) -> instance
+end

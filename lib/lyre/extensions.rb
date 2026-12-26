@@ -4,6 +4,7 @@ module Lyre::Extensions
   ALL = {
     "persona" => Persona,
     "skills" => Skills,
+    "learned_skills" => LearnedSkills,
     "mcp" => Mcp,
     "memory" => Memory,
     "note" => Note,

@@ -1,0 +1,5 @@
+module Lyre::Review::SkillExtension
+  INSTRUCTIONS: String
+
+  def self.call: (Lyre::Review::Draft draft, profile_skills: Array[String], auto: bool) -> Riffer::Rig::Extension
+end

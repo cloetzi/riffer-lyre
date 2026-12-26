@@ -17,6 +17,8 @@ module Lyre::State::Entries
       {type: "closing", **entry.to_h}
     when Lyre::State::Review
       {type: "review", **entry.to_h}
+    when Lyre::State::Offer
+      {type: "offer", **entry.to_h}
     when Riffer::Rig::Stores::MessageEntry
       {type: "message", message: entry.message, recorded_at: entry.recorded_at}
     when Riffer::Rig::Stores::ModelEntry
@@ -50,6 +52,14 @@ module Lyre::State::Entries
       Lyre::State::Closing.new(reason: saved.fetch(:reason), recorded_at:)
     when "review"
       Lyre::State::Review.new(outcome: saved.fetch(:outcome), lines: saved.fetch(:lines), recorded_at:)
+    when "offer"
+      Lyre::State::Offer.new(
+        episode: saved.fetch(:episode),
+        kind: saved.fetch(:kind),
+        name: saved.fetch(:name),
+        status: saved.fetch(:status),
+        recorded_at:
+      )
     when "message"
       Riffer::Rig::Stores::MessageEntry.new(message: saved.fetch(:message), recorded_at:)
     when "model"

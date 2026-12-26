@@ -6,13 +6,17 @@ class Lyre::State::Learned
   MEMORY_FILES = [USER, MEMORY].freeze
   JOBS = "jobs.yml"
   LISTS = [*MEMORY_FILES, JOBS].freeze
-  NAMED_FILES = %r{\A(?:episodes/[\w-]+\.md|skills/[\w-]+/SKILL\.md)\z}
+  NAMED_FILES = %r{\A(?:episodes/[\w-]+\.md|(?:skills|offers)/[\w-]+/SKILL\.md)\z}
+  SKILL_FILE = %r{\Askills/([\w-]+)/}
+  OFFER_FILE = %r{\Aoffers/([\w-]+)/}
   OWNER = "owner"
   FRACTION_DIGITS = 3
 
   def self.note(episode) = "episodes/#{episode}.md"
 
   def self.skill(name) = "skills/#{name}/SKILL.md"
+
+  def self.offer(name) = "offers/#{name}/SKILL.md"
 
   def initialize(dir, writes, clock:)
     @files = Files.new(dir)
@@ -22,6 +26,8 @@ class Lyre::State::Learned
   end
 
   def files = LISTS + @files.names.grep(NAMED_FILES).sort
+
+  def skill_names = files.filter_map { |file| file[SKILL_FILE, 1] }
 
   def entries(file)
     @writes.alone do

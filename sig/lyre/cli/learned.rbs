@@ -19,7 +19,11 @@ module Lyre::CLI::Learned
 
   def with_learned: (String state_dir, IO err, ^() -> Time clock) { (Lyre::State::Learned learned) -> Integer } -> Integer
 
+  def with_beside: (String state_dir, IO err) { (Lyre::State::Beside beside) -> Integer } -> Integer
+
   def made_by: (Array[Lyre::State::Learned::Change] changes) -> Hash[[String, String?], Lyre::State::Learned::Change]
+
+  def titled: (String file, Array[String] profile_skills) -> String
 
   def described: (String text, Lyre::State::Learned::Change change) -> Array[String]
 

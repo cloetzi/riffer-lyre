@@ -111,6 +111,10 @@ class Lyre::Actor
 
   def answer: (Message message) -> void
 
+  def answer_offer: (Lyre::Prompt prompt) -> String?
+
+  def make_offer: (_Output output) -> void
+
   def messages_in: (Array[entry] entries) -> Array[Message]
 
   def take_joining: (bool joinable) -> Array[Message]

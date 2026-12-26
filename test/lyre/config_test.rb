@@ -287,7 +287,7 @@ describe Lyre::Config do
     it "loads the extensions that are not disabled" do
       extensions = load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).extensions.keys
 
-      assert_equal(%w[persona mcp memory note reminders recall], extensions)
+      assert_equal(%w[persona learned_skills mcp memory note reminders recall], extensions)
     end
 
     it "computes a fingerprint as a SHA-256 hex digest" do
@@ -568,6 +568,42 @@ describe Lyre::Config do
       note = "\"channels.matrix.allowed\" lists nobody, so Lyre answers nobody there"
 
       assert_equal([[note], [note], []], notes)
+    end
+  end
+
+  describe "#skill_learning" do
+    def skill_learning(settings)
+      profile.write_settings({"model" => "mock/model", **settings})
+      Lyre::Config.load(Lyre::Profile.new(profile.path), env: {}).skill_learning
+    end
+
+    it "is off without the extension" do
+      settings = {"learning" => {"skills" => "auto"}, "extensions" => {"disabled" => ["learned_skills"]}}
+
+      assert_equal("off", skill_learning(settings))
+    end
+
+    it "asks unless told otherwise" do
+      assert_equal(
+        %w[ask auto],
+        [{}, {"learning" => {"skills" => "auto"}}].map { |settings| skill_learning(settings) }
+      )
+    end
+  end
+
+  describe "#profile_skills" do
+    def profile_skills(disabled)
+      profile.write_settings({"model" => "mock/model", "extensions" => {"disabled" => disabled}})
+      profile.write_skill("plan")
+      Lyre::Config.load(Lyre::Profile.new(profile.path), env: {}).profile_skills
+    end
+
+    it "has none when they are disabled" do
+      assert_empty(profile_skills(["skills"]))
+    end
+
+    it "names them" do
+      assert_equal(["plan"], profile_skills([]))
     end
   end
 

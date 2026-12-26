@@ -6,7 +6,11 @@ class Lyre::Review::Draft
   @files: Hash[String, Array[String]]
   @remembered: Array[Lyre::State::Learned::Edit]
 
+  @shown: Array[String]
+  @skill: Lyre::State::Learned::Edit?
+
   attr_reader note: String?
+  attr_reader proposed: String?
 
   def initialize: (Lyre::State::Learned learned, String episode) -> void
 
@@ -20,6 +24,12 @@ class Lyre::Review::Draft
   ) -> (Lyre::State::Learned::Change | Lyre::State::Learned::Refused)
 
   def write_note: (String text) -> void
+
+  def skill_names: () -> Array[String]
+
+  def show_skill: (String name) -> String?
+
+  def propose_skill: (String name, String file, String text) -> void
 
   def edits: () -> Array[Lyre::State::Learned::Edit]
 end

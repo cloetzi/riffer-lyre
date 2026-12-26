@@ -45,6 +45,7 @@ class Lyre::Actor
     prompt = prompt.with(text: prompt.text.scrub, said: prompt.said&.scrub)
     return add(Message.new(prompt:, output:)) unless owner_says?(prompt, STOP)
 
+    answer_offer(prompt)
     output.done unless stop(output)
   end
 
@@ -159,6 +160,9 @@ class Lyre::Actor
 
   def answer(message)
     output = message.output
+    kept = answer_offer(message.prompt)
+    return finish_with(kept, output) if kept
+
     outputs = [output]
     failed = @failed if owner_says?(message.prompt, RETRY)
     @failed = nil if failed
@@ -187,7 +191,20 @@ class Lyre::Actor
       write_last("The answer is not complete: #{stop_reason}", output)
     end
 
+    make_offer(output) if stop_reason == :completed && joinable
     outputs.each { |finished| finish_output(finished) } unless @cut
+  end
+
+  def answer_offer(prompt)
+    # @type var line: String?
+    line = nil
+    failure_of { line = @conversation.answer_offer(prompt.said || prompt.text) } if prompt.source == "owner"
+    line
+  end
+
+  def make_offer(output)
+    quiet = @mutex.synchronize { @waiting.empty? && !@closing }
+    failure_of { @conversation.make_offer(output) } if quiet
   end
 
   def messages_in(entries) = entries.flat_map { |entry| entry.is_a?(Message) ? [entry] : [] }

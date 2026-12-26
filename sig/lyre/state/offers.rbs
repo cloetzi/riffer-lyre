@@ -1,0 +1,32 @@
+class Lyre::State::Offers
+  WAITING: String
+  MADE: String
+  OVER: String
+
+  @sessions: Lyre::State::Sessions
+  @offers: Array[Lyre::State::Offer]
+  @clock: ^() -> Time
+  @mutex: Thread::Mutex
+
+  def self.open: (Array[Lyre::State::Offer] offers) -> Array[Lyre::State::Offer]
+
+  def initialize: (Lyre::State::Sessions sessions, Array[Lyre::State::Offer] offers, clock: ^() -> Time) -> void
+
+  def waiting: () -> Array[Lyre::State::Offer]
+
+  def made: () -> Array[Lyre::State::Offer]
+
+  def add: (String episode, String kind, String name) -> void
+
+  def make: (Lyre::State::Offer offer) -> void
+
+  def finish: (Lyre::State::Offer offer) -> void
+
+  private
+
+  def with_status: (String status) -> Array[Lyre::State::Offer]
+
+  def save: (Lyre::State::Offer offer) -> void
+
+  def timestamp: () -> String
+end

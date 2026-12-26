@@ -98,6 +98,23 @@ describe Lyre::CLI::Learned do
     end
   end
 
+  describe ".list with skills" do
+    it "says which one waits for an answer and which one the profile replaces" do
+      %w[skills/greet skills/tea offers/plan].each { |name| learn("#{name}/SKILL.md", nil, "Steps") }
+      open_state { |state| state.keep_profile_skills(["greet"]) }
+      Lyre::CLI::Learned.list(dir, out:, err:)
+
+      assert_equal(
+        [
+          "offers/plan/SKILL.md (offered, waits for your \"yes\")",
+          "skills/greet/SKILL.md (not used, because the profile has a skill with this name)",
+          "skills/tea/SKILL.md"
+        ],
+        out.string.lines(chomp: true).grep(/SKILL/)
+      )
+    end
+  end
+
   describe ".log" do
     def log = result_of(Lyre::CLI::Learned.log(dir, out:, err:))
 

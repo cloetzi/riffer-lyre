@@ -11,6 +11,9 @@ class Lyre::State::Conversations
     # @type var news: Hash[String, Lyre::State::News]
     news = {}
     @news = news
+    # @type var offers: Hash[String, Lyre::State::Offers]
+    offers = {}
+    @offers = offers
     @episodes = sessions.conversations.to_h { |id| [id, build(id)] }
   end
 
@@ -33,6 +36,10 @@ class Lyre::State::Conversations
 
   def news(id)
     @mutex.synchronize { @news[id] ||= load_news(id) }
+  end
+
+  def offers(id)
+    @mutex.synchronize { @offers[id] ||= Lyre::State::Offers.new(@sessions, @sessions.offers(id), clock: @clock) }
   end
 
   def mark_reviewed(episode, outcome, lines)
