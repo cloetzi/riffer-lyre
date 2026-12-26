@@ -38,7 +38,46 @@ describe Lyre::Mcp::Connection do
     requests.map { |request| [request.body&.fetch("method") || request.verb, request.headers.key?("mcp-session-id")] }
   end
 
+  def with_proxy(url)
+    names = %w[http_proxy https_proxy no_proxy NO_PROXY]
+    before = names.to_h { |name| [name, ENV.fetch(name, nil)] }
+    ENV.update("http_proxy" => url, "https_proxy" => url, "no_proxy" => nil, "NO_PROXY" => nil)
+    yield
+  ensure
+    ENV.update(before)
+  end
+
+  def try_to_connect(url)
+    Lyre::Mcp::Connection.new(url:, timeout: 1).connect
+  rescue MCP::Client::RequestHandlerError
+    nil
+  end
+
   describe "#connect" do
+    %w[http HTTP].each do |scheme|
+      it "sends nothing for a plain #{scheme} url to the environment's proxy" do
+        proxy = modern
+        with_proxy(proxy.url) { try_to_connect("#{scheme}://notes.internal/mcp") }
+
+        assert_empty(proxy.requests)
+      ensure
+        proxy.stop
+      end
+    end
+
+    it "tells the environment's proxy only the host of an https url" do
+      proxy = TCPServer.new("127.0.0.1", 0)
+      first_line = Thread.new do
+        client = proxy.accept
+        proxy.close
+        client.gets.tap { client.close }
+      end
+
+      with_proxy("http://127.0.0.1:#{proxy.addr[1]}") { try_to_connect("https://notes.internal/mcp") }
+
+      assert_equal("CONNECT notes.internal:443 HTTP/1.1\r\n", first_line.value)
+    end
+
     it "uses no session on a server without a handshake" do
       server = modern
       serve(server) { |connection| connection.call_tool("add", {a: 1, b: 2}) { false } }

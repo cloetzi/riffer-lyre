@@ -8,6 +8,7 @@ class Lyre::Mcp::Connection
     http_timeout = timeout * HTTP_TIMEOUT_MARGIN
     transport = MCP::Client::HTTP.new(url:, headers:, max_reconnection_wait: http_timeout) do |http|
       http.options.timeout = http_timeout
+      http.proxy = nil if http.scheme == "http"
     end
 
     @client = MCP::Client.new(transport:)
