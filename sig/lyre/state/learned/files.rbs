@@ -9,6 +9,10 @@ class Lyre::State::Learned::Files
 
   def names: () -> Array[String]
 
+  def texts: () -> Array[[String, String]]
+
+  def erase: () { (String file, String text) -> bool } -> void
+
   def read: (String file) -> String
 
   def known: (String file) -> String
@@ -20,6 +24,8 @@ class Lyre::State::Learned::Files
   def finish: () -> void
 
   private
+
+  def names_with_known: () -> Array[String]
 
   def log: (Hash[Symbol, untyped] change) -> void
 

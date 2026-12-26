@@ -18,6 +18,7 @@ describe Lyre::Extensions::Note do
         id: "a",
         sessions: nil,
         learned: nil,
+        forgetting: nil,
         note: nil,
         offers: nil,
         source: nil,

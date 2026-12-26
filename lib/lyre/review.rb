@@ -56,7 +56,14 @@ class Lyre::Review
   def skills_in(edits, pattern) = edits.filter_map { |edit| edit.file[pattern, 1] }
 
   def saved_edits
-    @learned.changes.find { |change| change.source == SOURCE && change.episode == id }&.edits
+    earlier = earlier_edits
+    earlier unless earlier.nil? || erased?(earlier)
+  end
+
+  def earlier_edits = @learned.changes.rfind { |change| change.source == SOURCE && change.episode == id }&.edits
+
+  def erased?(edits)
+    edits.any? { |edit| Lyre::State::Learned.episode_of(edit.file) && edit.after == Lyre::State::Redaction::DELETED }
   end
 
   def review(text)
@@ -77,7 +84,8 @@ class Lyre::Review
       end
     end
 
-    save(draft.edits)
+    edits = draft.edits
+    save(earlier_edits ? edits.select { |edit| Lyre::State::Learned.episode_of(edit.file) } : edits)
   end
 
   def save(edits)
@@ -106,6 +114,7 @@ class Lyre::Review
       id:,
       sessions: @sessions,
       learned: draft,
+      forgetting: nil,
       note: -> (_started) { },
       offers: nil,
       source: -> { SOURCE },

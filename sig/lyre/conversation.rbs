@@ -6,6 +6,7 @@ class Lyre::Conversation
   @agent: Lyre::Agent
   @episodes: Lyre::State::Episodes
   @learned: Lyre::State::Learned
+  @forgetting: Lyre::Forgetting
   @news: Lyre::State::News
   @saved_offers: Lyre::State::Offers
   @offers: Lyre::Offers
@@ -28,6 +29,7 @@ class Lyre::Conversation
     agent: Lyre::Agent,
     episodes: Lyre::State::Episodes,
     learned: Lyre::State::Learned,
+    forgetting: Lyre::Forgetting,
     news: Lyre::State::News,
     offers: Lyre::State::Offers,
     clock: ^() -> Time,
@@ -65,6 +67,8 @@ class Lyre::Conversation
   def asked?: () -> bool
 
   def reported: () { () -> Symbol? } -> Symbol?
+
+  def say_deleted: (String line) -> Symbol
 
   def answer: (Array[Lyre::Prompt] prompts, Lyre::Turn::_Output output) -> Symbol?
 

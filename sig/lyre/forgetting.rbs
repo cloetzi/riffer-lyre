@@ -1,0 +1,45 @@
+class Lyre::Forgetting
+  class Question < Data
+    attr_reader text: String
+
+    def self.new: (text: String) -> instance
+  end
+
+  class Refused < Data
+    attr_reader reason: String
+
+    def self.new: (reason: String) -> instance
+  end
+
+  class Proposal < Data
+    attr_reader found: Lyre::State::Eraser::Found
+    attr_reader things: String
+
+    def self.new: (found: Lyre::State::Eraser::Found, things: String) -> instance
+  end
+
+  SHORTEST: Integer
+  DAY: String
+  OUT_OF_REACH: String
+
+  @eraser: Lyre::State::Eraser
+  @conversations: Lyre::State::Conversations
+  @proposal: Proposal?
+  @confirmed: bool
+
+  def initialize: (Lyre::State::Eraser eraser, Lyre::State::Conversations conversations) -> void
+
+  def asked?: () -> bool
+
+  def drop: () -> void
+
+  def propose: (Array[String] quotes) -> (Question | Refused)
+
+  def answer: (Lyre::Prompt prompt, again: bool) -> String?
+
+  private
+
+  def things_in: (Lyre::State::Eraser::Found found) -> String
+
+  def days_of: (Array[Time] days) -> String?
+end

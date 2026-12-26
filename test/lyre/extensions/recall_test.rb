@@ -24,6 +24,7 @@ describe Lyre::Extensions::Recall do
         id:,
         sessions:,
         learned: nil,
+        forgetting: nil,
         note: nil,
         offers: nil,
         source: nil,

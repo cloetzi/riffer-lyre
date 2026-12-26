@@ -16,6 +16,12 @@ describe Lyre::State::Learned::Undo do
       assert_equal("there is no change 2", refusal(2, change(1, edit(nil, "A"))))
     end
 
+    [["[deleted]", "A"], ["A", "[deleted]"]].each do |before, after|
+      it "refuses a change from #{before} to #{after}, because the text is gone" do
+        assert_equal("the text of change 1 was deleted", refusal(1, change(1, edit(before, after))))
+      end
+    end
+
     it "refuses a change that was undone" do
       assert_equal(
         "change 1 was undone by change 2",

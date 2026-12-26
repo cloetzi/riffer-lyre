@@ -85,7 +85,9 @@ class Lyre::State
       raise Lyre::Invalid, ["#{dir}: #{problem}"]
     end
 
-    [new(path, writes), lock]
+    eraser = Lyre::State::Eraser.new(path, writes)
+    eraser.finish
+    [new(path, writes, eraser), lock]
   rescue SystemCallError => e
     raise Lyre::Invalid, ["#{dir}: cannot be the state folder: #{e.message}"]
   end
@@ -117,12 +119,13 @@ class Lyre::State
 
   private_class_method :new, :claim, :claim_empty, :lock, :beside, :allowed_path
 
-  # @dynamic sessions
-  attr_reader :sessions
+  # @dynamic sessions, eraser
+  attr_reader :sessions, :eraser
 
-  def initialize(path, writes)
+  def initialize(path, writes, eraser)
     @path = path
     @writes = writes
+    @eraser = eraser
     @runtime = Lyre::State::Folder.create(File.join(path, "runtime"))
     @sessions = Lyre::State::Sessions.new(runtime_folder("sessions"), writes)
     freeze
@@ -134,7 +137,7 @@ class Lyre::State
     Lyre::State::Conversations.new(@sessions, settings:, fingerprint:, clock:)
   end
 
-  def last_runs = Lyre::State::LastRuns.new(File.join(@runtime, "last-run.json"), @writes)
+  def last_runs = Lyre::State::LastRuns.new(File.join(@path, Lyre::State::LastRuns::FILE), @writes)
 
   def keep_profile_skills(names)
     @writes.share { Lyre::State::Lines.replace(Lyre::State.profile_skills_path(@path), [{names:}]) }

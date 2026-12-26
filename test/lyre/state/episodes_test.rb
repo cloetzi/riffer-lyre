@@ -179,6 +179,25 @@ describe Lyre::State::Episodes do
     end
   end
 
+  describe "#erased" do
+    it "takes what the next episode starts with from what is saved now" do
+      id = start
+      say("Hello")
+      episodes.close("quiet")
+      File.write(File.join(dir, "#{id}.jsonl"), File.read(File.join(dir, "#{id}.jsonl")).gsub("Hello", "[deleted]"))
+      episodes.erased
+
+      assert_equal(["[deleted]"], said(episodes.carried))
+    end
+
+    it "ends an open episode" do
+      start
+      episodes.erased
+
+      refute_predicate(episodes, :open?)
+    end
+  end
+
   describe "#carry" do
     it "replaces what the next episode starts with" do
       start

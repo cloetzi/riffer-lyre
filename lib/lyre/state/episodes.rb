@@ -62,6 +62,11 @@ class Lyre::State::Episodes
     @closed.call(latest)
   end
 
+  def erased
+    @open = false
+    @carried = nil
+  end
+
   def carry(entries)
     @carried = entries
   end

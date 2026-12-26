@@ -32,6 +32,8 @@ class Lyre::State::Conversations
 
   def mark_reviewed: (Lyre::State::Episode episode, String outcome, Array[String] lines) -> void
 
+  def erased: (Array[String] ids) -> void
+
   private
 
   def all: () -> Array[Lyre::State::Episodes]

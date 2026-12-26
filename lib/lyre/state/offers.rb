@@ -33,6 +33,10 @@ class Lyre::State::Offers
 
   def finish(offer) = save(offer.with(status: OVER, recorded_at: timestamp))
 
+  def replace(offers)
+    @mutex.synchronize { @records = offers }
+  end
+
   private
 
   def with_status(status)

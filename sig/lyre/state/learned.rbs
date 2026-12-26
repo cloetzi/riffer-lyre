@@ -16,6 +16,8 @@ class Lyre::State::Learned
 
   def self.note: (String episode) -> String
 
+  def self.episode_of: (String file) -> String?
+
   def self.skill: (String name) -> String
 
   def self.offer: (String name) -> String

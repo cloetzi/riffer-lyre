@@ -122,4 +122,38 @@ describe Lyre::State::Conversations do
       assert_equal([[], []], [conversations.unreviewed, opened.unreviewed])
     end
   end
+
+  describe "#erased" do
+    before do
+      {"a" => "room a", "b" => "room b"}.each { |id, room| start(id, room) }
+    end
+
+    it "ends only the episodes that changed" do
+      conversations.erased(["a"])
+
+      assert_equal([false, true], ["room a", "room b"].map { |id| conversations.episodes(id).open? })
+    end
+
+    it "has the lines and the episodes to review as they are saved now" do
+      conversations.episodes("room a").close("quiet")
+      conversations.mark_reviewed(conversations.unreviewed.first, "done", ["Noted: A"])
+      path = Dir.glob(File.join(dir, "**/a.jsonl")).first
+      File.write(path, File.readlines(path).grep_v(/"type":"review"/).join)
+      conversations.erased(["a"])
+      lines = []
+      conversations.news("room a").tell { |line| lines << line }
+
+      assert_equal([[], ["a"]], [lines, conversations.unreviewed.map(&:id)])
+    end
+
+    it "has the offers as they are saved now" do
+      offers = conversations.offers("room a")
+      offers.add("a", "reminder", "Ann")
+      path = Dir.glob(File.join(dir, "**/a.jsonl")).first
+      File.write(path, File.read(path).sub("Ann", "[deleted]"))
+      conversations.erased(["a"])
+
+      assert_equal(["[deleted]"], offers.waiting.map(&:name))
+    end
+  end
 end

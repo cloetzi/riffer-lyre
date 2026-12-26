@@ -9,7 +9,7 @@ require "tmpdir"
 class ConversationFolder
   SETTINGS = Lyre::Config::Episodes.new(idle_hours: 4, carry_messages: 6, max_tokens: 24_000)
 
-  attr_reader :sessions, :learned
+  attr_reader :sessions, :learned, :eraser, :last_runs, :dir
   attr_accessor :now
 
   def initialize(settings = {}, mcp_url: nil, allow: ["*"])
@@ -17,8 +17,10 @@ class ConversationFolder
     @profile = ProfileFolder.new
     @dir = Dir.mktmpdir
     writes = Lyre::State::WriteLock.new(@dir)
-    @sessions = Lyre::State::Sessions.new(FileUtils.mkdir(File.join(@dir, "sessions")).first, writes)
+    @sessions = Lyre::State::Sessions.new(FileUtils.mkdir_p(File.join(@dir, "runtime/sessions")).first, writes)
     @learned = Lyre::State::Learned.new(File.join(@dir, "learned"), writes, clock: -> { @now })
+    @last_runs = Lyre::State::LastRuns.new(File.join(@dir, Lyre::State::LastRuns::FILE), writes)
+    @eraser = Lyre::State::Eraser.new(@dir, writes)
     server = {"url" => mcp_url, "insecure_http" => true, "tools" => {"allow" => allow}}
     servers = mcp_url ? {"server" => server} : {}
     @profile.write("AGENTS.md", "Be terse.")
@@ -29,8 +31,16 @@ class ConversationFolder
     open_agent { |agent| yield(conversation(agent, id:)) }
   end
 
-  def conversation(agent, id: "room", episodes: episodes_for(agent, id))
-    Lyre::Conversation.new(agent:, episodes:, learned:, news: news(id), offers: offers(id), clock: -> { @now })
+  def conversation(agent, id: "room", episodes: episodes_for(agent, id), forgetting: self.forgetting())
+    Lyre::Conversation.new(
+      agent:,
+      episodes:,
+      learned:,
+      forgetting:,
+      news: news(id),
+      offers: offers(id),
+      clock: -> { @now }
+    )
   end
 
   def episodes_for(agent, id = "room")
@@ -43,6 +53,10 @@ class ConversationFolder
   )
     Lyre::State::Conversations.new(sessions, settings:, fingerprint:, clock: -> { @now })
   end
+
+  def forgetting(conversations = self.conversations()) = Lyre::Forgetting.new(eraser, conversations)
+
+  def kept_conversations = @kept_conversations ||= conversations
 
   def news(id = "room") = kept_conversations.news(id)
 
@@ -86,8 +100,6 @@ class ConversationFolder
   end
 
   private
-
-  def kept_conversations = @kept_conversations ||= conversations
 
   def messages(entries)
     Lyre::State::Transcript.standing(entries).grep(Riffer::Rig::Stores::MessageEntry).map(&:message)

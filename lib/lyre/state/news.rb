@@ -11,6 +11,10 @@ class Lyre::State::News
     @mutex.synchronize { @reviews = {**@reviews, episode => review} }
   end
 
+  def replace(reviews)
+    @mutex.synchronize { @reviews = reviews }
+  end
+
   def tell(&)
     reviews = @mutex.synchronize { @reviews }
     reviews.each do |episode, review|

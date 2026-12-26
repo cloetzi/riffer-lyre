@@ -3,6 +3,7 @@
 require "test_helper"
 require "support/chat_endpoint"
 require "support/conversation_folder"
+require "support/forgetful_folder"
 require "support/mcp_test_server"
 require "support/owner_prompt"
 require "support/recorded_output"
@@ -106,7 +107,7 @@ describe Lyre::Conversation do
   end
 
   def tools_offered(provider)
-    provider.calls.map { |call| call.fetch(:tools).map(&:name) - %w[remember search_conversations] }
+    provider.calls.map { |call| call.fetch(:tools).map(&:name) - %w[remember search_conversations forget] }
   end
 
   describe "#turn" do
@@ -156,6 +157,7 @@ describe Lyre::Conversation do
           agent:,
           episodes:,
           learned: folder.learned,
+          forgetting: folder.forgetting,
           news: folder.news,
           offers: folder.offers,
           clock: lambda {
@@ -500,6 +502,7 @@ describe Lyre::Conversation do
             agent:,
             episodes: folder.episodes_for(agent),
             learned: folder.learned,
+            forgetting: folder.forgetting,
             news: folder.news,
             offers: folder.offers,
             clock:,
@@ -704,6 +707,114 @@ describe Lyre::Conversation do
       ask("First", "Second")
 
       assert_equal([[:notice, "Noted: Has a dog"], [:answer, "One."], [:answer, "Two."]], output.rest)
+    end
+  end
+
+  describe "#turn that forgets" do
+    let(:forgetful) { ForgetfulFolder.new }
+    let(:forget) { {tool_calls: [{name: "forget", arguments: {words: ["Ann"]}}]} }
+
+    after { forgetful.remove }
+
+    def told(*answers, texts)
+      ScriptedProvider.answer_with(*answers)
+      forgetful.talk("room", *texts)
+    end
+
+    def review
+      ScriptedProvider.answer_with(
+        {
+          tool_calls: [
+            {
+              name: "remember",
+              arguments: {action: "add", file: "USER.md", text: "Sister: Ann", quote: "My sister is called Ann"}
+            }
+          ]
+        },
+        {tool_calls: [{name: "write_note", arguments: {text: "The owner said: my sister is called Ann."}}]},
+        {content: "Done."}
+      )
+      folder = forgetful.folder
+      conversations = forgetful.conversations
+      folder.open_agent do |agent|
+        episode = conversations.unreviewed.first
+        Lyre::Review
+          .new(
+            episode,
+            conversations:,
+            sessions: folder.sessions,
+            learned: folder.learned,
+            agent:,
+            clock: -> { folder.now }
+          )
+          .run
+      end
+    end
+
+    it "deletes nothing when the owner says no, and lets the model answer" do
+      told(forget, {content: "Asked."}, {content: "Fine."}, ["My sister is called Ann", "no"]) => [*, last]
+
+      assert_equal([[:answer, "Fine."], false], [last, forgetful.files_with("sister is called Ann").empty?])
+    end
+
+    it "leaves the words in no file, also when they were noted and carried over" do
+      told({content: "Nice."}, {content: "Bye."}, ["My sister is called Ann", "Good night"])
+      forgetful.conversations.episodes("room").close("quiet")
+      review
+      before = ["is called Ann", "Sister: Ann"].map { |text| forgetful.files_with(text).any? }
+      said = told(forget, {content: "Asked."}, ["Forget my sister's name", "yes"])
+
+      assert_equal(
+        [[true, true], [[], []], true],
+        [
+          before,
+          ["is called Ann", "Sister: Ann"].map { |text| forgetful.files_with(text) },
+          said.last.last.start_with?("Deleted 1 message, 1 noted fact and 1 note.")
+        ]
+      )
+    end
+
+    it "goes on in a new episode without the words" do
+      provider = ScriptedProvider.answer_with(forget, {content: "Asked."}, {content: "No idea."})
+      forgetful.talk("room", "My sister is called Ann", "yes", "What is she called?")
+
+      refute_includes(contents(provider.calls.last).join, "Ann")
+    end
+
+    ["Stop", "What the job said"].each do |last|
+      it "deletes nothing when #{last.inspect} came between the question and the yes" do
+        ScriptedProvider.answer_with(forget, {content: "Asked."}, {content: "Yes what?"})
+        forgetful.talk("room", "My sister is called Ann") do |conversation|
+          last == "Stop" ? conversation.answer_offer(last) : conversation.say(last, job: "brief")
+          conversation.turn([OwnerPrompt.build("yes", ref: nil)], output, stopped: -> { false })
+        end
+
+        refute_empty(forgetful.files_with("sister is called Ann"))
+      end
+    end
+
+    it "lets no message join and makes no offer while the question is open" do
+      asked = []
+      forgetful.learn("offers/plan/SKILL.md", Lyre::SkillText.render("plan", "Plans", "Steps"))
+      ScriptedProvider.answer_with(forget, {content: "Asked."})
+      forgetful.talk("room") do |conversation|
+        joining = lambda do
+          asked << :joining
+          []
+        end
+
+        conversation.turn(
+          [OwnerPrompt.build("Forget Ann", ref: nil)],
+          output,
+          stopped: -> { false },
+          joining:
+        )
+        folder = forgetful.folder
+        folder.offers.add(folder.sessions.latest_episode("room").id, "skill", "plan")
+        conversation.make_offer(output)
+      end
+
+      assert_equal([[:joining], 2], [asked, output.rest.size])
     end
   end
 

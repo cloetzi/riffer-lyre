@@ -21,6 +21,7 @@ module Lyre::CLI::Chat
           agent:,
           episodes: conversations.episodes(CONVERSATION),
           learned:,
+          forgetting: Lyre::Forgetting.new(state.eraser, conversations),
           news: conversations.news(CONVERSATION),
           offers: conversations.offers(CONVERSATION),
           clock:

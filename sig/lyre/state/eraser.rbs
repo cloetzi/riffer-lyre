@@ -1,0 +1,88 @@
+class Lyre::State::Eraser
+  type line = Hash[Symbol, untyped]
+
+  class Found < Data
+    attr_reader quotes: Array[String]
+    attr_reader messages: Integer
+    attr_reader facts: Integer
+    attr_reader notes: Integer
+    attr_reader skills: Integer
+    attr_reader reminders: Integer
+    attr_reader offers: Integer
+    attr_reader days: Array[Time]
+    attr_reader untouched: Hash[String, String]
+
+    def self.new: (
+      quotes: Array[String],
+      messages: Integer,
+      facts: Integer,
+      notes: Integer,
+      skills: Integer,
+      reminders: Integer,
+      offers: Integer,
+      days: Array[Time],
+      untouched: Hash[String, String]
+    ) -> instance
+  end
+
+  UNFINISHED: String
+  CHATS: String
+  OTHERS: Array[String]
+  LEFTOVERS: Array[String]
+  SAID_BY: Array[String]
+
+  @path: String
+  @writes: Lyre::State::WriteLock
+  @learned: Lyre::State::Learned::Files
+
+  @last_runs: Lyre::State::LastRuns
+
+  def initialize: (String path, Lyre::State::WriteLock writes) -> void
+
+  def find: (Array[String] quotes) -> Found
+
+  def erase: (Found found) -> Array[String]
+
+  def finish: () -> void
+
+  private
+
+  def said: (Array[line] lines, Lyre::State::Redaction redaction) -> Array[line]
+
+  def offered: (Array[line] lines, Lyre::State::Redaction redaction) -> Array[line]
+
+  def noted?: (Lyre::State::Redaction redaction, String file, String text) -> bool
+
+  def words_of: (line message) -> String
+
+  def changed_at: (Lyre::State::Redaction redaction) -> Array[String]
+
+  def day_of: (String time) -> Time
+
+  def run: (Array[String] quotes, Hash[String, String] untouched) -> Array[String]
+
+  def erase_chat: (
+    String path,
+    Lyre::State::Redaction redaction,
+    Hash[String, String] untouched,
+    Array[String] noted
+  ) -> String?
+
+  def erase_lines: (
+    String path,
+    Lyre::State::Redaction redaction,
+    Hash[String, String] untouched
+  ) ?{ (Array[line] lines) -> Array[line] } -> bool
+
+  def closed: (Array[line] lines) -> Array[line]
+
+  def review_again: (String path) -> void
+
+  def read: (String path) -> [Array[line], bool]
+
+  def unfinished: () -> String
+
+  def paths: (*String patterns) -> Array[String]
+
+  def identity: (String path) -> String
+end

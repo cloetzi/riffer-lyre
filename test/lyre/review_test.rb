@@ -236,6 +236,24 @@ describe Lyre::Review do
     end
   end
 
+  describe "#run after the owner had words deleted" do
+    it "writes only the note again, so no fact is noted twice" do
+      talk("I have a dog", "It is called Rex", "The code is 4711 4711")
+      ScriptedProvider.answer_with(
+        remember("Has a dog", "I have a dog"),
+        note("The code is 4711 4711."),
+        {content: "Done."}
+      )
+      review
+      eraser = folder.eraser
+      conversations.erased(eraser.erase(eraser.find(["4711 4711"])))
+      ScriptedProvider.answer_with(remember("Owns a dog", "I have a dog"), note("About a dog."), {content: "Done."})
+      review
+
+      assert_equal([["Has a dog"], ["About a dog."]], [learned.entries(user), notes])
+    end
+  end
+
   describe "#give_up" do
     it "marks the episode as failed" do
       talk("I have a dog", "It is called Rex")

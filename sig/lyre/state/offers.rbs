@@ -24,6 +24,8 @@ class Lyre::State::Offers
 
   def finish: (Lyre::State::Offer offer) -> void
 
+  def replace: (Array[Lyre::State::Offer] offers) -> void
+
   private
 
   def with_status: (String status) -> Array[Lyre::State::Offer]

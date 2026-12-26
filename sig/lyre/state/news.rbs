@@ -9,5 +9,7 @@ class Lyre::State::News
 
   def add: (Lyre::State::Episode episode, Lyre::State::Review review) -> void
 
+  def replace: (Hash[Lyre::State::Episode, Lyre::State::Review] reviews) -> void
+
   def tell: () { (String line) -> void } -> void
 end

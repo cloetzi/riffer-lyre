@@ -14,6 +14,8 @@ class Lyre::State::Learned
 
   def self.note(episode) = "episodes/#{episode}.md"
 
+  def self.episode_of(file) = file[%r{\Aepisodes/(.+)\.md\z}, 1]
+
   def self.skill(name) = "skills/#{name}/SKILL.md"
 
   def self.offer(name) = "offers/#{name}/SKILL.md"
