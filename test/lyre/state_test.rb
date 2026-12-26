@@ -46,6 +46,13 @@ describe Lyre::State do
       end
     end
 
+    it "refuses a folder of a newer Lyre, and leaves it unlocked" do
+      open_state
+      File.write(File.join(dir, "version"), "99\n")
+
+      2.times { assert_match(/\A#{dir}: a newer Lyre wrote it \(version 99,/, problem(dir)) }
+    end
+
     it "creates folders that only its own user can open, whatever the umask" do
       before = File.umask(0)
       begin
@@ -69,6 +76,20 @@ describe Lyre::State do
       open_state { |state| state.sessions.append("a", SessionHeader.build) }
 
       assert_equal(["a"], open_state { |state| state.sessions.list.map(&:id) })
+    end
+
+    it "brings a folder of milestone 1 up to date" do
+      open_state { |state| state.sessions.append("a", SessionHeader.build) }
+      File.delete(File.join(dir, "version"))
+      retitle = Lyre::State::Migration.new(
+        files: "runtime/sessions/*.jsonl",
+        change: -> (lines) { lines.map { |line| {**line, title: "new"} } }
+      )
+      titles = Lyre::State.open(dir, profile: Lyre::Profile.new(profile_dir), migrations: [retitle]) { |state|
+        state.sessions.list.map(&:title)
+      }
+
+      assert_equal(["new"], titles)
     end
 
     it "can be opened again after the block raised" do

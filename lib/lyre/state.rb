@@ -1,8 +1,12 @@
 # frozen_string_literal: true
 
 class Lyre::State
-  def self.open(dir, profile:)
-    state, lock = claim(dir, profile)
+  # @type var none: Array[Lyre::State::Migration]
+  none = []
+  MIGRATIONS = none.freeze
+
+  def self.open(dir, profile:, migrations: MIGRATIONS)
+    state, lock = claim(dir, profile, migrations)
     begin
       yield(state)
     ensure
@@ -10,16 +14,21 @@ class Lyre::State
     end
   end
 
-  def self.claim(dir, profile)
+  def self.claim(dir, profile, migrations)
     path = File.realdirpath(dir)
     refusal = Lyre::State::Folder.refusal(path, profile:)
     raise Lyre::Invalid, ["#{dir}: #{refusal}"] if refusal
 
-    state = new(path)
-    lock = Lyre::State::Folder.lock(path)
+    lock = Lyre::State::Folder.lock(Lyre::State::Folder.create(path))
     raise Lyre::Invalid, ["#{dir}: another Lyre is using the state folder"] unless lock
 
-    [state, lock]
+    problem = Lyre::State::Upgrade.call(path, migrations)
+    if problem
+      lock.close
+      raise Lyre::Invalid, ["#{dir}: #{problem}"]
+    end
+
+    [new(path), lock]
   rescue SystemCallError => e
     raise Lyre::Invalid, ["#{dir}: cannot be the state folder: #{e.message}"]
   end
@@ -30,7 +39,6 @@ class Lyre::State
   attr_reader :sessions
 
   def initialize(path)
-    Lyre::State::Folder.create(path)
     @runtime = Lyre::State::Folder.create(File.join(path, "runtime"))
     @sessions = Lyre::State::Sessions.new(runtime_folder("sessions"))
     freeze

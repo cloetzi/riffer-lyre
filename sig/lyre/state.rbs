@@ -1,11 +1,13 @@
 class Lyre::State
+  MIGRATIONS: Array[Lyre::State::Migration]
+
   @runtime: String
 
   attr_reader sessions: Lyre::State::Sessions
 
-  def self.open: [T] (String dir, profile: Lyre::Profile) { (Lyre::State) -> T } -> T
+  def self.open: [T] (String dir, profile: Lyre::Profile, ?migrations: Array[Lyre::State::Migration]) { (Lyre::State) -> T } -> T
 
-  def self.claim: (String dir, Lyre::Profile profile) -> [Lyre::State, File]
+  def self.claim: (String dir, Lyre::Profile profile, Array[Lyre::State::Migration] migrations) -> [Lyre::State, File]
 
   def initialize: (String path) -> void
 
