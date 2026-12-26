@@ -33,12 +33,14 @@ pub enum Command {
 }
 
 #[derive(Debug, PartialEq, Serialize)]
+#[cfg_attr(test, derive(Deserialize))]
 pub struct Emoji {
     pub symbol: String,
     pub name: String,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
+#[cfg_attr(test, derive(Deserialize))]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum Event {
     PasswordNeeded,
@@ -59,3 +61,48 @@ pub enum Event {
 
 pub type Events = mpsc::UnboundedSender<Event>;
 pub type Commands = mpsc::UnboundedReceiver<Command>;
+
+#[cfg(test)]
+mod tests {
+    use serde::de::DeserializeOwned;
+    use serde_json::{Value, from_str, json, to_value};
+
+    use super::*;
+
+    const COMMANDS: &str = include_str!("../../test/fixtures/matrix_protocol/commands.jsonl");
+    const EVENTS: &str = include_str!("../../test/fixtures/matrix_protocol/events.jsonl");
+
+    fn written_kinds(lines: &str, tag: &str) -> BTreeSet<String> {
+        let values = lines.lines().map(|line| from_str::<Value>(line).unwrap());
+        values.filter_map(|value| Some(value.get(tag)?.as_str()?.to_owned())).collect()
+    }
+
+    fn known_kinds<T: DeserializeOwned>(tag: &str) -> BTreeSet<String> {
+        let refused = serde_json::from_value::<T>(json!({ tag: "" })).err().unwrap().to_string();
+        refused.split('`').skip(3).step_by(2).map(ToOwned::to_owned).collect()
+    }
+
+    fn assert_reads<T: DeserializeOwned>(line: &str) {
+        if let Err(error) = from_str::<T>(line) {
+            panic!("{line}: {error}");
+        }
+    }
+
+    #[test]
+    fn reads_the_settings_and_every_command_that_ruby_writes() {
+        let (commands, settings): (Vec<_>, Vec<_>) = COMMANDS.lines().partition(|line| line.contains("\"command\""));
+        settings.into_iter().for_each(assert_reads::<Settings>);
+        commands.into_iter().for_each(assert_reads::<Command>);
+        assert_eq!(written_kinds(COMMANDS, "command"), known_kinds::<Command>("command"));
+        assert_eq!(written_kinds(COMMANDS, "mode"), ["login", "serve"].map(String::from).into());
+    }
+
+    #[test]
+    fn writes_every_event_that_ruby_reads() {
+        for line in EVENTS.lines() {
+            let event: Event = from_str(line).unwrap_or_else(|error| panic!("{line}: {error}"));
+            assert_eq!(to_value(event).unwrap(), from_str::<Value>(line).unwrap());
+        }
+        assert_eq!(written_kinds(EVENTS, "event"), known_kinds::<Event>("event"));
+    }
+}
