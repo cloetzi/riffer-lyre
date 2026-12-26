@@ -4,10 +4,11 @@ end
 
 module Lyre::State::Learned::Entries
   BLANK_LINES: Regexp
+  ITEM: Regexp
 
   def parse: (String file, String content) -> Array[String]
 
-  def render: (Array[String] entries) -> String
+  def render: (String file, Array[String] entries) -> String
 
   def differences: (String file, Array[String] before, Array[String] after) -> Array[Lyre::State::Learned::Edit]
 
@@ -25,7 +26,9 @@ module Lyre::State::Learned::Entries
 
   private
 
-  def known?: (Array[String] entries, String? before, String after) -> bool
+  def known?: (String file, Array[String] entries, String? before, String after) -> bool
+
+  def split: (String file, String content) -> Array[String]
 
   def memory?: (String file) -> bool
 

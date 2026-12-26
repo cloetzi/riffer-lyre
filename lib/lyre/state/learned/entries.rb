@@ -4,13 +4,19 @@ module Lyre::State::Learned::Entries
   extend self
 
   BLANK_LINES = /\n\s*\n/
+  ITEM = /^(?=- )/
 
   def parse(file, content)
-    texts = memory?(file) ? content.split(BLANK_LINES) : [content]
-    texts.map(&:strip).reject(&:empty?).uniq
+    split(file, content).map(&:strip).reject(&:empty?).uniq
   end
 
-  def render(entries) = entries.empty? ? "" : "#{entries.join("\n\n")}\n"
+  def render(file, entries)
+    if entries.empty?
+      ""
+    else
+      "#{entries.join(file == Lyre::State::Learned::JOBS ? "\n" : "\n\n")}\n"
+    end
+  end
 
   def differences(file, before, after)
     removed = before - after
@@ -34,10 +40,10 @@ module Lyre::State::Learned::Entries
     before = edit.before
     after = edit.after
     return refuse("the text for #{file} is empty") if after == ""
-    return refuse("#{file} has this text already") if after && known?(entries, before, after)
+    return refuse("#{file} has this text already") if after && known?(file, entries, before, after)
 
     unless before
-      return refuse("#{file} has another text already") if entries.any? && !memory?(file)
+      return refuse("#{file} has another text already") if entries.any? && !Lyre::State::Learned::LISTS.include?(file)
 
       return [*entries, after].compact
     end
@@ -63,8 +69,8 @@ module Lyre::State::Learned::Entries
   def over_limit(file, before, after, max_chars)
     return unless max_chars && memory?(file)
 
-    size = render(before).length
-    wanted = render(after).length
+    size = render(file, before).length
+    wanted = render(file, after).length
     return if wanted <= max_chars || wanted <= size
 
     refuse(
@@ -75,9 +81,17 @@ module Lyre::State::Learned::Entries
 
   private
 
-  def known?(entries, before, after)
-    others = entries.reject { |entry| entry == before }.map { |entry| Lyre::Quote.plain(entry) }
-    after == before || others.include?(Lyre::Quote.plain(after))
+  def split(file, content)
+    return content.split(ITEM) if file == Lyre::State::Learned::JOBS
+
+    memory?(file) ? content.split(BLANK_LINES) : [content]
+  end
+
+  def known?(file, entries, before, after)
+    others = entries.reject { |entry| entry == before }
+    return true if after == before || others.include?(after)
+
+    memory?(file) && others.any? { |entry| Lyre::Quote.plain(entry) == Lyre::Quote.plain(after) }
   end
 
   def memory?(file) = Lyre::State::Learned::MEMORY_FILES.include?(file)

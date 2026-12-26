@@ -3,12 +3,14 @@ class Lyre::Review::Source
   @sessions: Lyre::State::Sessions
   @learned: Lyre::State::Learned
   @agent: Lyre::Agent
+  @clock: ^() -> Time
 
   def initialize: (
     conversations: Lyre::State::Conversations,
     sessions: Lyre::State::Sessions,
     learned: Lyre::State::Learned,
-    agent: Lyre::Agent
+    agent: Lyre::Agent,
+    clock: ^() -> Time
   ) -> void
 
   def due: (Time _now) -> Array[Lyre::Review]

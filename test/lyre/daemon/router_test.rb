@@ -89,7 +89,7 @@ describe Lyre::Daemon::Router do
       say("One")
       say("stop", id: "$2", reply_to: "$One")
       text = "[In reply to: \"One\"]\nstop"
-      prompt = Lyre::TimeStamp.owner_prompt(text, sent_at: now, ref: "$2").with(said: "stop")
+      prompt = Lyre::TimeStamp.owner_prompt("stop", text:, sent_at: now, ref: "$2")
 
       assert_equal([:post, "!home", prompt], asked.last)
     end
@@ -311,6 +311,15 @@ describe Lyre::Daemon::Router do
         [false, true, [[:say, "!home", "Call the garage.", "garage"]]],
         [before, say_call(router), asked]
       )
+    end
+
+    it "says it once when it is told twice" do
+      router = start
+      say("One")
+      asked.clear
+      answers = Array.new(2) { say_call(router) }
+
+      assert_equal([[true, true], 1], [answers, asked.size])
     end
 
     it "says it after a restart that was still waiting, however old it is" do

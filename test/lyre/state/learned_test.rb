@@ -47,7 +47,7 @@ describe Lyre::State::Learned do
     it "names the memory files, and what there is of notes and skills" do
       %w[skills/tea/SKILL.md episodes/a.md].each { |file| change(edit(nil, "x", file:)) }
 
-      assert_equal(%w[memory/USER.md memory/MEMORY.md episodes/a.md skills/tea/SKILL.md], learned.files)
+      assert_equal(%w[memory/USER.md memory/MEMORY.md jobs.yml episodes/a.md skills/tea/SKILL.md], learned.files)
     end
   end
 

@@ -100,7 +100,7 @@ profiles/
     skills/weekly-plan/SKILL.md    instructions the agent loads when a task calls for them
 ```
 
-`.riffer/settings.json` and `AGENTS.md` are required. A profile that needs no `AGENTS.md` says so with `"extensions": {"disabled": ["persona"]}`; `skills`, `mcp`, `memory`, `note` and `recall` can be disabled the same way. A setting in the profile wins over the same one in `_shared`, and an MCP server or a provider that both name is taken whole from the profile.
+`.riffer/settings.json` and `AGENTS.md` are required. A profile that needs no `AGENTS.md` says so with `"extensions": {"disabled": ["persona"]}`; `skills`, `mcp`, `memory`, `note`, `reminders` and `recall` can be disabled the same way. A setting in the profile wins over the same one in `_shared`, and an MCP server or a provider that both name is taken whole from the profile.
 
 Each entry under `mcp.servers` is a server whose tools the agent may use. The agent only sees the tools that match a pattern under `tools.allow` or `tools.ask`. Settings never hold a secret: `auth` names the environment variable to read it from, and a `${name}` placeholder in `headers`, in the path of `url` or in the value of one of its parameters says where it goes:
 
@@ -214,6 +214,23 @@ A quiet job starts from the last messages of the chat and what it last told you,
 If Lyre wasn't running at the time of a job, the job runs once after the start, however many runs were missed, unless the last one is longer ago than `catch_up`. A run in the chat that a restart cut off doesn't start again, because it may already have done something. You get a line about it, and "retry" runs it again.
 
 On the day the clocks go forward, a run in the hour that is left out doesn't take place. On the day they go back, a run in the hour that comes twice takes place twice.
+
+### Set reminders in the chat
+
+"Remind me on Friday at nine to call the garage", "ask me every Sunday evening how the week went" and "look every hour whether the parcel is there" need no file. Say so in `lyre chat` or in a chat app, and Lyre tells you in one line of its own what it will do and when, `Friday, 8 January, 09:00: Call the garage.`, so you see at once if it got the day wrong. "What reminders do I have?" and "drop the one on Friday" work too.
+
+- **Only you can set one.** A change needs a quote, and Lyre checks that you said it in the same chat. A web page or a mail can't be quoted, and a job can't set reminders.
+- **A reminder with fixed words** is sent as it is, without the model, so it comes on time also when the model is down. One that has to look something up runs like a job: once in the chat, or again and again as a [quiet job](#plan-jobs).
+- **A single reminder is never lost.** If Lyre wasn't running at its time, it comes after the next start and says when it was meant for. One that repeats is caught up for an hour.
+- Times are in the [time zone](#set-the-time-zone) of the profile, and a day without a time means nine in the morning. There can be 50 reminders, and one that repeats runs at most every 15 minutes.
+
+Reminders come from `lyre serve`, in the room you wrote in last, so there are none in a profile without `channels`. They are in the state folder, in `learned/jobs.yml`, which you can also edit by hand. [`lyre learned`](#see-what-lyre-learned) shows them with their next time.
+
+```json
+"schedule": { "chat_jobs": false }
+```
+
+turns them off: the agent can't set any, and those in the file don't run. The jobs in `schedule.yml` still do.
 
 ### Search past conversations
 

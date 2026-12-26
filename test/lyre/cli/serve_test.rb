@@ -229,6 +229,24 @@ describe Lyre::CLI::Serve do
       )
     end
 
+    it "sends a reminder that came due while it was away, also one written by hand" do
+      serve do
+        channel.say("Hello?")
+        channel.take(1)
+      end
+
+      folder = FileUtils.mkdir_p(File.join(state_dir, "learned")).first.to_s
+      File.write(File.join(folder, "jobs.yml"), "- at: 2026-01-09 09:00 +00:00\n  text: Call the garage.\n")
+      restarted = FakeChannel.new
+      running = Thread.new { call(channel: restarted) }
+      restarted.wait_until_started
+      sent = restarted.take(1).first.last
+      Process.kill("TERM", Process.pid)
+      running.value
+
+      assert_equal("Friday, 9 January, 09:00: Call the garage.", sent.sub(" 2026", ""))
+    end
+
     it "logs a turn with its profile and channel" do
       serve do
         channel.say("Hello?")

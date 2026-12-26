@@ -4,6 +4,8 @@ class Lyre::State::Learned
   USER = "memory/USER.md"
   MEMORY = "memory/MEMORY.md"
   MEMORY_FILES = [USER, MEMORY].freeze
+  JOBS = "jobs.yml"
+  LISTS = [*MEMORY_FILES, JOBS].freeze
   NAMED_FILES = %r{\A(?:episodes/[\w-]+\.md|skills/[\w-]+/SKILL\.md)\z}
   OWNER = "owner"
   FRACTION_DIGITS = 3
@@ -19,7 +21,7 @@ class Lyre::State::Learned
     freeze
   end
 
-  def files = MEMORY_FILES + @files.names.grep(NAMED_FILES).sort
+  def files = LISTS + @files.names.grep(NAMED_FILES).sort
 
   def entries(file)
     @writes.alone do
@@ -36,7 +38,7 @@ class Lyre::State::Learned
   end
 
   def change(edits, source:, episode:, max_chars:)
-    unknown = edits.map(&:file).reject { |file| MEMORY_FILES.include?(file) || NAMED_FILES.match?(file) }
+    unknown = edits.map(&:file).reject { |file| LISTS.include?(file) || NAMED_FILES.match?(file) }
     return Refused.new(reason: "#{unknown.first} is not a file for what Lyre learned") if unknown.any?
 
     @writes.alone do
@@ -79,7 +81,7 @@ class Lyre::State::Learned
     return after if after.is_a?(Refused)
 
     change = build(edits, source:, episode:, undoes:)
-    @files.save(after.transform_values { |entries| Entries.render(entries) }, change)
+    @files.save(after.to_h { |file, entries| [file, Entries.render(file, entries)] }, change)
     change
   end
 

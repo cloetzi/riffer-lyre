@@ -5,11 +5,14 @@ require "fileutils"
 require "support/conversation_folder"
 require "support/fake_channel"
 require "support/jobs"
+require "support/matrix_settings"
 require "tmpdir"
 
 describe "scheduled jobs" do
   let(:dir) { Dir.mktmpdir }
-  let(:folder) { ConversationFolder.new }
+  let(:folder) {
+    ConversationFolder.new({"timezone" => "Europe/Zurich", "channels" => {"matrix" => MatrixSettings::WRITTEN}})
+  }
   let(:channel) { FakeChannel.new }
   let(:log) { [] }
 
@@ -30,10 +33,11 @@ describe "scheduled jobs" do
     log = self.log.method(:<<).to_proc
     folder.open_agent do |agent|
       last_runs = Lyre::State::LastRuns.new(File.join(dir, "last-run.json"), Lyre::State::WriteLock.new(dir))
-      last_runs.watch(jobs.map(&:name), clock.call)
       conversations = folder.conversations(agent.episodes, agent.fingerprint)
-      quiet, chat = jobs.partition(&:quiet).map { |some| Lyre::Schedule::Timetable.new(some, last_runs) }
       routers = {}
+      reminders = Lyre::Daemon::Reminders.new(Lyre::Reminders.new(folder.learned), last_runs, routers, on: true, log:)
+      quiet, chat = jobs.partition(&:quiet)
+      quiet_times = Lyre::Schedule::Timetable.new(last_runs) { quiet + reminders.quiet_jobs }
       side_turn = lambda do |_channel|
         Lyre::SideTurn
           .new(agent, sessions: folder.sessions, learned: folder.learned, clock:, on_turn: -> (*) { }) { |room|
@@ -41,7 +45,7 @@ describe "scheduled jobs" do
           }
       end
 
-      quiet_jobs = Lyre::Daemon::QuietJobs.new(quiet, last_runs, routers, clock:, log:, &side_turn)
+      quiet_jobs = Lyre::Daemon::QuietJobs.new(quiet_times, last_runs, routers, clock:, log:, &side_turn)
       @background = Lyre::Background.new(conversations, [quiet_jobs], clock:, log:)
       journal = Lyre::State::Journal.new(File.join(dir, "matrix.jsonl"), Lyre::State::WriteLock.new(dir))
       router = Lyre::Daemon::Router
@@ -63,7 +67,18 @@ describe "scheduled jobs" do
         }
       routers["matrix"] = router
       router.start(broken: -> (_problem) { })
-      @jobs = Lyre::Daemon::Jobs.new(chat, last_runs, routers, quiet: quiet_jobs, background: @background, clock:, log:)
+      @jobs = Lyre::Daemon::Jobs.new(
+        jobs.map(&:name),
+        Lyre::Schedule::Timetable.new(last_runs) { chat },
+        last_runs,
+        routers,
+        reminders:,
+        quiet: quiet_jobs,
+        background: @background,
+        clock:,
+        log:
+      )
+      @jobs.run_due
       yield
     ensure
       router.close
@@ -253,6 +268,115 @@ describe "scheduled jobs" do
         [%w[Hi Hello. Wait Yes?], ["job check: ended without an answer: cancelled"]],
         [folder.said("!home"), log]
       )
+    end
+  end
+
+  describe "that the owner sets in the chat" do
+    let(:quote) { "Please tell me later" }
+
+    def set(**arguments) = {tool_calls: [{name: "reminders", arguments: {action: "add", quote:, **arguments}}]}
+
+    def ask(*steps)
+      provider = ScriptedProvider.follow(*steps)
+      channel.say(quote, sent_at: folder.now)
+      provider
+    end
+
+    def reminders = Lyre::Reminders.new(folder.learned).all
+
+    it "send a text once, at its time, also while the model is down" do
+      sent = serve do
+        ask(set(when: "20m", what: "Tea is ready."), {content: "Done."}, Riffer::Error.new("down"))
+        told = channel.take(2).map(&:last)
+        tick(at(7, 19))
+        before = channel.rest
+        tick(at(7, 20))
+        tick(at(7, 21))
+        [told, before, channel.take(1), channel.rest]
+      end
+
+      assert_equal(
+        [["Saturday, 26 December, 08:20: Tea is ready.", "Done."], [], [["!home", "Tea is ready."]], [], []],
+        [*sent, reminders]
+      )
+    end
+
+    it "are part of the chat, so the owner can reply" do
+      provider = nil
+      serve do
+        provider = ask(set(when: "1h", what: "How was the interview?"), {content: "Done."}, {content: "Great!"})
+        channel.take(2)
+        tick(at(8))
+        channel.take(1)
+        write("It went well")
+      end
+
+      assert_includes(seen(provider, 2).fetch(-2), "How was the interview?")
+    end
+
+    it "arrive after a restart, with the time they were meant for" do
+      serve do
+        ask(set(when: "2026-12-26 09:00", what: "Call the garage."), {content: "Done."})
+        channel.take(2)
+      end
+
+      restarted = FakeChannel.new
+      sent = serve(channel: restarted, at: at(12, day: 28)) { restarted.take(1) }
+
+      assert_equal([[["!home", "Saturday, 26 December, 09:00: Call the garage."]], []], [sent, restarted.rest])
+    end
+
+    it "come at the same local time after the clocks have changed" do
+      sent = serve(at: Time.utc(2027, 3, 27, 10)) do
+        ask(set(when: "0 9 * * *", what: "Drink water."), {content: "Done."})
+        told = channel.take(2).first.last
+        tick(Time.utc(2027, 3, 27, 10, 1))
+        tick(Time.utc(2027, 3, 28, 6, 59))
+        before = channel.rest
+        tick(Time.utc(2027, 3, 28, 7))
+        [told, before, channel.take(1).first.last]
+      end
+
+      assert_equal(
+        ["Again and again (0 9 * * *), next on Sunday, 28 March, 09:00: Drink water.", [], "Drink water."],
+        sent
+      )
+    end
+
+    it "do something beside the chat again and again, and tell only what matters" do
+      sent = serve do
+        ask(
+          set(when: "0 * * * *", task: true, what: "Is the parcel there?"),
+          {content: "Done."},
+          {content: "NOTHING"},
+          {content: "The parcel is there."}
+        )
+        channel.take(2)
+        tick(at(7, 1))
+        tick(at(8))
+        silent = channel.rest
+        tick(at(9))
+        [silent, channel.take(1).first.last]
+      end
+
+      assert_equal([[], "The parcel is there."], sent)
+    end
+
+    it "do something once in the chat, where a job can't set another one" do
+      quote = self.quote()
+      sent = serve do
+        ask(
+          set(when: "1h", task: true, what: "Look at my calendar"),
+          {content: "Done."},
+          set(when: "1h", what: "Again", quote:),
+          {content: "Nothing clashes."}
+        )
+        channel.take(2)
+        tick(at(8))
+        channel.take(1).first.last
+      end
+
+      assert_equal(["Nothing clashes.", []], [sent, reminders])
     end
   end
 end

@@ -7,6 +7,7 @@ require "support/owner_prompt"
 require "support/recorded_output"
 
 describe Lyre::Review do
+  let(:clock) { -> { Time.at(0) } }
   let(:settings) { {} }
   let(:folder) { ConversationFolder.new(settings) }
   let(:sessions) { folder.sessions }
@@ -30,7 +31,7 @@ describe Lyre::Review do
 
   def review
     folder.open_agent do |agent|
-      found = Lyre::Review.new(conversations.unreviewed.first, conversations:, sessions:, learned:, agent:)
+      found = Lyre::Review.new(conversations.unreviewed.first, conversations:, sessions:, learned:, agent:, clock:)
       yield(found) if block_given?
       found.run
     end
@@ -194,7 +195,7 @@ describe Lyre::Review do
     it "marks the episode as failed" do
       talk("I have a dog", "It is called Rex")
       folder.open_agent do |agent|
-        Lyre::Review.new(conversations.unreviewed.first, conversations:, sessions:, learned:, agent:).give_up
+        Lyre::Review.new(conversations.unreviewed.first, conversations:, sessions:, learned:, agent:, clock:).give_up
       end
 
       assert_equal([["failed", []], []], [outcome, conversations.unreviewed])

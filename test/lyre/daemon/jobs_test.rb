@@ -26,7 +26,17 @@ describe Lyre::Daemon::Jobs do
     router
   end
 
-  def build(router = self.router(), jobs: [Jobs.build], next_quiet: nil)
+  def reminders(next_reminder)
+    reminders = Object.new
+    order = steps
+    reminders.define_singleton_method(:read) { nil }
+    reminders.define_singleton_method(:names) { ["reminder-1"] }
+    reminders.define_singleton_method(:next_at) { |_now| next_reminder }
+    reminders.define_singleton_method(:run_due) { |time| order << [:reminders, time] }
+    reminders
+  end
+
+  def build(router = self.router(), jobs: [Jobs.build], next_quiet: nil, next_reminder: nil, clock: -> { now.last })
     quiet = Object.new
     quiet.define_singleton_method(:next_at) { next_quiet }
     order = steps
@@ -34,12 +44,14 @@ describe Lyre::Daemon::Jobs do
     background = Object.new
     background.define_singleton_method(:make_way_for) { |source| order << [:make_way_for, source.equal?(quiet)] }
     Lyre::Daemon::Jobs.new(
-      Lyre::Schedule::Timetable.new(jobs, last_runs),
+      jobs.map(&:name),
+      Lyre::Schedule::Timetable.new(last_runs) { jobs },
       last_runs,
       {"matrix" => router},
+      reminders: reminders(next_reminder),
       quiet:,
       background:,
-      clock: -> { now.last },
+      clock:,
       log: log.method(:<<).to_proc
     )
   end
@@ -57,6 +69,17 @@ describe Lyre::Daemon::Jobs do
       assert_equal("brief-#{now.last.to_i}", id)
     end
 
+    it "tries again later when another command holds the state folder" do
+      lines = Queue.new
+      log.define_singleton_method(:<<) { |line| lines << line }
+      jobs = build(clock: -> { raise Errno::ETIMEDOUT })
+      jobs.start(broken: -> (_problem) { })
+      line = lines.pop(timeout: 10)
+      jobs.close
+
+      assert_equal("scheduled jobs: the state folder is busy; trying again in 15 seconds", line)
+    end
+
     it "says that it ended by itself" do
       problems = Queue.new
       now << Time.utc(2026, 12, 26, 7, 30)
@@ -71,12 +94,18 @@ describe Lyre::Daemon::Jobs do
       now << Time.utc(2026, 12, 26, 7, 30)
       jobs = build
       2.times { jobs.run_due }
-      text = Lyre::Schedule::Request.text(Jobs.build, now.last)
+      text = Lyre::Schedule::Request.text("brief", "What is on today?", now.last)
 
       assert_equal(
         [["brief-#{now.last.to_i}", text, "job"], 0, now.last, ["job brief: started"]],
         [asked.pop, asked.size, last_runs.last_at("brief"), log]
       )
+    end
+
+    it "counts from now on for a reminder that is new" do
+      build.run_due
+
+      assert_equal([now.last] * 2, %w[brief reminder-1].map { |name| last_runs.last_at(name) })
     end
 
     it "logs that nobody has written on the channel yet" do
@@ -93,17 +122,21 @@ describe Lyre::Daemon::Jobs do
       router.define_singleton_method(:run) { |*, **| order << :chat }
       build(router).run_due
 
-      assert_equal([:chat, [:let_run, now.last], [:make_way_for, true]], steps)
+      assert_equal([:chat, [:reminders, now.last], [:let_run, now.last], [:make_way_for, true]], steps)
     end
   end
 
   describe "#seconds_to_wait" do
-    it "lasts until the next job, quiet or not" do
-      assert_equal([30.0, 10.0], [build, build(next_quiet: now.last + 10)].map(&:seconds_to_wait))
-    end
+    it "lasts until the next job or reminder, and at most until new reminders are read" do
+      soon = now.last + 10
+      waits = [
+        build(jobs: [], next_quiet: soon),
+        build(jobs: [], next_reminder: soon),
+        build(jobs: [Jobs.build(cron: "* * * * *")], next_quiet: now.last - 1),
+        build
+      ]
 
-    it "is at most a minute, so that a changed clock is noticed" do
-      assert_equal([60.0, 60.0], [build(jobs: []), build(jobs: [Jobs.build(cron: "0 9 * * *")])].map(&:seconds_to_wait))
+      assert_equal([10.0, 10.0, 0.0, 15.0], waits.map(&:seconds_to_wait))
     end
   end
 

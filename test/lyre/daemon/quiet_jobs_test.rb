@@ -10,7 +10,7 @@ describe Lyre::Daemon::QuietJobs do
   let(:now) { Time.utc(2026, 12, 26, 9, 30) }
   let(:channels) { [] }
   let(:jobs) {
-    timetable = Lyre::Schedule::Timetable.new([Jobs.build(name: "check", cron: "*/30 * * * *")], last_runs)
+    timetable = Lyre::Schedule::Timetable.new(last_runs) { [Jobs.build(name: "check", cron: "*/30 * * * *")] }
     clock = -> { now }
     Lyre::Daemon::QuietJobs.new(timetable, last_runs, {"matrix" => nil}, clock:, log: -> (_line) { }) do |channel|
       channels << channel

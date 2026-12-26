@@ -1,6 +1,8 @@
 class Lyre::Daemon::Jobs
   LONGEST_WAIT: Float
 
+  @names: Array[String]
+  @reminders: Lyre::Daemon::Reminders
   @timetable: Lyre::Schedule::Timetable
   @last_runs: Lyre::State::LastRuns
   @routers: Hash[String, Lyre::Daemon::Router]
@@ -14,9 +16,11 @@ class Lyre::Daemon::Jobs
   @worker: Thread?
 
   def initialize: (
+    Array[String] names,
     Lyre::Schedule::Timetable timetable,
     Lyre::State::LastRuns last_runs,
     Hash[String, Lyre::Daemon::Router] routers,
+    reminders: Lyre::Daemon::Reminders,
     quiet: Lyre::Daemon::QuietJobs,
     background: Lyre::Background,
     clock: ^() -> Time,
@@ -34,6 +38,8 @@ class Lyre::Daemon::Jobs
   private
 
   def work_until_closed: () -> void
+
+  def tick: () -> Float
 
   def run: (Lyre::Schedule::Job job, Time now) -> void
 end

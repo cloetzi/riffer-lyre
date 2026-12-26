@@ -33,11 +33,18 @@ describe Lyre::State::LastRuns do
     it "is nothing for a job that has told nothing yet" do
       open.watch(["brief"], first)
 
-      assert_nil(open.last_told("brief"))
+      assert_equal([nil, nil], %w[brief gone].map { |name| open.last_told(name) })
     end
   end
 
   describe "#start" do
+    it "ignores a job that is not watched any more" do
+      open.watch(["brief"], first)
+      open.start("gone", later)
+
+      assert_nil(open.last_at("gone"))
+    end
+
     it "keeps the time over a restart, and what the job told before" do
       open.watch(["brief"], first)
       open.tell("brief", "Rain at noon.", first)

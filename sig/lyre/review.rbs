@@ -13,6 +13,7 @@ class Lyre::Review
   @sessions: Lyre::State::Sessions
   @learned: Lyre::State::Learned
   @agent: Lyre::Agent
+  @clock: ^() -> Time
   @cancelled: bool
   @runtime: Riffer::Rig::Runtime?
 
@@ -23,7 +24,8 @@ class Lyre::Review
     conversations: Lyre::State::Conversations,
     sessions: Lyre::State::Sessions,
     learned: Lyre::State::Learned,
-    agent: Lyre::Agent
+    agent: Lyre::Agent,
+    clock: ^() -> Time
   ) -> void
 
   def id: () -> String

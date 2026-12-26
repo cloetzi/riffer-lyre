@@ -60,6 +60,8 @@ class Lyre::Agent
 
   def jobs = @config.jobs
 
+  def chat_jobs? = @config.chat_jobs?
+
   def env = @config.env
 
   def mcp = Lyre::Extensions::Mcp.call(@servers, @config.servers)

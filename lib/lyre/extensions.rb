@@ -7,6 +7,7 @@ module Lyre::Extensions
     "mcp" => Mcp,
     "memory" => Memory,
     "note" => Note,
+    "reminders" => Reminders,
     "recall" => Recall
   }.freeze
 

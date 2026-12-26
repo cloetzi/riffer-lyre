@@ -1,0 +1,20 @@
+module Lyre::Reminders::Moment
+  extend ::Lyre::Reminders::Moment
+end
+
+module Lyre::Reminders::Moment
+  WRITTEN: Regexp
+  SPOKEN: Regexp
+  MORNING: String
+  FAR_SECONDS: Integer
+
+  def parse: (String text) -> Time?
+
+  def spoken: (String text, Time now) -> Time?
+
+  def after: (String duration, Time now) -> Time
+
+  def dump: (Time time) -> String
+
+  def show: (Time time, Time now) -> String
+end

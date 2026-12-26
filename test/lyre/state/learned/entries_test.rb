@@ -4,6 +4,7 @@ require "test_helper"
 
 describe Lyre::State::Learned::Entries do
   let(:memory) { "memory/USER.md" }
+  let(:jobs) { "jobs.yml" }
   let(:note) { "episodes/a.md" }
 
   def edit(before, after, file: memory) = Lyre::State::Learned::Edit.new(file:, before:, after:)
@@ -19,6 +20,12 @@ describe Lyre::State::Learned::Entries do
       assert_equal(["One\n\nTwo"], Lyre::State::Learned::Entries.parse(note, "One\n\nTwo\n"))
     end
 
+    it "splits the reminders at each item of the list" do
+      content = "- at: x\n  text: \"- y\"\n\n- at: z\n"
+
+      assert_equal(["- at: x\n  text: \"- y\"", "- at: z"], Lyre::State::Learned::Entries.parse(jobs, content))
+    end
+
     it "finds nothing in an empty file" do
       assert_empty(Lyre::State::Learned::Entries.parse(note, " \n"))
     end
@@ -26,11 +33,15 @@ describe Lyre::State::Learned::Entries do
 
   describe ".render" do
     it "is empty without entries" do
-      assert_equal("", Lyre::State::Learned::Entries.render([]))
+      assert_equal("", Lyre::State::Learned::Entries.render(memory, []))
     end
 
     it "separates the entries by blank lines" do
-      assert_equal("One\n\nTwo\n", Lyre::State::Learned::Entries.render(%w[One Two]))
+      assert_equal("One\n\nTwo\n", Lyre::State::Learned::Entries.render(memory, %w[One Two]))
+    end
+
+    it "puts the reminders below each other, as one YAML list" do
+      assert_equal("- a: 1\n- b: 2\n", Lyre::State::Learned::Entries.render(jobs, ["- a: 1", "- b: 2"]))
     end
   end
 
@@ -79,6 +90,12 @@ describe Lyre::State::Learned::Entries do
         "memory/USER.md has this text already",
         apply(["Likes tea, not milk."], edit(nil, "likes tea not milk"))
       )
+    end
+
+    it "adds a job whose time differs only in punctuation from another one" do
+      jobs = ["- cron: 0 9 * * 1-5", "- cron: 0 9 * * 1,5"]
+
+      assert_equal(jobs, apply(jobs.first(1), edit(nil, jobs.last, file: Lyre::State::Learned::JOBS)))
     end
 
     it "refuses to replace an entry with itself" do

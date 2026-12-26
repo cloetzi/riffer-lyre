@@ -216,6 +216,7 @@ class Lyre::Conversation
       learned: @learned,
       note:,
       source:,
+      clock: @clock,
       tell:
     )
   end

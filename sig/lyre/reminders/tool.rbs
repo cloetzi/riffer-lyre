@@ -1,0 +1,45 @@
+module Lyre::Reminders::Tool
+  extend ::Lyre::Reminders::Tool
+end
+
+module Lyre::Reminders::Tool
+  NAME: String
+  ACTIONS: Array[String]
+  DESCRIPTION: String
+  WHEN: String
+  WHICH: String
+  WHAT: String
+  TASK: String
+  BETWEEN_WORDS: Regexp
+
+  def build: (Lyre::Extensions::Episode episode) -> singleton(Riffer::Tool)
+
+  def call: (Lyre::Extensions::Episode episode, action: String, which: String?, quote: String?) {
+    (Lyre::Reminders::Reminder? old, Time now) -> [Lyre::Reminders::Reminder?, String?]
+  } -> Riffer::Tools::Response
+
+  private
+
+  def fitting: (Array[Lyre::Reminders::Saved] saved, String which) -> Array[Lyre::Reminders::Saved]
+
+  def full?: (String action, Array[Lyre::Reminders::Saved] saved) -> bool
+
+  def list: (Array[Lyre::Reminders::Saved] saved, Time now) -> String
+
+  def quote_problem: (Lyre::Extensions::Episode episode, String quote) -> String?
+
+  def remove: (
+    Lyre::Extensions::Episode episode,
+    Lyre::Reminders reminders,
+    Lyre::Reminders::Saved old,
+    Time now
+  ) -> Riffer::Tools::Response
+
+  def answer: (
+    Lyre::Extensions::Episode episode,
+    Lyre::State::Learned::Change | Lyre::State::Learned::Refused made,
+    String line
+  ) -> Riffer::Tools::Response
+
+  def refused: (String problem) -> Riffer::Tools::Response
+end

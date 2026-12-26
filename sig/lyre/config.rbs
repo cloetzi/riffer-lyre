@@ -135,6 +135,8 @@ class Lyre::Config
 
   def jobs: () -> Array[Lyre::Schedule::Job]
 
+  def chat_jobs?: () -> bool
+
   def fingerprint: () -> String
 
   def self.validate: (Lyre::Profile profile) -> [Lyre::Config::Merge::Result, Hash[String, Lyre::Extensions::Loaded], Lyre::Schedule::Loaded, Array[String]]
@@ -144,6 +146,8 @@ class Lyre::Config
   def self.validate_settings: (Lyre::Profile profile) -> [Lyre::Config::Merge::Result, Array[String]]
 
   def self.read_settings: (String path, String label, required: bool) -> [Hash[String, untyped], Array[String]]
+
+  def self.chat_jobs?: (Hash[String, untyped] settings) -> bool
 
   def self.channels: (Hash[String, untyped] settings) -> Array[Channel]
 

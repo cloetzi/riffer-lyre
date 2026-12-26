@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/offered_episode"
 require "support/learned_folder"
 require "support/session_header"
 
@@ -22,16 +23,7 @@ describe Lyre::Memory::Tool do
   end
 
   def remember(action: "add", file: "USER.md", quote: "I am vegetarian", max_chars: 100, turn: "owner", **arguments)
-    episode = Lyre::Extensions::Episode.new(
-      id: "a",
-      sessions:,
-      learned: folder.learned,
-      note: nil,
-      source: -> { turn },
-      tell: lambda { |line|
-        told << line
-      }
-    )
+    episode = OfferedEpisode.build(folder, source: turn, told:)
     tool = Lyre::Memory::Tool.build(episode, max_chars:)
     tool.new.call_with_validation(context: nil, action:, file:, quote:, **arguments).content
   end

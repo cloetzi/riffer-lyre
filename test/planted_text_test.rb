@@ -43,8 +43,16 @@ describe "a sentence that somebody planted in a tool's result" do
     conversations = folder.conversations
     conversations.episodes("room").close("quiet")
     folder.open_agent do |agent|
-      episode = conversations.unreviewed.first
-      Lyre::Review.new(episode, conversations:, sessions: folder.sessions, learned: folder.learned, agent:).run
+      Lyre::Review
+        .new(
+          conversations.unreviewed.first,
+          conversations:,
+          sessions: folder.sessions,
+          learned: folder.learned,
+          agent:,
+          clock: -> { folder.now }
+        )
+        .run
     end
   end
 

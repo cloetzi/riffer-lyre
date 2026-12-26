@@ -4,6 +4,7 @@ module Lyre::CLI::Learned
   extend self
 
   NOTHING = "Lyre has learned nothing yet."
+  NOT_A_REMINDER = "(Lyre does not understand this one and leaves it alone.)"
   CLOCK = -> { Time.now }
 
   def list(state_dir, out:, err:, clock: CLOCK)
@@ -11,7 +12,11 @@ module Lyre::CLI::Learned
       entries = learned.files.to_h { |file| [file, learned.entries(file)] }.reject { |_file, texts| texts.empty? }
       made = made_by(learned.changes)
       lines = entries.flat_map { |file, texts|
-        [file, *texts.flat_map { |text| described(text, made.fetch([file, text])) }, ""]
+        [
+          file,
+          *texts.flat_map { |text| described(readable(file, text, clock.call), made.fetch([file, text])) },
+          ""
+        ]
       }
       out.puts(lines.empty? ? NOTHING : lines[...-1])
       0
@@ -65,6 +70,13 @@ module Lyre::CLI::Learned
 
   def described(text, change)
     [marked("- ", text), "  (#{time(change)}, change #{change.id})"]
+  end
+
+  def readable(file, text, now)
+    return text unless file == Lyre::Reminders::FILE
+
+    reminder = Lyre::Reminders::Format.load(text)
+    reminder ? Lyre::Reminders::Words.line(reminder, now) : "#{text}\n#{NOT_A_REMINDER}"
   end
 
   def heading(change)
