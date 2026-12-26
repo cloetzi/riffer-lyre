@@ -1,5 +1,9 @@
 module Lyre::Mcp::ToolResult
+  OTHER_TYPES: Array[String]
+
   def self.to_response: (Hash[String, Lyre::Mcp::Connection::json] result, max_result: Integer) -> Riffer::Tools::Response
+
+  def self.type_name: (Lyre::Mcp::Connection::json type) -> String
 
   def self.cut: (String text, Integer max_result) -> Array[String]
 
