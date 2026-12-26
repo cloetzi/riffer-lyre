@@ -24,7 +24,11 @@ describe Lyre::Channel::Matrix do
     sidecar.on_write do |command|
       next unless command["command"] == "send"
 
-      answer = problem ? {"event" => "not_sent", "problem" => problem, "room_gone" => room_gone} : {"event" => "sent"}
+      answer = problem ? {
+        "event" => "not_sent",
+        "problem" => problem,
+        "room_gone" => room_gone
+      } : {"event" => "sent", "id" => "$sent"}
       sidecar.report({**answer, "request" => command.fetch("request")})
     end
   end
@@ -36,7 +40,8 @@ describe Lyre::Channel::Matrix do
       "sender" => "@owner:example.org",
       "id" => "$1",
       "sent_at_ms" => 1500,
-      "text" => text
+      "text" => text,
+      "reply_to" => nil
     }
   end
 
@@ -72,7 +77,8 @@ describe Lyre::Channel::Matrix do
           sender: "@owner:example.org",
           text: "Hello",
           id: "$1",
-          sent_at: Time.at(1.5)
+          sent_at: Time.at(1.5),
+          reply_to: nil
         ),
         received.pop(timeout: 5)
       )
@@ -180,12 +186,15 @@ describe Lyre::Channel::Matrix do
       start
       answer_sends
       text = "#{"a" * 5000}\n#{"b" * 5000}"
-      channel.send_text("!home", text, id: "$1-0")
+      shown = channel.send_text("!home", text, id: "$1-0")
       sent = Array.new(sidecar.written.size) { sidecar.written.pop }
 
       assert_equal(
-        [[1, "!home", "#{"a" * 5000}\n", "$1-0-0"], [2, "!home", "b" * 5000, "$1-0-1"]],
-        sent.map { |command| command.values_at("request", "room", "text", "transaction") }
+        [
+          [[1, "!home", "#{"a" * 5000}\n", "$1-0-0"], [2, "!home", "b" * 5000, "$1-0-1"]],
+          text.lines.map { |part| Lyre::Channel::Shown.new(id: "$sent", text: part) }
+        ],
+        [sent.map { |command| command.values_at("request", "room", "text", "transaction") }, shown]
       )
     end
   end

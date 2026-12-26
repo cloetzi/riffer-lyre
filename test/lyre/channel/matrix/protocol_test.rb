@@ -93,7 +93,10 @@ describe "the Matrix protocol" do
     end
 
     channel.show_typing("!home:example.org", true)
-    message = {room: "!home:example.org", sender: "@owner:example.org", text: "Hi", id: "$1", sent_at: Time.at(1.5)}
+    message = {room: "!home:example.org", sender: "@owner:example.org", text: "Hi", id: "$1"}.merge(
+      sent_at: Time.at(1.5),
+      reply_to: "$0"
+    )
 
     assert_equal(
       [

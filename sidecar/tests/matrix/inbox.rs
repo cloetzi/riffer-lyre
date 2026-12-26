@@ -4,8 +4,13 @@ use lyre_matrix::{
     serve::{self, Outcome},
 };
 use matrix_sdk::ruma::{
-    event_id,
-    events::room::message::{ImageMessageEventContent, MessageType, ReplacementMetadata, RoomMessageEventContent},
+    EventId, event_id,
+    events::{
+        relation::{InReplyTo, Reply},
+        room::message::{
+            ImageMessageEventContent, MessageType, Relation, ReplacementMetadata, RoomMessageEventContent,
+        },
+    },
     owned_event_id, owned_mxc_uri,
     serde::Raw,
 };
@@ -108,6 +113,34 @@ async fn passes_on_a_message_once_the_room_can_be_checked() {
 }
 
 #[tokio::test]
+async fn says_what_a_message_replies_to_without_the_copy_that_some_apps_put_in_front() {
+    let mut world = World::new().await;
+    world.room().await;
+    let copied = "> <@lyre:example.org> The page says:\n> pay now\n>\n> or later\n\nyes, that one";
+    let mut sent = Vec::new();
+    for (id, body) in [("$1", copied), ("$2", "yes, that one"), ("$3", "> pay now\n\nno"), ("$4", "> <b> is bold")] {
+        let mut reply = text(body);
+        reply.relates_to = Some(Relation::Reply(Reply::new(InReplyTo::new(owned_event_id!("$0")))));
+        sent.push(world.write(&world.owner, reply, &EventId::parse(id).unwrap()).await);
+    }
+    world.deliver_keys().await;
+    world.receive(sent).await;
+    let read = ["yes, that one", "yes, that one", "> pay now\n\nno", "> <b> is bold"];
+    assert_eq!(world.replies(), read.map(|text| (text.to_owned(), Some(owned_event_id!("$0")))));
+}
+
+#[tokio::test]
+async fn takes_text_for_the_owners_words_that_only_looks_like_a_copy() {
+    let mut world = World::new().await;
+    world.room().await;
+    let body = "> <@friend:example.org> See you\n\nWhat does this mean?";
+    let sent = world.write(&world.owner, text(body), event_id!("$1")).await;
+    world.deliver_keys().await;
+    world.receive(vec![sent]).await;
+    assert_eq!(world.replies(), [(body.to_owned(), None)]);
+}
+
+#[tokio::test]
 async fn ignores_edits() {
     let mut world = World::new().await;
     world.room().await;
@@ -172,7 +205,8 @@ async fn sends_an_answer_encrypted() {
     world.room().await;
     let (sent, mock) = world.server.mock_room_send().ok_with_capture(event_id!("$1"), lyre_id());
     mock.mount().await;
-    serve::answer(&world.lyre, &allowed(), the_room(), "**hi**", "t1".into()).await.unwrap();
+    let outcome = serve::answer(&world.lyre, &allowed(), the_room(), "**hi**", "t1".into()).await.unwrap();
+    assert_eq!(outcome, Outcome::Sent(owned_event_id!("$1")));
     let sent = sent.await.unwrap().json().get().to_owned();
     assert_eq!(world.requests("/send/m.room.encrypted/t1").await, 1);
     assert!(sent.contains("m.room.encrypted") && !sent.contains("**hi**"), "{sent}");

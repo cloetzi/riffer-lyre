@@ -7,9 +7,9 @@
 {"event":"verification_failed","user":"@owner:example.org","problem":"cancelled"}
 {"event":"done"}
 {"event":"ready"}
-{"event":"message","room":"!home:example.org","sender":"@owner:example.org","id":"$1","sent_at_ms":1500,"text":"Hi"}
+{"event":"message","room":"!home:example.org","sender":"@owner:example.org","id":"$1","sent_at_ms":1500,"text":"Hi","reply_to":"$0"}
 {"event":"position","position":"s2"}
-{"event":"sent","request":1}
+{"event":"sent","request":1,"id":"$2"}
 {"event":"not_sent","request":2,"problem":"no such room","room_gone":true}
 {"event":"note","text":"left a room"}
 {"event":"failed","problem":"the homeserver does not answer"}

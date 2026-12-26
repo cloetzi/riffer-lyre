@@ -45,8 +45,8 @@ describe Lyre::Daemon::Router do
 
   def write(cause, text, last:) = journal.write(cause, "!home", text, last:)
 
-  def say(text, id: "$#{text}", room: "!home", sender: "@owner", age: 0, channel: self.channel())
-    channel.say(text, id:, room:, sender:, sent_at: now - age)
+  def say(text, id: "$#{text}", room: "!home", sender: "@owner", age: 0, channel: self.channel(), reply_to: nil)
+    channel.say(text, id:, room:, sender:, sent_at: now - age, reply_to:)
   end
 
   def restart(**)
@@ -80,6 +80,22 @@ describe Lyre::Daemon::Router do
       say("Three", room: "!work")
 
       assert_equal([post("!home", "One"), post("!home", "Two"), post("!work", "Three")], asked)
+    end
+
+    it "puts a piece of the message in front that a reply is about, and keeps the owner's words apart" do
+      start
+      say("One")
+      say("stop", id: "$2", reply_to: "$One")
+      prompt = OwnerPrompt.build("[In reply to: \"One\"]\nstop", ref: "$2", said: "stop")
+
+      assert_equal([:post, "!home", prompt], asked.last)
+    end
+
+    it "ignores that a message replies to one that Lyre does not know" do
+      start
+      say("One", reply_to: "$unknown")
+
+      assert_equal([post("!home", "One")], asked)
     end
 
     it "gives an actor the way to tell that it broke down" do

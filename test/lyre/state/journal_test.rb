@@ -21,7 +21,8 @@ describe Lyre::State::Journal do
       sender: "@owner",
       text: "Hello \u{1F44B}",
       id:,
-      sent_at: Time.at(1.5)
+      sent_at: Time.at(1.5),
+      reply_to: nil
     )
   end
 
@@ -34,7 +35,7 @@ describe Lyre::State::Journal do
     journal.start("$1", prompt)
     arrived = journal.write("$1", "!home", "Let me look.", last: false)
     journal.write("$1", "!home", "Noon.", last: true)
-    journal.arrive(arrived.id)
+    journal.arrive(arrived.id, [Lyre::Channel::Shown.new(id: "$shown", text: "Let me look.")])
     journal.receive(brief)
     journal.start("run-1", prompt)
   end
@@ -71,13 +72,24 @@ describe Lyre::State::Journal do
     assert_equal([true, false, "s1"], [before, reopened.known?("$1"), reopened.position])
   end
 
-  it "keeps only what is open, the last room and the position when it gets long" do
+  it "finds what a reply is about, whoever wrote it, also after it got long" do
+    fill
+    journal.finish("$1")
+    journal.move_to("s1")
+
+    assert_equal(
+      ["Hello \u{1F44B}", "Let me look."],
+      %w[$1 $shown].map { |id| reopened.piece_of(id, "!home") }
+    )
+  end
+
+  it "keeps only what is open, the last messages, the last room and the position when it gets long" do
     fill
     journal.receive(received("$2", room: "!last"))
     journal.finish("$2")
     journal.move_to("s1")
 
-    assert_equal([8, contents(journal)], [File.readlines(path).size, contents(reopened)])
+    assert_equal([11, contents(journal)], [File.readlines(path).size, contents(reopened)])
   end
 
   it "gets shorter only when no other command holds the folder" do

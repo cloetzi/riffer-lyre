@@ -21,7 +21,7 @@ class FakeHomeserver
     @mutex.synchronize do
       number = @messages.size + 1
       sent_at_ms = (Time.now.to_r * 1000).to_i
-      @messages << {event: "message", room:, sender:, id: "$#{number}", sent_at_ms:, text:}
+      @messages << {event: "message", room:, sender:, id: "$#{number}", sent_at_ms:, text:, reply_to: nil}
       deliver(number) if @connected
     end
   end
@@ -74,7 +74,7 @@ class FakeHomeserver
     transaction = command.fetch("transaction")
     @sent << command.values_at("room", "text") unless @transactions.include?(transaction)
     @transactions |= [transaction]
-    @mutex.synchronize { write(event: "sent", request: command.fetch("request")) }
+    @mutex.synchronize { write(event: "sent", request: command.fetch("request"), id: "$#{transaction}") }
   end
 
   def write(event) = @connected.puts(JSON.generate(event))

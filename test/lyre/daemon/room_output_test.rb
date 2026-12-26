@@ -22,7 +22,8 @@ describe Lyre::Daemon::RoomOutput do
         sender: "@owner",
         text: "Hello?",
         id: "$1",
-        sent_at: Time.at(0)
+        sent_at: Time.at(0),
+        reply_to: nil
       )
     )
   end

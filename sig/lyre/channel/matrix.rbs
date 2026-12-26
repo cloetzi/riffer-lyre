@@ -1,4 +1,6 @@
 class Lyre::Channel::Matrix
+  type sent = String | Lyre::Channel::NotSent | Lyre::Channel::RoomGone
+
   ENDED: String
   FAILED: String
 
@@ -8,7 +10,7 @@ class Lyre::Channel::Matrix
   @sidecar: Lyre::Channel::Matrix::Sidecar?
   @reader: Thread?
   @mutex: Thread::Mutex
-  @waiting: Hash[Integer, Thread::Queue[(Lyre::Channel::NotSent | Lyre::Channel::RoomGone)?]]
+  @waiting: Hash[Integer, Thread::Queue[sent]]
   @requests: Integer
   @receiving: bool
   @closing: bool
@@ -29,7 +31,7 @@ class Lyre::Channel::Matrix
     moved: ^(String position) -> void
   ) { (Lyre::Channel::Message) -> void } -> void
 
-  def send_text: (String room, String text, id: String) -> void
+  def send_text: (String room, String text, id: String) -> Array[Lyre::Channel::Shown]
 
   def show_typing: (String room, bool active) -> void
 
@@ -41,7 +43,7 @@ class Lyre::Channel::Matrix
 
   def write: (Hash[String, String | Integer | bool | Array[String]] command) -> void
 
-  def send_part: (String room, String text, String transaction) -> void
+  def send_part: (String room, String text, String transaction) -> String
 
   def read: (
     Lyre::Channel::Matrix::Sidecar sidecar,
@@ -53,7 +55,7 @@ class Lyre::Channel::Matrix
 
   def receive: (Hash[String, untyped] event, ^(Lyre::Channel::Message) -> void on_message) -> void
 
-  def take_request: (Integer number) -> Thread::Queue[(Lyre::Channel::NotSent | Lyre::Channel::RoomGone)?]
+  def take_request: (Integer number) -> Thread::Queue[sent]
 
   def finish: (String reason, Thread::Queue[String?] connected, ^(String problem) -> void broken) -> void
 end

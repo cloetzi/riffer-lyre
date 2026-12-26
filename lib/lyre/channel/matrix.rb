@@ -33,8 +33,8 @@ class Lyre::Channel::Matrix
   end
 
   def send_text(room, text, id:)
-    Lyre::Channel::Matrix::Parts.split(text).each_with_index { |part, number|
-      send_part(room, part, "#{id}-#{number}")
+    Lyre::Channel::Matrix::Parts.split(text).map.with_index { |part, number|
+      Lyre::Channel::Shown.new(id: send_part(room, part, "#{id}-#{number}"), text: part)
     }
   end
 
@@ -67,8 +67,8 @@ class Lyre::Channel::Matrix
     end
 
     write({"command" => "send", "request" => request, "room" => room, "text" => text, "transaction" => transaction})
-    refusal = answer.pop
-    raise refusal if refusal
+    sent = answer.pop
+    sent.is_a?(String) ? sent : raise(sent)
   end
 
   def read(sidecar, connected, broken, moved, on_message)
@@ -82,7 +82,7 @@ class Lyre::Channel::Matrix
       when "position"
         @mutex.synchronize { moved.call(event.fetch("position")) if @receiving }
       when "sent"
-        take_request(event.fetch("request")) << nil
+        take_request(event.fetch("request")) << event.fetch("id")
       when "not_sent"
         refusal = event.fetch("room_gone") ? Lyre::Channel::RoomGone : Lyre::Channel::NotSent
         take_request(event.fetch("request")) << refusal.new(event.fetch("problem"))
@@ -103,7 +103,8 @@ class Lyre::Channel::Matrix
       sender: event.fetch("sender"),
       text: event.fetch("text"),
       id: event.fetch("id"),
-      sent_at: Time.at(0, event.fetch("sent_at_ms"), :millisecond)
+      sent_at: Time.at(0, event.fetch("sent_at_ms"), :millisecond),
+      reply_to: event.fetch("reply_to")
     )
     @mutex.synchronize { on_message.call(message) if @receiving }
   end

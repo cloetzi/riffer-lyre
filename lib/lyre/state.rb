@@ -11,7 +11,12 @@ class Lyre::State
         lines.map { |line| line.fetch(:type) == "episode" ? {**line, fingerprint: nil} : line }
       }
     },
-    {"runtime/journals/*.jsonl" => -> (lines) { Lyre::State::TextIds.add(lines) }}
+    {"runtime/journals/*.jsonl" => -> (lines) { Lyre::State::TextIds.add(lines) }},
+    {
+      "runtime/journals/*.jsonl" => lambda { |lines|
+        lines.map { |line| line.fetch(:type) == "received" ? {**line, reply_to: nil} : line }
+      }
+    }
   ].freeze
 
   def self.open(dir, profile:, migrations: MIGRATIONS)

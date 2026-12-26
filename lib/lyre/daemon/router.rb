@@ -126,9 +126,16 @@ class Lyre::Daemon::Router
     if old?(message)
       @skipped << message
     else
-      prompt = Lyre::Prompt.new(text: message.text, source: "owner", ref: message.id, said: nil)
-      actor_of(message.room).post(prompt, output_for(message))
+      actor_of(message.room).post(prompt_of(message), output_for(message))
     end
+  end
+
+  def prompt_of(message)
+    said = message.text
+    reply_to = message.reply_to
+    piece = @journal.piece_of(reply_to, message.room) if reply_to
+    prompt = Lyre::Prompt.new(text: said, source: "owner", ref: message.id, said: nil)
+    piece ? prompt.with(text: "[In reply to: \"#{piece}\"]\n#{said}", said:) : prompt
   end
 
   def tell_skipped(messages)
