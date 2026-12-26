@@ -6,9 +6,8 @@ module Lyre::Config::Merge
   Result = Data.define(:settings, :sources)
 
   def call(shared:, shared_path:, profile:, profile_path:)
-    shared_settings = shared || {}
-    settings = merge(shared_settings, profile)
-    sources = sources_of(shared_settings, shared_path).merge(sources_of(profile, profile_path))
+    settings = merge(shared, profile)
+    sources = sources_of(shared, shared_path).merge(sources_of(profile, profile_path))
     Result.new(settings:, sources: sources.slice(*leaves(settings).keys))
   end
 

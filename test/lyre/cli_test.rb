@@ -126,7 +126,7 @@ describe Lyre::CLI do
 
     it "prints each setting and returns 0 for config, even when variables are unset" do
       profile = fixture("missing_variables")
-      report = Lyre::Config::Report.lines(Lyre::Config.read(profile), env: {})
+      report = Lyre::Config::Report.lines(Lyre::Config.read(Lyre::Profile.new(profile)), env: {})
 
       assert_equal([0, "#{report.join("\n")}\n", ""], start("config", profile))
     end

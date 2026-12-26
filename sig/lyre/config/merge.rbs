@@ -13,7 +13,7 @@ module Lyre::Config::Merge
   end
 
   def call: (
-    shared: Hash[String, json]?,
+    shared: Hash[String, json],
     shared_path: String,
     profile: Hash[String, json],
     profile_path: String

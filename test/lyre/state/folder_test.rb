@@ -15,7 +15,7 @@ describe Lyre::State::Folder do
     let(:inside) { "the state folder cannot be inside the profile or _shared, because Lyre may not write to them" }
 
     def refusal(path = self.path(), **)
-      Lyre::State::Folder.refusal(path, profile_dir:, **)
+      Lyre::State::Folder.refusal(path, profile: Lyre::Profile.new(profile_dir), **)
     end
 
     def refusal_with_mode(mode)
@@ -36,7 +36,10 @@ describe Lyre::State::Folder do
       link = File.join(root, "link")
       File.symlink(profile_dir, link)
 
-      assert_equal(inside, Lyre::State::Folder.refusal(File.join(profile_dir, "state"), profile_dir: link))
+      assert_equal(
+        inside,
+        Lyre::State::Folder.refusal(File.join(profile_dir, "state"), profile: Lyre::Profile.new(link))
+      )
     end
 
     it "refuses the shared folder even when it does not exist yet" do

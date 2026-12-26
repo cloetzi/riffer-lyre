@@ -16,8 +16,8 @@ describe Lyre::Config::Merge do
   end
 
   describe ".call" do
-    it "counts a missing shared file as empty" do
-      assert_merged({"model" => "a/b"}, {"model" => profile_path}, merge(nil, {"model" => "a/b"}))
+    it "takes everything from the profile when nothing is shared" do
+      assert_merged({"model" => "a/b"}, {"model" => profile_path}, merge({}, {"model" => "a/b"}))
     end
 
     it "merges hashes key by key at every level" do

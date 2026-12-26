@@ -32,7 +32,7 @@ module Lyre::CLI
     return refuse(misuse, err) if misuse
 
     profile_dir = arguments.fetch(0)
-    result = Lyre::Config.check(profile_dir)
+    result = Lyre::Config.check(Lyre::Profile.new(profile_dir))
     if result.problems.any?
       err.puts(result.problems)
       return 1
@@ -48,10 +48,10 @@ module Lyre::CLI
     misuse = folder_misuse("config", arguments)
     return refuse(misuse, err) if misuse
 
-    out.puts(Lyre::Config::Report.lines(Lyre::Config.read(arguments.fetch(0)), env:))
+    out.puts(Lyre::Config::Report.lines(Lyre::Config.read(Lyre::Profile.new(arguments.fetch(0))), env:))
     0
-  rescue Lyre::Config::Invalid => e
-    err.puts(e.message)
+  rescue Lyre::Invalid => e
+    err.puts(e.problems)
     1
   end
 
@@ -60,14 +60,14 @@ module Lyre::CLI
     misuse = ask_misuse(positional)
     return refuse(misuse, err) if misuse
 
-    profile_dir = File.absolute_path(positional.fetch(0))
-    writable = Lyre::Config::ReadOnly.first_writable(profile_dir) if flags.empty?
+    profile = Lyre::Profile.new(positional.fetch(0))
+    writable = Lyre::Config::ReadOnly.first_writable(profile) if flags.empty?
     if writable
       err.puts(Lyre::Config::ReadOnly.problem(writable))
       return 1
     end
 
-    Lyre::CLI::Ask.call(profile_dir, positional.fetch(1), out:, err:, env:)
+    Lyre::CLI::Ask.call(profile, positional.fetch(1), out:, err:, env:)
   end
 
   def folder_misuse(command, arguments)

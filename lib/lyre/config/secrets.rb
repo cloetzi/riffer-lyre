@@ -32,9 +32,13 @@ module Lyre::Config::Secrets
     fields = headers.values.flat_map { |value| placeholders(value) }.uniq
     secrets = fields.to_h { |field| [field, first_set(auth.fetch(field), env)] }.compact
     missing = fields - secrets.keys
-    return missing_variables(server, auth.fetch_values(*missing)) if missing.any?
+    return [{}, [missing_variables(server, auth.fetch_values(*missing))]] if missing.any?
 
-    headers.transform_values { |value| value.gsub(PLACEHOLDER) { |placeholder| secrets.fetch(placeholder[2..-2]) } }
+    filled_in = headers.transform_values do |value|
+      value.gsub(PLACEHOLDER) { |placeholder| secrets.fetch(placeholder[2..-2]) }
+    end
+
+    [filled_in, []]
   end
 
   def set?(name, env)

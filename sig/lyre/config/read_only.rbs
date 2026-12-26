@@ -3,13 +3,13 @@ module Lyre::Config::ReadOnly
 end
 
 module Lyre::Config::ReadOnly
-  def first_writable: (String profile_dir, ?writable: ^(String) -> bool) -> String?
+  def first_writable: (Lyre::Profile profile, ?writable: ^(String) -> bool) -> String?
 
   def problem: (String path) -> String
 
   private
 
-  def first_writable_shared: (String profiles_dir, ^(String) -> bool writable) -> String?
+  def first_writable_shared: (String shared_dir, ^(String) -> bool writable) -> String?
 
   def first_writable_under: (Array[String] paths, ^(String) -> bool writable, Array[String] parents) -> String?
 

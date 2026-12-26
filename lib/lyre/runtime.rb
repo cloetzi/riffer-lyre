@@ -1,23 +1,22 @@
 # frozen_string_literal: true
 
 module Lyre::Runtime
-  class Invalid < StandardError
-  end
-
   AGENT_NAME = "Lyre"
   ENDPOINT_VARIABLES = %w[OPENAI_BASE_URL ANTHROPIC_BASE_URL AZURE_OPENAI_ENDPOINT].freeze
   SETTING_VARIABLES = %w[RIFFER_MODEL RIFFER_REASONING].freeze
 
-  def self.build(config, profile_dir:, extensions:, host:, env:, snapshot: nil)
+  def self.build(config, cwd:, extensions:, host:, env:, snapshot: nil)
     problems = endpoint_problems(env) + disabled_problems(config, extensions)
-    raise Invalid, problems.join("\n") if problems.any?
+    raise Lyre::Invalid, problems if problems.any?
 
     rig_env = Riffer::Rig::Env.new(env.except(*SETTING_VARIABLES))
-    install_credentials(config.model, rig_env)
+    problems = install_credentials(config.model, rig_env)
+    raise Lyre::Invalid, problems if problems.any?
+
     runtime = Riffer::Rig::Runtime.new(
       config.model,
       name: AGENT_NAME,
-      cwd: profile_dir,
+      cwd: cwd,
       extensions: extensions.reject { |extension| config.disabled_extensions.include?(extension.name) },
       reasoning: config.reasoning,
       host: host,
@@ -26,10 +25,13 @@ module Lyre::Runtime
       settings_path: File::NULL,
       snapshot: snapshot
     )
-    refuse_broken_extensions(runtime)
-    runtime
+    problems = extension_problems(runtime)
+    return runtime if problems.empty?
+
+    runtime.close
+    raise Lyre::Invalid, problems
   rescue Riffer::ArgumentError, Riffer::Helpers::Dependencies::LoadError => e
-    raise Invalid, e.message
+    raise Lyre::Invalid, [e.message]
   end
 
   def self.endpoint_problems(env)
@@ -50,7 +52,7 @@ module Lyre::Runtime
 
   def self.install_credentials(model, rig_env)
     provider = model.split("/").fetch(0)
-    raise Invalid, "unknown model provider \"#{provider}\"" unless Riffer::Providers::Repository.find(provider)
+    return ["unknown model provider \"#{provider}\""] unless Riffer::Providers::Repository.find(provider)
 
     outcome = Riffer::Rig::Credentials.install(
       provider,
@@ -59,22 +61,17 @@ module Lyre::Runtime
       auth_path: File::NULL,
       settings_path: File::NULL
     )
-    outcome.is_a?(String) && raise(Invalid, outcome)
-    return if outcome.missing.empty?
+    outcome.is_a?(String) && (return [outcome])
+    return [] if outcome.missing.empty?
 
-    raise Invalid, "model provider \"#{provider}\" has no #{outcome.missing.join(", ")} in the environment"
+    ["model provider \"#{provider}\" has no #{outcome.missing.join(", ")} in the environment"]
   end
 
   private_class_method :install_credentials
 
-  def self.refuse_broken_extensions(runtime)
-    failures = runtime.errors
-    return if failures.empty?
-
-    runtime.close
-    problems = failures.map { |failure| "extension \"#{failure.extension.name}\" failed: #{failure.error.message}" }
-    raise Invalid, problems.join("\n")
+  def self.extension_problems(runtime)
+    runtime.errors.map { |failure| "extension \"#{failure.extension.name}\" failed: #{failure.error.message}" }
   end
 
-  private_class_method :refuse_broken_extensions
+  private_class_method :extension_problems
 end
