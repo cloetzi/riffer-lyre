@@ -16,6 +16,7 @@ class Lyre::Conversation
   @rest: Array[Lyre::Prompt]
   @definitions: Hash[String, Lyre::Extensions::Mcp::definition?]
   @told: Array[String]
+  @tools_read: String?
   @down: Array[String]
 
   def initialize: (

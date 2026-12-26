@@ -47,6 +47,8 @@ class Lyre::Mcp::SharedConnection
     !closing.nil? && !closing.alive?
   end
 
+  def tools = @connection.tools
+
   def call_tool(name, arguments, &)
     @connection.call_tool(name, arguments, &)
   end

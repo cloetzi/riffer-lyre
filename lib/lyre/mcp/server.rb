@@ -50,6 +50,7 @@ class Lyre::Mcp::Server
     @listing = listing
     @clock = clock
     @connect_seconds = connect_seconds
+    @call_seconds = connection.timeout
     @secrets = connection.secrets
     @lock = Mutex.new
     @current = Lyre::Mcp::SharedConnection.new(connection, close_seconds: connect_seconds)
@@ -62,6 +63,19 @@ class Lyre::Mcp::Server
 
   def call_tool(tool_name, arguments, &)
     call_once(tool_name, arguments, repeat_expired: true, &)
+  end
+
+  def read_tools_again
+    return if @listing.problem
+
+    connection, = acquire { false }
+    return unless connection
+
+    begin
+      list_tools(connection)
+    ensure
+      connection.release
+    end
   end
 
   def keep_trying(wait)
@@ -109,6 +123,26 @@ class Lyre::Mcp::Server
     ensure
       connection.release
     end
+  end
+
+  def list_tools(connection)
+    tools, reason = Lyre::Mcp::Server.try(@call_seconds, @secrets) { tools_in_session(connection) }
+    if tools
+      resume(connection)
+      @lock.synchronize { @listing = Listing.new(tools:, problem: nil) }
+    elsif reason
+      pause_after(connection)
+    else
+      connection.retire
+      fresh, = acquire { false }
+      fresh&.release
+    end
+  end
+
+  def tools_in_session(connection)
+    connection.tools
+  rescue MCP::Client::SessionExpiredError
+    nil
   end
 
   def acquire

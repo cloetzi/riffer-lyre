@@ -18,6 +18,8 @@ class Lyre::Mcp::SharedConnection
 
   def closed?: () -> bool
 
+  def tools: () -> Array[Lyre::Mcp::Connection::_ToolDefinition]
+
   def call_tool: (String name, Hash[Symbol, Lyre::Mcp::Connection::json] arguments) { () -> boolish } -> Hash[String, Lyre::Mcp::Connection::json]?
 
   def reconnect: () -> Lyre::Mcp::Connection
