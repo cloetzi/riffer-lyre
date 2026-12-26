@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class Lyre::Actor
-  Message = Data.define(:text, :output)
+  Message = Data.define(:prompt, :output)
   Notice = Data.define(:line, :output)
   Interrupted = Data.define(:prompt, :output)
   Stopped = Data.define(:lost, :output)
@@ -38,9 +38,9 @@ class Lyre::Actor
     @worker = Lyre::Worker.start(failed:) { work }
   end
 
-  def post(text, output)
-    message = text.scrub
-    return add(Message.new(text: message, output:)) unless message.match?(STOP)
+  def post(prompt, output)
+    prompt = prompt.with(text: prompt.text.scrub, said: prompt.said&.scrub)
+    return add(Message.new(prompt:, output:)) unless owner_says?(prompt, STOP)
 
     output.done unless stop(output)
   end
@@ -149,11 +149,20 @@ class Lyre::Actor
 
   def answer(message)
     output = message.output
-    prompt = prompt_of(message.text)
+    prompt = message.prompt
+    failed = @failed
+    again = !failed.nil? && owner_says?(prompt, RETRY)
+    if failed && again
+      prompt = failed
+      @failed = nil
+    end
+
     # @type var stop_reason: Symbol?
     stop_reason = nil
     error = failure_of {
-      output.during_turn(prompt) { stop_reason = @conversation.turn(prompt, output, stopped: -> { @stopped }) }
+      output.during_turn(prompt) do
+        stop_reason = @conversation.turn(prompt, output, again:, stopped: -> { @stopped })
+      end
     }
     if error
       recover(error, prompt, output)
@@ -164,12 +173,8 @@ class Lyre::Actor
     finish_output(output) unless @cut
   end
 
-  def prompt_of(text)
-    failed = @failed
-    return text unless failed && text.match?(RETRY)
-
-    @failed = nil
-    failed
+  def owner_says?(prompt, words)
+    prompt.source == "owner" && (prompt.said || prompt.text).match?(words)
   end
 
   def recover(error, prompt, output)
@@ -203,6 +208,7 @@ class Lyre::Actor
 
   def write_last(line, output)
     failure_of { output.last_notice(line) }
+    failure_of { @conversation.note(line) }
   end
 
   def finish_output(output)

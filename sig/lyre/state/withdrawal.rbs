@@ -1,0 +1,6 @@
+class Lyre::State::Withdrawal < Data
+  attr_reader ref: String
+  attr_reader recorded_at: String
+
+  def self.new: (ref: String, recorded_at: String) -> instance
+end

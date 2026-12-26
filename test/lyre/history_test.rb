@@ -4,7 +4,13 @@ require "test_helper"
 
 describe Lyre::History do
   def entry(source, content, **rest)
-    role = {"owner" => "user", "lyre" => "system", "model" => "assistant", "tool" => "tool"}.fetch(source)
+    role = {
+      "owner" => "user",
+      "lyre" => "system",
+      "model" => "assistant",
+      "tool" => "tool",
+      "job" => "user"
+    }.fetch(source)
     message = {role:, content:, source:, **rest}
     Riffer::Rig::Stores::MessageEntry.new(message:, recorded_at: "2026-01-02T03:04:05.000Z")
   end
@@ -14,6 +20,8 @@ describe Lyre::History do
   def model(content, **) = entry("model", content, **)
 
   def tool = entry("tool", "noon", tool_call_id: "1", name: "clock")
+
+  def line(text) = Lyre::State::Line.new(text:, recorded_at: "2026-01-02T03:04:05.000Z")
 
   describe ".last_said" do
     def last_said(entries, count = 6)
@@ -45,28 +53,63 @@ describe Lyre::History do
       )
     end
 
+    it "takes the owner's own words and the id of their message" do
+      message = entry("owner", "[20:15] First", said: "First", ref: "$1")
+
+      assert_equal(
+        [{role: "user", content: "First", source: "owner", ref: "$1", carried: true}],
+        Lyre::History.last_said([message], 1).map(&:message)
+      )
+    end
+
+    it "takes a line of Lyre as something that it said, also a second time" do
+      once = Lyre::History.last_said([owner("First"), line("Stopped.")], 2)
+
+      assert_equal(
+        [{role: "assistant", content: "Stopped.", source: "lyre", carried: true}, once],
+        [once.last.message, Lyre::History.last_said(once, 2)]
+      )
+    end
+
+    it "does not start with a line of Lyre" do
+      assert_empty(last_said([line("I was away.")]))
+    end
+
     it "does not start with an answer whose question was cut off" do
       assert_equal(%w[Second Two.], last_said([owner("First"), model("One."), owner("Second"), model("Two.")], 3))
     end
   end
 
-  describe ".split_last_turn" do
-    it "splits before the owner's last message" do
-      earlier = [owner("First"), model("One.")]
-      last_turn = [owner("Second"), tool, model("Two.")]
+  describe ".before_last_turn" do
+    it "leaves out the messages of the turn and the lines written in it" do
+      earlier = [owner("First"), line("Stopped."), model("One.")]
 
-      assert_equal([earlier, last_turn], Lyre::History.split_last_turn(earlier + last_turn))
+      assert_equal(
+        earlier,
+        Lyre::History.before_last_turn([*earlier, owner("Second"), line("No."), model("Two.")], messages: 2)
+      )
     end
   end
 
-  describe ".tools_ran?" do
-    it "tells whether a tool answered" do
+  describe ".turn_of" do
+    let(:first) { [entry("owner", "First", ref: "$1"), model("Let me see."), tool] }
+
+    it "is empty for a message that was never saved" do
+      assert_empty(Lyre::History.turn_of(first, "$2"))
+    end
+
+    it "is the message and what the model did for it" do
       assert_equal(
-        [false, true],
-        [[owner("First")], [owner("First"), tool]].map { |turn|
-          Lyre::History.tools_ran?(turn)
-        }
+        first,
+        Lyre::History.turn_of(
+          [model("Hi."), *first, line("Stopped."), entry("lyre", "It is Friday."), owner("Second")],
+          "$1"
+        )
       )
+    end
+
+    it "ends where a job starts" do
+      assert_equal(first, Lyre::History.turn_of([*first, entry("job", "Check the mail"), model("None.")], "$1"))
     end
   end
 end

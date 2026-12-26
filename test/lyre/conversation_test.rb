@@ -4,6 +4,7 @@ require "test_helper"
 require "support/chat_endpoint"
 require "support/conversation_folder"
 require "support/mcp_test_server"
+require "support/owner_prompt"
 require "support/recorded_output"
 
 describe Lyre::Conversation do
@@ -11,6 +12,7 @@ describe Lyre::Conversation do
   let(:output) { RecordedOutput.new }
   let(:rebuilds) { [] }
   let(:running) { [] }
+  let(:too_long) { Lyre::Conversation::TOO_LONG }
   let(:greeting) { {name: "server__greet", arguments: {}} }
 
   after do
@@ -19,7 +21,9 @@ describe Lyre::Conversation do
     folder.remove
   end
 
-  def turn(conversation, text, stopped: -> { false }) = conversation.turn(text, output, stopped:)
+  def turn(conversation, text, stopped: -> { false }, **)
+    conversation.turn(OwnerPrompt.build(text), output, stopped:, **)
+  end
 
   def ask(*texts) = folder.open { |conversation| texts.map { |text| turn(conversation, text) } }
 
@@ -209,7 +213,7 @@ describe Lyre::Conversation do
         end
 
         assert_equal(
-          [%i[context_window completed], ["Greet me.\n\nWell?"], 3],
+          [%i[context_window completed], ["Greet me.", too_long, "Well?"], 3],
           [reasons, contents(provider.calls.last), provider.calls.size]
         )
       end
@@ -224,7 +228,7 @@ describe Lyre::Conversation do
       reasons = ask("First", "Second")
 
       assert_equal(
-        [%i[completed completed], %w[First One. Second], [Lyre::Conversation::TOO_LONG]],
+        [%i[completed completed], ["First", "One.\n\n#{too_long}", "Second"], [too_long]],
         [reasons, contents(provider.calls.last), notices]
       )
     end
@@ -234,7 +238,7 @@ describe Lyre::Conversation do
       ask("First", "Second")
 
       assert_equal(
-        [%w[First One. Second], [%w[First One. Second], %w[First One. Second Two.]]],
+        [["First", "One.\n\n#{too_long}", "Second"], [%w[First One. Second], %w[First One. Second Two.]]],
         [contents(provider.calls.last), in_episodes]
       )
     end
@@ -256,12 +260,87 @@ describe Lyre::Conversation do
       full = Riffer::Error.new("prompt is too long")
       provider = ScriptedProvider.follow({content: "One."}, full, full, {content: "Three."})
       reasons = ask("First", "Second", "Third")
-      told = [Lyre::Conversation::TOO_LONG, Lyre::Conversation::STILL_TOO_LONG]
+      told = [too_long, Lyre::Conversation::STILL_TOO_LONG]
 
       assert_equal(
         [%i[completed context_window completed], ["Third"], told],
         [reasons, contents(provider.calls.last), notices]
       )
+    end
+  end
+
+  describe "#turn with a message whose answer failed" do
+    let(:overload) { Riffer::Error.new("overloaded") }
+
+    def fail_with(conversation, text)
+      turn(conversation, text)
+    rescue Riffer::Error
+      nil
+    end
+
+    def retry_after_failure(conversation, text)
+      fail_with(conversation, text)
+      yield if block_given?
+      turn(conversation, text, again: true)
+    end
+
+    it "sends it as it is when it has no id" do
+      ScriptedProvider.answer_with({content: "One."})
+      folder.open do |conversation|
+        conversation.turn(OwnerPrompt.build("First", ref: nil), output, again: true, stopped: -> { false })
+      end
+
+      assert_equal(%w[First One.], folder.said)
+    end
+
+    it "keeps it once in the history" do
+      provider = ScriptedProvider.follow(overload, {content: "One."})
+      folder.open { |conversation| retry_after_failure(conversation, "First") }
+
+      assert_equal([%w[First One.], ["First"]], [folder.said, contents(provider.calls.last)])
+    end
+
+    it "moves it behind what was said since" do
+      provider = ScriptedProvider.follow(overload, {content: "Two."}, {content: "One."})
+      folder.open do |conversation|
+        retry_after_failure(conversation, "First") { turn(conversation, "Second") }
+      end
+
+      assert_equal([%w[Second Two. First One.], %w[Second Two. First]], [folder.said, contents(provider.calls.last)])
+    end
+
+    it "keeps it once when the quiet hours passed before the retry" do
+      provider = ScriptedProvider.follow({content: "One."}, overload, {content: "Two."})
+      folder.open do |conversation|
+        turn(conversation, "First")
+        retry_after_failure(conversation, "Second") { later(5) }
+      end
+
+      assert_equal(%w[First One. Second], contents(provider.calls.last))
+    end
+
+    it "sends it when the failed turn never saved it" do
+      ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
+      folder.open do |conversation|
+        turn(conversation, "First")
+        turn(conversation, "Second", again: true)
+      end
+
+      assert_equal(%w[First One. Second Two.], folder.said)
+    end
+
+    it "goes on after the tool calls of the failed turn, and saves that the owner didn't say so" do
+      with_greeter do |served|
+        provider = ScriptedProvider.follow({tool_calls: [greeting]}, overload, {content: "Done."})
+        served.open { |conversation| retry_after_failure(conversation, "Greet me.") }
+        sent = contents(provider.calls.last)
+        sources = served.episodes.last.filter_map { |message| message[:source] if message[:role] == "user" }
+
+        assert_equal(
+          [["Greet me.", "", "Hello from greet", format(Lyre::Conversation::BROKEN_OFF, "Greet me.")], %w[owner lyre]],
+          [sent, sources]
+        )
+      end
     end
   end
 
@@ -375,6 +454,43 @@ describe Lyre::Conversation do
         ],
         lines
       )
+    end
+  end
+
+  describe "#note" do
+    it "saves nothing before the first message" do
+      ScriptedProvider.answer_with
+      folder.open { |conversation| conversation.note("I was away.") }
+
+      assert_empty(folder.sessions.list)
+    end
+
+    it "shows the line to the model in the next episode, and not in the running one" do
+      provider = ScriptedProvider.answer_with({content: "One."}, {content: "Two."}, {content: "Three."})
+      folder.open do |conversation|
+        turn(conversation, "First")
+        conversation.note("Stopped.")
+        turn(conversation, "Second")
+        later(5)
+        turn(conversation, "Third")
+      end
+
+      assert_equal(
+        [%w[First One. Second], ["First", "One.\n\nStopped.", "Second", "Two.", "Third"]],
+        provider.calls.drop(1).map { |call| contents(call) }
+      )
+    end
+
+    it "does not end the quiet hours" do
+      ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
+      folder.open do |conversation|
+        turn(conversation, "First")
+        later(5)
+        conversation.note("I was away.")
+        turn(conversation, "Second")
+      end
+
+      assert_equal(2, folder.episodes.size)
     end
   end
 

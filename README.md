@@ -329,12 +329,12 @@ lyre serve --state /state profiles/example
 
 This is the long-running process that connects the channels under `channels` in the settings to conversations. [Matrix](#chat-in-matrix) is the only one so far, and needs `lyre login` first.
 
-Each room is a conversation of its own, saved in the state folder and continued after a restart. Rooms are answered at the same time, the messages of one room in turn. In a room, "stop" ends the running answer and "retry" repeats a message whose answer failed.
+Each room is a conversation of its own, saved in the state folder and continued after a restart. Rooms are answered at the same time, the messages of one room in turn. In a room, "stop" ends the running answer and "retry" repeats a message whose answer failed. When tools ran before it failed, the model goes on from what they did.
 
 A restart loses no message, whether it was planned or a crash:
 
 - Messages that were waiting, or arrived in the meantime, are answered if they are at most 15 minutes old. For older ones Lyre sends one note that says how many it skipped.
-- An answer that was cut off doesn't run again by itself, because its tools may have done part of the work. Lyre says that it was interrupted, and "retry" runs it again.
+- An answer that was cut off doesn't run again by itself, because its tools may have done part of the work. Lyre says that it was interrupted, and "retry" lets the model go on from what the tools did.
 - An answer that may not have arrived is sent again. The homeserver shows it only once.
 
 For this, Lyre notes each message in the state folder, in `runtime/journals/`, until it is done.

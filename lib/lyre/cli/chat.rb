@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "securerandom"
+
 module Lyre::CLI::Chat
   extend self
 
@@ -50,6 +52,10 @@ module Lyre::CLI::Chat
   end
 
   def post_lines(actor, input, output)
-    input.each_line(chomp: true) { |line| actor.post(line, output) unless line.scrub.strip.empty? }
+    input.each_line(chomp: true) do |line|
+      next if line.scrub.strip.empty?
+
+      actor.post(Lyre::Prompt.new(text: line, source: "owner", ref: SecureRandom.uuid_v7, said: nil), output)
+    end
   end
 end
