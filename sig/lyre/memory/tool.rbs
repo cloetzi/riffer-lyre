@@ -9,7 +9,6 @@ module Lyre::Memory::Tool
   NAME: String
   DESCRIPTION: String
   FILES: Hash[String, String]
-  SOURCES: Hash[String, Array[String]]
   ACTIONS: Array[String]
   SOURCE: String
 

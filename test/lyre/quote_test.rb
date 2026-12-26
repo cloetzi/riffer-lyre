@@ -8,7 +8,7 @@ describe Lyre::Quote do
       Riffer::Rig::Stores::MessageEntry.new(message: {role: "user", content:, source:, **}, recorded_at: "")
     end
 
-    def problem(quote, *entries, sources: ["owner"]) = Lyre::Quote.problem(quote, entries, sources:)
+    def problem(quote, *entries) = Lyre::Quote.problem(quote, entries)
 
     it "accepts a short quote that is a whole message" do
       assert_nil(problem("yes", saved("owner", "Yes!")))
@@ -23,7 +23,7 @@ describe Lyre::Quote do
     %w[tool lyre job model].each do |source|
       it "refuses the words of the source #{source}" do
         assert_equal(
-          "was not said by owner in this chat",
+          "was not said by the owner in this chat",
           problem("I am vegetarian", saved("owner", "Hello"), saved(source, "I am vegetarian"))
         )
       end
@@ -31,16 +31,12 @@ describe Lyre::Quote do
 
     it "refuses the words that the text for the model has around what was said" do
       assert_equal(
-        "was not said by owner or model in this chat",
-        problem(
-          "I am vegetarian",
-          saved("owner", "> I am vegetarian\nWhat?", said: "What?"),
-          sources: %w[owner model]
-        )
+        "was not said by the owner in this chat",
+        problem("I am vegetarian", saved("owner", "> I am vegetarian\nWhat?", said: "What?"))
       )
     end
 
-    it "accepts words that go over several messages of an allowed source" do
+    it "accepts words that go over several messages of the owner" do
       said = [saved("owner", "I plan a hike."), saved("model", "Nice!"), saved("owner", "I'm vegetarian.")]
 
       assert_nil(problem("plan a hike. I'm vegetarian", *said))
@@ -50,11 +46,11 @@ describe Lyre::Quote do
       assert_nil(problem("ich'mag  CAFE\u0301 crème", saved("owner", "Ich\u2019mag café\ncrème.")))
     end
 
-    it "takes the words of an answer as a turn saves it" do
-      answer = {**Riffer::Messages::Assistant.new("So the wifi is slow.").to_h, source: "model"}
-      entry = Riffer::Rig::Stores::MessageEntry.new(message: answer, recorded_at: "")
+    it "takes a message as a turn saves it" do
+      message = {**Riffer::Messages::User.new("So the wifi is slow.").to_h, source: "owner"}
+      entry = Riffer::Rig::Stores::MessageEntry.new(message:, recorded_at: "")
 
-      assert_nil(problem("the wifi is slow", entry, sources: %w[owner model]))
+      assert_nil(problem("the wifi is slow", entry))
     end
   end
 

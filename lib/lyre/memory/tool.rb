@@ -11,7 +11,6 @@ module Lyre::Memory::Tool
     Keep each entry to one short fact. The owner is told about every change, so do not repeat it.
   TEXT
   FILES = {"USER.md" => Lyre::State::Learned::USER, "MEMORY.md" => Lyre::State::Learned::MEMORY}.freeze
-  SOURCES = {"USER.md" => ["owner"], "MEMORY.md" => %w[owner model]}.freeze
   ACTIONS = %w[add replace remove].freeze
   SOURCE = "model"
 
@@ -25,8 +24,7 @@ module Lyre::Memory::Tool
       required(
         :quote,
         :string,
-        description: "The words that this is based on, copied exactly from a message in this chat. " \
-          "For USER.md it must be a message of the owner."
+        description: "The words that this is based on, copied exactly from a message of the owner in this chat"
       )
       optional(:text, :string, description: "The new entry, to add or replace")
       optional(:old_text, :string, description: "The entry to replace or remove")
@@ -86,7 +84,7 @@ module Lyre::Memory::Tool
       return "nothing was changed, because a scheduled job can't change USER.md"
     end
 
-    problem = Lyre::Quote.problem(quote, episode.sessions.read(episode.id), sources: SOURCES.fetch(file))
+    problem = Lyre::Quote.problem(quote, episode.sessions.read(episode.id))
     "nothing was changed, because the quote #{problem}" if problem
   end
 
