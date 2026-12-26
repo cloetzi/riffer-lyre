@@ -26,6 +26,8 @@ Each entry under `mcp.servers` is a server whose tools the agent may use. The ag
 "auth": { "key": ["NOTES_KEY"] }
 ```
 
+A variable can also come from a file, as Compose and Kubernetes provide secrets: set `NOTES_KEY_FILE` to the path of a file that holds the value of `NOTES_KEY`. This works for every variable that `auth` or a provider's `key` names, and for the keys of the providers that Lyre knows, such as `ANTHROPIC_API_KEY_FILE`. A line break at the end of the file is removed. Lyre refuses to start when both variables are set, or when the file is missing or empty.
+
 A secret in a URL is percent-encoded. A placeholder anywhere else in a URL is refused, so the environment can't decide where data goes. When a server fails, Lyre puts `[secret]` in place of these values in the message it prints and gives the model. The servers in the example don't exist, so replace their URLs with your own.
 
 ### Use a local model or a gateway
@@ -133,7 +135,7 @@ Lyre refuses a profile it could write to, because it could then change its own s
 lyre ask --dev profiles/example "What is on my calendar tomorrow?"
 ```
 
-Every environment variable that the settings need must be set, and so must the key of a model provider that Lyre already knows, such as `ANTHROPIC_API_KEY`. A tool listed under `ask` is never called, because there is no way to approve it yet. Ctrl-C cancels the question.
+Every environment variable that the settings need must be set, itself or [through a file](#the-profile-folder), and so must the key of a model provider that Lyre already knows, such as `ANTHROPIC_API_KEY`. A tool listed under `ask` is never called, because there is no way to approve it yet. Ctrl-C cancels the question.
 
 A turn stops after 50 steps, where a step is one request to the model, and `lyre ask` then says that the answer is not complete. Set `max_steps` in the settings to change the limit.
 
@@ -204,6 +206,34 @@ After each turn, one line of JSON goes to the standard output. It never holds th
 | 1           | Lyre could not start, for the reasons on the error output  |
 | 2           | The command was used wrongly, or the folder does not exist |
 | 130         | Ctrl-C ended Lyre before it had started                    |
+
+## Run in a container
+
+[`compose.yaml`](compose.yaml) is an example that runs `lyre serve` locked down. Lyre is a normal user there, without any capabilities, and can write only to the state volume and a small `/tmp`. The profiles are mounted read-only, no port is open, and memory and processes are limited. There is no published image yet, so Compose builds it from this checkout. The state is in a volume, which `docker compose down` keeps and `docker compose down --volumes` deletes.
+
+1. Put your profile in `profiles/`, next to `_shared`, and its name in `command` in `compose.yaml`.
+2. Write each key that the profile needs into a file of its own:
+
+   ```sh
+   mkdir -m 700 secrets
+   printf %s "$ANTHROPIC_API_KEY" > secrets/anthropic_api_key
+   chmod 644 secrets/*
+   ```
+
+   Compose mounts these files with the permissions they have here, and Lyre runs as user 10001, so the files must be readable by everyone. The folder keeps the other users of your machine out.
+3. In `compose.yaml`, list each file under `secrets`, name it in the service's `secrets`, and set the variable that ends in `_FILE`. The example does this for the keys that `profiles/example` needs.
+4. Check the profile, then start Lyre:
+
+   ```sh
+   docker compose run --rm lyre check /profiles/example
+   docker compose up --detach
+   ```
+
+`lyre serve` refuses every profile until a channel exists, so for now try the container with a conversation in the terminal. It uses the same state volume:
+
+```sh
+docker compose run --rm lyre chat --state /state /profiles/example
+```
 
 ## Development
 

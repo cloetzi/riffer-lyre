@@ -20,6 +20,9 @@ class Lyre::Config
   def self.load(profile, env:)
     written = read(profile)
     settings = written.settings
+    env, file_problems = Lyre::Config::SecretFiles.fill(referenced_variables(settings) | provider_keys, env)
+    raise Lyre::Invalid, file_problems if file_problems.any?
+
     servers, problems = resolve_servers(settings, env)
     providers, provider_problems = resolve_providers(settings, env)
     problems += provider_problems
@@ -35,7 +38,8 @@ class Lyre::Config
       channels: channels(settings),
       providers: providers,
       instructions: written.instructions,
-      fingerprint: written.fingerprint
+      fingerprint: written.fingerprint,
+      env: env
     )
   end
 
@@ -63,7 +67,7 @@ class Lyre::Config
   end
 
   # @dynamic model, reasoning, max_steps, episodes, disabled_extensions
-  # @dynamic servers, channels, providers, instructions, fingerprint
+  # @dynamic servers, channels, providers, instructions, fingerprint, env
   attr_reader(
     :model,
     :reasoning,
@@ -74,7 +78,8 @@ class Lyre::Config
     :channels,
     :providers,
     :instructions,
-    :fingerprint
+    :fingerprint,
+    :env
   )
 
   def initialize(
@@ -87,7 +92,8 @@ class Lyre::Config
     channels:,
     providers:,
     instructions:,
-    fingerprint:
+    fingerprint:,
+    env:
   )
     @model = model
     @reasoning = reasoning
@@ -99,6 +105,7 @@ class Lyre::Config
     @providers = providers
     @instructions = instructions
     @fingerprint = fingerprint
+    @env = env
     freeze
   end
 

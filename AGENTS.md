@@ -13,8 +13,9 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 | `bin/lint [--fix] [paths]` | Check lint and formatting; `--fix` fixes what it can                            |
 | `bin/typecheck`            | Lint the signatures and type-check the code                                     |
 | `bin/build`                | Build the gem and check it loads and runs                                       |
+| `bin/image`                | Build the container image and check how it runs in Compose; needs Docker         |
 | `bin/check`                | `bin/lint --fix`, `bin/typecheck`, `bin/test`: run before calling a change done |
-| `bin/ci`                   | Run exactly what CI runs, without fixes: run before pushing                     |
+| `bin/ci`                   | Run what CI runs, except `bin/image`, without fixes: run before pushing         |
 
 ## Picking up an issue
 
@@ -73,7 +74,9 @@ export PATH="$(rbenv root)/versions/$(cat .ruby-version)/bin:$PATH"
 - **Channel.** A channel implements `Lyre::Channel::_Channel`. `start` returns once it is connected, or raises `Lyre::Invalid`, and calls its block from any thread. `send_text` is called from the threads of the rooms, several at a time, and raises when the text was not sent. After `stop` no message arrives, but texts can be sent until `close`. Both are also called when `start` raised.
 - **State.** `Lyre::State` is the only code that writes to the state folder. `Lyre::State.open` keeps every other process out of it until its block ends, and `Lyre::State::Transcript` saves each message with its time and its source (`owner`, `model`, `tool` or `lyre`). A session file starts with its header and a `Lyre::State::Episode`, which names the conversation and the episode before it. Messages carried over from that one have `carried: true`.
 - **Profile.** `Lyre::Profile` is the only code that knows where a profile's files are. Other code gets it, or the one path it needs.
+- **Secrets.** `Lyre::Config.load` fills in the variables that `_FILE` variables name files for, and `Lyre::Config#env` is the environment with them. Code that needs a secret reads that one, and a setting that names a variable adds it to `Lyre::Config.referenced_variables`.
 - **Problems.** What the owner has to fix ends the start as one `Lyre::Invalid` with a list of `problems`. Only the functions that a command calls raise it. The ones below return their problems in a list next to the result, never in its place.
+- **Image.** `Dockerfile` builds the gems in one stage and copies them into one without compilers. `.dockerignore` lists the files that go in, so a new top-level file that Lyre needs at run time is added there. `compose.yaml` is the example for users. `bin/image` runs it with the profile in `test/image/`.
 - **Tests.** Minitest with the spec DSL (`describe` / `it`, `assert_*`). `test/lyre/` mirrors `lib/lyre/`, shared fakes and helpers live in `test/support/`, fixtures in `test/fixtures/<topic>/`, and `test/rakelib/` covers the Rakefile's helpers in `rakelib/`. A whole run fails below 100% branch coverage of `lib/`.
 - **Signatures.** `sig/` mirrors `lib/`, as in [Ruby typing](#ruby-typing). Other gems' signatures come from `rbs collection` (`rbs_collection.yaml` plus the committed lockfile). `bin/setup` installs them, and `bin/typecheck` fails if the lockfile is stale. Bump the pinned collection revision deliberately, with `bundle exec rbs collection update`.
 - **Formatting.** `bin/rubyfmt` downloads a pinned [rv](https://github.com/spinel-coop/rv) release into `.tools/`, checks its checksum, and runs the rubyfmt inside it. RuboCop checks everything except layout.

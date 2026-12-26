@@ -1,0 +1,35 @@
+services:
+  lyre:
+    build: .
+    image: riffer-lyre
+    command: ["serve", "--state", "/state", "/profiles/example"]
+    restart: unless-stopped
+    stop_grace_period: 35s
+
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    pids_limit: 128
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /dev/shm:ro
+      - /dev/mqueue:ro
+
+    volumes:
+      - ./profiles:/profiles:ro
+      - state:/state
+
+    environment:
+      ANTHROPIC_API_KEY_FILE: /run/secrets/anthropic_api_key
+      CALENDAR_KEY_FILE: /run/secrets/calendar_key
+    secrets: [anthropic_api_key, calendar_key]
+
+volumes:
+  state:
+
+secrets:
+  anthropic_api_key:
+    file: ./secrets/anthropic_api_key
+  calendar_key:
+    file: ./secrets/calendar_key

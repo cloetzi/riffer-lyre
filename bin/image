@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+compose=(docker compose --progress quiet --project-name riffer-lyre-image-check
+  --file compose.yaml --file test/image/compose.yaml)
+trap '"${compose[@]}" down --volumes' EXIT
+
+expect() {
+  local name=$1 expected=$2 actual=$3
+  if [[ "$actual" != $expected ]]; then
+    printf 'FAILED: %s\nexpected:\n%s\ngot:\n%s\n' "$name" "$expected" "$actual" >&2
+    exit 1
+  fi
+  echo "ok: $name"
+}
+
+run() {
+  "${compose[@]}" run --rm --no-TTY "$@" 2>&1 || echo "exit status $?"
+}
+
+"${compose[@]}" --progress auto build
+
+in_container=(--entrypoint ruby lyre)
+
+expect "Lyre does not run as root" "10001 10001" \
+  "$(run "${in_container[@]}" -e 'puts "#{Process.uid} #{Process.gid}"')"
+
+expect "only the state folder and /tmp can be written" $'/state\n/tmp' \
+  "$(run "${in_container[@]}" - < test/image/writable_paths.rb)"
+
+expect "Lyre accepts the read-only profile, the state volume and the secret files" \
+  $'no channel is set under "channels", so nobody could write to Lyre\nexit status 1' \
+  "$(run lyre)"
+
+expect "Lyre refuses a writable profile" \
+  $'/profiles/example: cannot confirm that this is on a read-only mount*\nexit status 1' \
+  "$(compose+=(--file test/image/compose.writable.yaml) && run lyre)"

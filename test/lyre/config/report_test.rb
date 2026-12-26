@@ -57,6 +57,13 @@ describe Lyre::Config::Report do
       )
     end
 
+    it "names the variable that names a file for an auth entry" do
+      assert_equal(
+        "mcp.servers.calendar.auth.key  [\"NEW_KEY\",\"OLD_KEY\"]  #{file}  OLD_KEY_FILE is set",
+        auth_line(%w[NEW_KEY OLD_KEY], {"OLD_KEY_FILE" => "/run/secrets/old_key"})
+      )
+    end
+
     it "says whether the key of a provider is set" do
       settings = {"providers" => {"local" => {"key" => ["LOCAL_KEY"]}}}
 

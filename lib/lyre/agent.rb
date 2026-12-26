@@ -8,7 +8,7 @@ class Lyre::Agent
     config = Lyre::Config.load(profile, env:)
     servers = Lyre::Mcp::Server.connect_all(connections(config), clock:)
     begin
-      yield(new(config:, cwd: profile.path, servers:, env:))
+      yield(new(config:, cwd: profile.path, servers:))
     ensure
       servers.each(&:close)
     end
@@ -32,11 +32,10 @@ class Lyre::Agent
 
   private_class_method :connections
 
-  def initialize(config:, cwd:, servers:, env:)
+  def initialize(config:, cwd:, servers:)
     @config = config
     @cwd = cwd
     @servers = servers
-    @env = env
     freeze
   end
 
@@ -54,7 +53,7 @@ class Lyre::Agent
   end
 
   def build_runtime(host:, mcp: self.mcp(), snapshot: nil)
-    Lyre::Runtime.build(@config, cwd: @cwd, extensions: extensions(mcp), host:, env: @env, snapshot:)
+    Lyre::Runtime.build(@config, cwd: @cwd, extensions: extensions(mcp), host:, env: @config.env, snapshot:)
   end
 
   def rebuild_runtime(runtime, mcp:)
