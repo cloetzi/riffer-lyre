@@ -16,6 +16,7 @@ class Lyre::Mcp::Server
   @listing: Listing
   @clock: ^() -> Float
   @connect_seconds: Integer | Float
+  @call_seconds: Integer | Float
   @secrets: Array[String]
   @lock: Mutex
   @current: Lyre::Mcp::SharedConnection
@@ -46,6 +47,8 @@ class Lyre::Mcp::Server
 
   def call_tool: (String tool_name, Hash[Symbol, Lyre::Mcp::Connection::json] arguments) { () -> boolish } -> Hash[String, Lyre::Mcp::Connection::json]?
 
+  def read_tools_again: () -> void
+
   def keep_trying: (^(Float) -> void wait) -> void
 
   def close: () -> void
@@ -53,6 +56,10 @@ class Lyre::Mcp::Server
   private
 
   def call_once: (String tool_name, Hash[Symbol, Lyre::Mcp::Connection::json] arguments, repeat_expired: bool) { () -> boolish } -> Hash[String, Lyre::Mcp::Connection::json]?
+
+  def list_tools: (Lyre::Mcp::SharedConnection connection) -> void
+
+  def tools_in_session: (Lyre::Mcp::SharedConnection connection) -> Array[Lyre::Mcp::Connection::_ToolDefinition]?
 
   def acquire: () { () -> boolish } -> [Lyre::Mcp::SharedConnection?, String?]
 

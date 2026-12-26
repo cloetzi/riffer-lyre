@@ -684,6 +684,90 @@ describe Lyre::Mcp::Server do
     end
   end
 
+  describe "#read_tools_again" do
+    def listing(*names)
+      lambda { |r|
+        McpTestServer.json_rpc(r, result: {tools: names.map { |name| {name:, inputSchema: {type: "object"}} }})
+      }
+    end
+
+    def server_that_answers(first, second)
+      answers = [first]
+      run_server(answers: {"tools/list" => -> (request) { (answers.shift || second).call(request) }})
+    end
+
+    it "leaves a server alone that never connected" do
+      server = run_server(answers: {"tools/list" => status(500)})
+      connected = connect(server)
+      sent = server.requests.length
+      connected.read_tools_again
+
+      assert_equal(sent, server.requests.length)
+    end
+
+    it "leaves a server alone that is in a pause" do
+      server = run_server
+      connected = connect(server)
+      kill(server)
+      greet(connected)
+      restarted = run_server(port: server.port)
+      connected.read_tools_again
+
+      assert_empty(restarted.requests)
+    end
+
+    it "takes the new list" do
+      connected = connect(server_that_answers(listing("greet"), listing("greet", "wave")))
+      before = tool_names(connected)
+      connected.read_tools_again
+
+      assert_equal([%w[greet], %w[greet wave]], [before, tool_names(connected)])
+    end
+
+    it "keeps the old list and starts a pause when it fails" do
+      connected = connect(server_that_answers(listing("greet"), status(500)))
+      connected.read_tools_again
+
+      assert_equal(
+        [%w[greet], nil, "MCP server \"calendar\" is down. The next try is possible in 1 seconds."],
+        [tool_names(connected), connected.listing.problem, greet(connected)]
+      )
+    end
+
+    it "gives up after the time for a call" do
+      server = server_that_answers(listing("greet"), slow)
+      connection = Lyre::Mcp::Connection.new(url: server.url, timeout: 0.2)
+      connected = Lyre::Mcp::Server.connect_all({"calendar" => connection}, clock:).fetch(0)
+      connected.read_tools_again
+
+      assert_match(/is down/, greet(connected))
+    end
+
+    it "reads the list in a new session when the old one expired" do
+      server = run_server(:legacy)
+      connected = connect(server)
+      kill(server)
+      restarted = McpTestServer.legacy(port: server.port) do |mcp|
+        mcp.define_tool(name: "wave", description: "Waves", input_schema: {type: "object"}) { nil }
+      end
+
+      running << restarted
+      connected.read_tools_again
+
+      assert_equal([%w[wave], 1], [tool_names(connected), methods_seen(restarted).count("initialize")])
+    end
+
+    it "keeps the old list when no new session can be opened" do
+      server = run_server(:legacy)
+      connected = connect(server)
+      kill(server)
+      run_server(:legacy, port: server.port, answers: {"initialize" => status(500)})
+      connected.read_tools_again
+
+      assert_equal([%w[greet wait], nil], [tool_names(connected), connected.listing.problem])
+    end
+  end
+
   describe "#close" do
     it "ends the session" do
       server = run_server(:legacy)

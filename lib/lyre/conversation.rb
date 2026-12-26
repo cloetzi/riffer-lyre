@@ -107,8 +107,10 @@ class Lyre::Conversation
   def attempt(prompts, output)
     @prompts = prompts.first(1)
     @rest = prompts.drop(1)
+    @agent.read_tools_again unless @episodes.open? && @episodes.id == @tools_read
     mcp = @agent.mcp
     runtime = runtime_with(mcp)
+    @tools_read = @episodes.id
     tell_missing(mcp, output)
     Lyre::Turn.call(runtime, @prompts.fetch(0).text, output)
   rescue Riffer::Error, OpenAI::Errors::APIStatusError => e

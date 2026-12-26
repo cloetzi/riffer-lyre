@@ -5,8 +5,8 @@ class Lyre::Mcp::Connection
   HTTP_TIMEOUT_MARGIN = 1.1
   REFUSED = %i[bad_request not_found].freeze
 
-  # @dynamic secrets
-  attr_reader :secrets
+  # @dynamic secrets, timeout
+  attr_reader :secrets, :timeout
 
   def initialize(url:, timeout:, headers: {}, secrets: [])
     @url = url
@@ -38,9 +38,7 @@ class Lyre::Mcp::Connection
     @transport.modern?
   end
 
-  def tools
-    @client.tools
-  end
+  def tools = naming_expired_session { @client.tools }
 
   def call_tool(name, arguments)
     return if yield
@@ -48,15 +46,13 @@ class Lyre::Mcp::Connection
     cancellation = MCP::Cancellation.new unless modern?
     request = Thread.new { request_tool(name, arguments, cancellation) }
     begin
-      until request.join(STOP_CHECK_SECONDS)
-        return if yield
+      naming_expired_session do
+        until request.join(STOP_CHECK_SECONDS)
+          return if yield
+        end
       end
 
       result_of(name, request.value)
-    rescue MCP::Client::RequestHandlerError => e
-      raise if @transport.connected? || !REFUSED.include?(e.error_type)
-
-      raise MCP::Client::SessionExpiredError.new(e.message, e.request, original_error: e.original_error)
     ensure
       cancellation ? cancellation.cancel(reason: "stopped by the client") : request.kill
     end
@@ -68,6 +64,14 @@ class Lyre::Mcp::Connection
   end
 
   private
+
+  def naming_expired_session
+    yield
+  rescue MCP::Client::RequestHandlerError => e
+    raise if @transport.connected? || !REFUSED.include?(e.error_type)
+
+    raise MCP::Client::SessionExpiredError.new(e.message, e.request, original_error: e.original_error)
+  end
 
   def request_tool(name, arguments, cancellation)
     Thread.current.report_on_exception = false

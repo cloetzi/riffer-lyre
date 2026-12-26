@@ -483,7 +483,34 @@ describe Lyre::Conversation do
         restarted.requests.count { |request| request.body&.fetch("method") == "tools/list" }
       end
 
-      assert_equal([1, [["server__greet"]], []], [listed, tools_offered(provider).uniq, rebuilds])
+      assert_equal([2, [["server__greet"]], []], [listed, tools_offered(provider).uniq, rebuilds])
+    end
+
+    it "reads the tools again when an episode starts, and not before" do
+      names = %w[greet]
+      list = lambda do |request|
+        tools = names.map { |name| {name:, inputSchema: {type: "object"}} }
+        McpTestServer.json_rpc(request, result: {tools:})
+      end
+
+      server = McpTestServer.modern(answers: {"tools/list" => list}) { nil }
+      running << server
+      provider = ScriptedProvider.answer_with(*Array.new(3) { {content: "Hello."} })
+      served = ConversationFolder.new(mcp_url: server.url)
+      served.open do |conversation|
+        turn(conversation, "One")
+        names << "wave"
+        turn(conversation, "Two")
+        served.now += 5 * 3600
+        turn(conversation, "Three")
+      end
+
+      served.remove
+
+      assert_equal(
+        [["server__greet"], ["server__greet"], %w[server__greet server__wave]],
+        tools_offered(provider)
+      )
     end
 
     it "does not rebuild when the tools are the same" do
