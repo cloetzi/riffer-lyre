@@ -7,13 +7,6 @@ class Lyre::Actor
     def done: () -> void
   end
 
-  interface _ResumableOutput
-    include _Output
-
-    def send_again: () -> void
-    def answered?: () -> bool
-  end
-
   class Message < Data
     attr_reader prompt: Lyre::Prompt
     attr_reader output: _Output
@@ -28,11 +21,19 @@ class Lyre::Actor
     def self.new: (line: String, output: _Output) -> instance
   end
 
-  class Interrupted < Data
-    attr_reader prompt: Lyre::Prompt?
-    attr_reader output: _ResumableOutput
+  class Saying < Data
+    attr_reader text: String
+    attr_reader job: String
+    attr_reader output: _Output
 
-    def self.new: (prompt: Lyre::Prompt?, output: _ResumableOutput) -> instance
+    def self.new: (text: String, job: String, output: _Output) -> instance
+  end
+
+  class Interrupted < Data
+    attr_reader prompt: Lyre::Prompt
+    attr_reader output: _Output
+
+    def self.new: (prompt: Lyre::Prompt, output: _Output) -> instance
   end
 
   class Stopped < Data
@@ -42,7 +43,7 @@ class Lyre::Actor
     def self.new: (lost: Integer, output: _Output) -> instance
   end
 
-  type entry = Message | Notice | Interrupted | Stopped
+  type entry = Message | Notice | Saying | Interrupted | Stopped
 
   STOP: Regexp
   RETRY: Regexp
@@ -79,7 +80,9 @@ class Lyre::Actor
 
   def tell: (String line, _Output output) -> void
 
-  def resume: (Lyre::Prompt? prompt, _ResumableOutput output) -> void
+  def say: (String text, _Output output, job: String) -> void
+
+  def resume: (Lyre::Prompt prompt, _Output output) -> void
 
   def stop: (_Output output) -> bool
 
@@ -108,6 +111,8 @@ class Lyre::Actor
   def owner_says?: (Lyre::Prompt prompt, Regexp words) -> bool
 
   def recover: (StandardError error, Lyre::Prompt prompt, _Output output) -> void
+
+  def say_now: (Saying entry) -> void
 
   def recover_interrupted: (Interrupted entry) -> void
 

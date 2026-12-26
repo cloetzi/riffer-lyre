@@ -4,6 +4,7 @@ module Lyre::State::Transcript
   extend self
 
   FORMAT_VERSION = 1
+  LYRE_BEGAN = {role: "user", content: "(You wrote first.)"}.freeze
 
   def header(runtime, now)
     Riffer::Rig::Stores::Header.new(
@@ -33,13 +34,16 @@ module Lyre::State::Transcript
   def snapshot(id, entries)
     messages = messages_in(entries).map(&:message)
     head, conversation = messages.partition { |message| message.fetch(:role) == "system" }
+    conversation = [LYRE_BEGAN, *conversation] if conversation.first&.fetch(:role) == "assistant"
     {id:, messages: head + conversation, model: nil, reasoning: nil, skills: []}
   end
 
   def last_at(entries)
     times = entries.filter_map do |entry|
       case entry
-      when Riffer::Rig::Stores::MessageEntry, Lyre::State::Episode
+      when Riffer::Rig::Stores::MessageEntry
+        entry.recorded_at unless entry.message[:job]
+      when Lyre::State::Episode
         entry.recorded_at
       end
     end

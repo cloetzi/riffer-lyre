@@ -14,23 +14,63 @@ class Lyre::Daemon::Router
     @outboxes = {}
     @skipped = []
     @recovered = false
+    @closing = false
+    @mutex = Mutex.new
   end
 
   def start(broken:)
     @broken = broken
-    moved = -> (position) { move_to(position) }
-    @channel.start(position: @journal.position, broken:, moved:) { |message| receive(message) }
+    moved = -> (position) { @mutex.synchronize { move_to(position) } }
+    @channel.start(position: @journal.position, broken:, moved:) do |message|
+      @mutex.synchronize { receive(message) }
+    end
+  end
+
+  def run(id, text, source:)
+    prompt = Lyre::Prompt.new(text:, source:, ref: id, said: nil)
+    in_last_room { |room| Lyre::State::Journal::Run.new(id:, room:, prompt:, sent_at: @clock.call) }
+  end
+
+  def say(id, text, job:)
+    in_last_room { |room| Lyre::State::Journal::Saying.new(id:, room:, text:, job:) }
   end
 
   def stop = @channel.stop
 
   def close
+    @mutex.synchronize { @closing = true }
     @actors.values.map { |actor| Thread.new { actor.close } }.each(&:join)
     @outboxes.values.map { |outbox| Thread.new { outbox.close } }.each(&:join)
     @channel.close
   end
 
   private
+
+  def in_last_room
+    @mutex.synchronize do
+      raise ClosedQueueError, "the channel is closed" if @closing
+
+      recover
+      room = @journal.room
+      next false unless room
+
+      cause = yield(room)
+      @journal.receive(cause)
+      hand_over(cause)
+      true
+    end
+  end
+
+  def hand_over(cause)
+    actor = actor_of(cause.room)
+    output = output_for(cause)
+    case cause
+    when Lyre::State::Journal::Run
+      actor.post(cause.prompt, output)
+    else
+      actor.say(cause.text, output, job: cause.job)
+    end
+  end
 
   def receive(message)
     recover
@@ -55,20 +95,35 @@ class Lyre::Daemon::Router
     return if @recovered
 
     @recovered = true
-    @journal.entries.each do |entry|
-      message = entry.message
-      if !@allowed.include?(message.sender)
-        @journal.finish(message.id)
-      elsif entry.prompt || entry.texts.any? || entry.answered
-        actor_of(message.room).resume(entry.prompt, output_for(message))
-      else
-        admit(message)
-      end
+    forbidden, open = @journal.entries.partition { |entry| forbidden?(entry.cause) }
+    forbidden.each { |entry| @journal.finish(entry.cause.id) }
+    @journal.texts.map(&:room).uniq.each { |room| outbox_of(room) }
+    open.each { |entry| resume(entry) }
+  end
+
+  def forbidden?(cause) = cause.is_a?(Lyre::Channel::Message) && !@allowed.include?(cause.sender)
+
+  def resume(entry)
+    cause = entry.cause
+    prompt = entry.prompt
+    if entry.answered
+      outbox_of(cause.room).finish(cause.id)
+    elsif prompt
+      actor_of(cause.room).resume(prompt, output_for(cause))
+    elsif cause.is_a?(Lyre::Channel::Message)
+      admit(cause)
+    elsif cause.is_a?(Lyre::State::Journal::Run) && old?(cause)
+      @log.call("a turn that waited since before the start was skipped, because it is more than 15 minutes old")
+      @journal.finish(cause.id)
+    else
+      hand_over(cause)
     end
   end
 
+  def old?(cause) = @clock.call - cause.sent_at > OLDEST_SECONDS
+
   def admit(message)
-    if @clock.call - message.sent_at > OLDEST_SECONDS
+    if old?(message)
       @skipped << message
     else
       prompt = Lyre::Prompt.new(text: message.text, source: "owner", ref: message.id, said: nil)
@@ -87,9 +142,9 @@ class Lyre::Daemon::Router
     )
   end
 
-  def output_for(message)
-    room = message.room
-    Lyre::Daemon::RoomOutput.new(@channel, @journal, outbox_of(room), room:, id: message.id)
+  def output_for(cause)
+    room = cause.room
+    Lyre::Daemon::RoomOutput.new(@channel, @journal, outbox_of(room), room:, id: cause.id)
   end
 
   def outbox_of(room)

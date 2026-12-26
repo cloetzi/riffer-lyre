@@ -26,10 +26,6 @@ class Lyre::Daemon::RoomOutput
 
   def last_notice: (String line) -> void
 
-  def answered?: () -> bool
-
-  def send_again: () -> void
-
   def done: () -> void
 
   private

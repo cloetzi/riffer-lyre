@@ -1,27 +1,23 @@
 class Lyre::State::Journal
   type line = Hash[Symbol, untyped]
+  type cause = Lyre::Channel::Message | Run | Saying
 
-  class Text < Data
-    attr_reader text: String
-    attr_reader last: bool
+  class Run < Data
+    attr_reader id: String
+    attr_reader room: String
+    attr_reader prompt: Lyre::Prompt
+    attr_reader sent_at: Time
 
-    def self.new: (text: String, last: bool) -> instance
+    def self.new: (id: String, room: String, prompt: Lyre::Prompt, sent_at: Time) -> instance
   end
 
-  class Entry < Data
-    attr_reader message: Lyre::Channel::Message
-    attr_reader prompt: Lyre::Prompt?
-    attr_reader texts: Array[Text]
-    attr_reader answered: bool
+  class Saying < Data
+    attr_reader id: String
+    attr_reader room: String
+    attr_reader text: String
+    attr_reader job: String
 
-    def self.new: (
-      message: Lyre::Channel::Message,
-      prompt: Lyre::Prompt?,
-      texts: Array[Text],
-      answered: bool
-    ) -> instance
-
-    def with: (?prompt: Lyre::Prompt, ?texts: Array[Text], ?answered: bool) -> instance
+    def self.new: (id: String, room: String, text: String, job: String) -> instance
   end
 
   LONGEST: Integer
@@ -30,29 +26,31 @@ class Lyre::State::Journal
   @writes: Lyre::State::WriteLock
   @longest: Integer
   @mutex: Thread::Mutex
-  @entries: Hash[String, Entry]
-  @known: Array[String]
+  @incoming: Lyre::State::Journal::Incoming
+  @outgoing: Lyre::State::Journal::Outgoing
   @length: Integer
 
   attr_reader position: String?
 
   def initialize: (String path, Lyre::State::WriteLock writes, ?longest: Integer) -> void
 
-  def entries: () -> Array[Entry]
+  def entries: () -> Array[Lyre::State::Journal::Incoming::Entry]
 
   def known?: (String id) -> bool
 
-  def receive: (Lyre::Channel::Message message) -> void
+  def room: () -> String?
+
+  def receive: (cause cause) -> void
 
   def start: (String id, Lyre::Prompt prompt) -> void
 
-  def write: (String id, String text, last: bool) -> Integer
+  def write: (String cause, String room, String text, last: bool) -> Lyre::State::Journal::Outgoing::Text
 
-  def texts: (String id) -> Array[Text]
+  def texts: () -> Array[Lyre::State::Journal::Outgoing::Text]
+
+  def arrive: (String id) -> void
 
   def answer: (String id) -> void
-
-  def answered?: (String id) -> bool
 
   def finish: (String id) -> void
 
@@ -64,15 +62,5 @@ class Lyre::State::Journal
 
   def apply: (line line) -> void
 
-  def prompt_from: (Hash[Symbol, untyped] saved) -> Lyre::Prompt
-
-  def add_entry: (line line) -> void
-
-  def change: (line line) { (Entry entry) -> Entry } -> void
-
   def shorten: () -> void
-
-  def lines_of: (Entry entry) -> Array[line]
-
-  def received: (Lyre::Channel::Message message) -> line
 end

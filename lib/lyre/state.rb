@@ -10,7 +10,8 @@ class Lyre::State
       "runtime/sessions/*.jsonl" => lambda { |lines|
         lines.map { |line| line.fetch(:type) == "episode" ? {**line, fingerprint: nil} : line }
       }
-    }
+    },
+    {"runtime/journals/*.jsonl" => -> (lines) { Lyre::State::TextIds.add(lines) }}
   ].freeze
 
   def self.open(dir, profile:, migrations: MIGRATIONS)

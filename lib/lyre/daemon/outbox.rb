@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 class Lyre::Daemon::Outbox
-  Text = Data.define(:id, :number, :text)
-  End = Data.define(:id)
+  End = Data.define(:cause)
 
   FIRST_PAUSE = 1
   LONGEST_PAUSE = 5 * 60
@@ -16,16 +15,17 @@ class Lyre::Daemon::Outbox
     @first_pause = first_pause
     @entries = Thread::Queue.new
     @closing = Thread::Queue.new
+    journal.texts.each { |text| @entries << text if text.room == room }
     failed = -> (error) { broken.call("sending to a room: ended by #{error}") }
     @worker = Lyre::Worker.start(failed:) { work }
   end
 
-  def send_text(id, number, text)
-    @entries << Text.new(id:, number:, text:)
+  def send_text(cause, text, last:)
+    @entries << @journal.write(cause, @room, text, last:)
   end
 
-  def finish(id)
-    @entries << End.new(id:)
+  def finish(cause)
+    @entries << End.new(cause:)
   end
 
   def close(seconds: CLOSE_SECONDS)
@@ -39,10 +39,12 @@ class Lyre::Daemon::Outbox
   def work
     while (entry = @entries.pop)
       case entry
-      when Text
+      when Lyre::State::Journal::Outgoing::Text
         return unless delivered?(entry)
+
+        @journal.arrive(entry.id)
       else
-        @journal.finish(entry.id)
+        @journal.finish(entry.cause)
       end
     end
   end
@@ -61,7 +63,7 @@ class Lyre::Daemon::Outbox
   end
 
   def sent?(text)
-    @channel.send_text(@room, text.text, id: "#{text.id}-#{text.number}")
+    @channel.send_text(@room, text.text, id: text.id)
     true
   rescue Lyre::Channel::NotSent
     false

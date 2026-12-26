@@ -39,6 +39,8 @@ class Lyre::State::Episodes
 
   def save: (Riffer::Messages::Base message, Lyre::Prompt prompt) -> void
 
+  def say: (String text, job: String) -> void
+
   def note: (String line) -> void
 
   def withdraw: (String ref) -> void

@@ -74,13 +74,13 @@ describe Lyre::Daemon::RoomOutput do
       assert_empty(sent)
     end
 
-    it "sends the pieces of each text as one message to the room, each with its own id" do
+    it "sends the pieces of each text as one message to the room" do
       ["It is", " noon. "].each { |piece| output.text(piece) }
       output.end_text
       output.text("Bye.")
       output.end_text
 
-      assert_equal([[["!home", "It is noon."], ["!home", "Bye."]], ["$1-0", "$1-1"]], [sent, channel.ids])
+      assert_equal([["!home", "It is noon."], ["!home", "Bye."]], sent)
     end
 
     it "notes a text before it is sent" do
@@ -88,7 +88,7 @@ describe Lyre::Daemon::RoomOutput do
       output.text("It is noon.")
       output.end_text
 
-      assert_equal([Lyre::State::Journal::Text.new(text: "It is noon.", last: false)], entry.texts)
+      assert_equal([["$1", "It is noon.", false]], journal.texts.map { |text| [text.cause, text.text, text.last] })
     end
   end
 
@@ -97,7 +97,7 @@ describe Lyre::Daemon::RoomOutput do
       output.text("It is noon.")
       output.end_answer
 
-      assert_equal([[["!home", "It is noon."]], true], [sent, output.answered?])
+      assert_equal([[["!home", "It is noon."]], true], [sent, entry.answered])
     end
   end
 
@@ -105,7 +105,7 @@ describe Lyre::Daemon::RoomOutput do
     it "sends the line to the room" do
       output.notice("No tools.")
 
-      assert_equal([[["!home", "No tools."]], false], [sent, output.answered?])
+      assert_equal([[["!home", "No tools."]], false], [sent, entry.answered])
     end
   end
 
@@ -113,16 +113,7 @@ describe Lyre::Daemon::RoomOutput do
     it "sends the line to the room and notes that it is the last one" do
       output.last_notice("Stopped.")
 
-      assert_equal([[["!home", "Stopped."]], true], [sent, output.answered?])
-    end
-  end
-
-  describe "#send_again" do
-    it "sends all texts of an answer that is not complete, with the same ids" do
-      journal.write("$1", "Let me look.", last: false)
-      output.send_again
-
-      assert_equal([[["!home", "Let me look."]], ["$1-0"]], [sent, channel.ids])
+      assert_equal([[["!home", "Stopped."]], true], [sent, entry.answered])
     end
   end
 

@@ -478,6 +478,39 @@ describe Lyre::Conversation do
     end
   end
 
+  describe "#say" do
+    def say(conversation) = conversation.say("Call the garage.", job: "garage")
+
+    it "shows the model what was said, with the next message" do
+      provider = ScriptedProvider.answer_with({content: "One."}, {content: "Good."})
+      folder.open do |conversation|
+        turn(conversation, "First")
+        say(conversation)
+        turn(conversation, "Done")
+      end
+
+      assert_equal(["First", "One.\n\nCall the garage.", "Done"], contents(provider.calls.last))
+    end
+
+    it "starts an episode after the quiet hours" do
+      ScriptedProvider.answer_with({content: "One."})
+      folder.open do |conversation|
+        turn(conversation, "First")
+        later(5)
+        say(conversation)
+      end
+
+      assert_equal([%w[First One.], ["First", "One.", "Call the garage."]], in_episodes)
+    end
+
+    it "starts the first episode without the model" do
+      provider = ScriptedProvider.answer_with
+      folder.open { |conversation| say(conversation) }
+
+      assert_equal([[["Call the garage."]], []], [in_episodes, provider.calls])
+    end
+  end
+
   describe "#cancel" do
     it "does nothing before the first turn" do
       ScriptedProvider.answer_with({content: "Hello."})

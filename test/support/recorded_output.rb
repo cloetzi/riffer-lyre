@@ -5,12 +5,11 @@ class RecordedOutput
 
   attr_reader :prompts, :finished
 
-  def initialize(answered: false)
+  def initialize
     @text = +""
     @lines = Queue.new
     @prompts = []
     @finished = 0
-    @answered = answered
   end
 
   def during_turn(prompt)
@@ -27,10 +26,6 @@ class RecordedOutput
   def notice(line) = @lines << [:notice, line]
 
   def last_notice(line) = notice(line)
-
-  def send_again = @lines << [:again]
-
-  def answered? = @answered
 
   def done = @finished += 1
 

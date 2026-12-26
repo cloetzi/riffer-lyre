@@ -109,6 +109,13 @@ describe Lyre::State::Transcript do
       assert_equal(messages.reverse, Lyre::State::Transcript.snapshot("a", entries).fetch(:messages))
     end
 
+    it "lets no answer come first, because some models refuse that" do
+      said = {role: "assistant", content: "Call the garage."}
+      messages = Lyre::State::Transcript.snapshot("a", [entry(said)]).fetch(:messages)
+
+      assert_equal([{role: "user", content: "(You wrote first.)"}, said], messages)
+    end
+
     it "does not run a tool call again that a crash interrupted" do
       saved = ask_about_time.take_while { |entry| entry.message.fetch(:role).to_s != "tool" }
       ScriptedProvider.answer_with({content: "I don't know."})

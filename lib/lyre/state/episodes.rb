@@ -67,6 +67,11 @@ class Lyre::State::Episodes
     @used_at = @clock.call
   end
 
+  def say(text, job:)
+    message = {role: "assistant", content: text, source: "job", job:}
+    append(Riffer::Rig::Stores::MessageEntry.new(message:, recorded_at: timestamp))
+  end
+
   def note(line)
     entry = Lyre::State::Line.new(text: line, recorded_at: timestamp)
     append(entry)

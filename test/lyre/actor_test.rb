@@ -237,6 +237,18 @@ describe Lyre::Actor do
       assert_equal([:answer, "One."], lines.last)
     end
 
+    it "stops a turn that no message of the owner started" do
+      answer_when_told_to_go_on("One.")
+      lines = with_actor do |actor|
+        actor.post(prompt("The morning brief", source: "job"), output)
+        wait_until_begun
+        actor.post(prompt("stop"), output)
+        output.take(2)
+      end
+
+      assert_equal([[:text, "Let me see."], [:notice, "Stopped."]], lines)
+    end
+
     it "takes the word stop for an order only from the owner" do
       ScriptedProvider.answer_with({content: "One."})
       with_actor do |actor|
@@ -354,24 +366,35 @@ describe Lyre::Actor do
     end
   end
 
-  describe "#resume" do
-    it "only sends an answer again that was complete" do
-      answered = RecordedOutput.new(answered: true)
-      with_actor { |actor| actor.resume(prompt("First"), answered) }
+  describe "#say" do
+    it "writes the text after the running answer, saves it and finishes it" do
+      answer_when_told_to_go_on("One.")
+      lines = with_actor do |actor|
+        actor.post(prompt("First"), output)
+        wait_until_begun
+        actor.say("Call.", output, job: "garage")
+        go_on << true
+        output.take(2)
+      end
 
-      assert_equal([[[:again]], 1], [answered.rest, answered.finished])
+      assert_equal(
+        [[[:answer, "Let me see. One."], [:notice, "Call."]], 2, ["First", "One.", "Call."]],
+        [lines, output.finished, folder.said]
+      )
     end
+  end
 
+  describe "#resume" do
     it "says that a turn was interrupted and runs it again on retry" do
       ScriptedProvider.answer_with({content: "One."})
       lines = with_actor do |actor|
         actor.resume(prompt("First"), output)
         actor.post(prompt("retry"), output)
-        output.take(3)
+        output.take(2)
       end
 
       assert_equal(
-        [[[:again], [:notice, Lyre::Actor::INTERRUPTED], [:answer, "One."]], ["First"]],
+        [[[:notice, Lyre::Actor::INTERRUPTED], [:answer, "One."]], ["First"]],
         [lines, output.prompts.map(&:text)]
       )
     end

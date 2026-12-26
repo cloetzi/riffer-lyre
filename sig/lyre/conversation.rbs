@@ -28,6 +28,8 @@ class Lyre::Conversation
 
   def note: (String line) -> void
 
+  def say: (String text, job: String) -> void
+
   def cancel: () -> void
 
   def open?: () -> bool

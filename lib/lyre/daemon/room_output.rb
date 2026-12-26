@@ -30,12 +30,6 @@ class Lyre::Daemon::RoomOutput
 
   def last_notice(line) = write(line, last: true)
 
-  def answered? = @journal.answered?(@id)
-
-  def send_again
-    @journal.texts(@id).each_with_index { |text, number| @outbox.send_text(@id, number, text.text) }
-  end
-
   def done
     @journal.answer(@id)
     @outbox.finish(@id)
@@ -49,7 +43,5 @@ class Lyre::Daemon::RoomOutput
     write(text, last:) unless text.empty?
   end
 
-  def write(text, last:)
-    @outbox.send_text(@id, @journal.write(@id, text, last:), text)
-  end
+  def write(text, last:) = @outbox.send_text(@id, text, last:)
 end
