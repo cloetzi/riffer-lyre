@@ -7,6 +7,7 @@ class Lyre::Conversation
   @episodes: Lyre::State::Episodes
   @learned: Lyre::State::Learned
   @news: Lyre::State::News
+  @offers: Lyre::Offers
   @output: NotedOutput
   @clock: ^() -> Time
   @on_turn: ^(Array[Riffer::Messages::Base], Symbol?, Float) -> void
@@ -27,6 +28,7 @@ class Lyre::Conversation
     episodes: Lyre::State::Episodes,
     learned: Lyre::State::Learned,
     news: Lyre::State::News,
+    offers: Lyre::State::Offers,
     clock: ^() -> Time,
     ?on_turn: ^(Array[Riffer::Messages::Base] messages, Symbol? stop_reason, Float seconds) -> void
   ) -> void
@@ -41,6 +43,10 @@ class Lyre::Conversation
     ?joining: ^() -> Array[Lyre::Prompt]
   ) -> Symbol?
 
+  def make_offer: (Lyre::Turn::_Output output) -> void
+
+  def answer_offer: (String words) -> String?
+
   def note: (String line) -> void
 
   def say: (String text, job: String) -> void
@@ -52,6 +58,8 @@ class Lyre::Conversation
   def close: () -> void
 
   private
+
+  def asked?: () -> bool
 
   def reported: () { () -> Symbol? } -> Symbol?
 

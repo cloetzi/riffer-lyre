@@ -156,6 +156,7 @@ describe Lyre::Conversation do
           episodes:,
           learned: folder.learned,
           news: folder.news,
+          offers: folder.offers,
           clock: lambda {
             folder.now
           }
@@ -499,6 +500,7 @@ describe Lyre::Conversation do
             episodes: folder.episodes_for(agent),
             learned: folder.learned,
             news: folder.news,
+            offers: folder.offers,
             clock:,
             on_turn:
           )
@@ -576,6 +578,47 @@ describe Lyre::Conversation do
 
     def updates(provider)
       ConversationFolder.texts(provider.calls.last.fetch(:messages)).grep(/context-update/)
+    end
+  end
+
+  describe "#turn with a learned skill" do
+    def keep(name)
+      text = Lyre::SkillText.render(name, "Plans", "Steps for #{name}")
+      edit = Lyre::State::Learned::Edit.new(file: Lyre::State::Learned.skill(name), before: nil, after: text)
+      folder.learned.change([edit], source: "offer", episode: nil, max_chars: nil)
+    end
+
+    def listed(provider)
+      provider.calls.map { |call|
+        call.fetch(:messages).to_s.include?("**plan**: You learned this one yourself. Plans")
+      }
+    end
+
+    def activate(name) = {tool_calls: [{name: "skill_activate", arguments: {name:}}]}
+
+    def used(provider) = ConversationFolder.texts(provider.calls.last.fetch(:messages)).last
+
+    it "lists it from the next episode on, also after a restart, and can use it there" do
+      provider = ScriptedProvider.answer_with(*Array.new(3, {content: "OK."}), activate("plan"), {content: "OK."})
+      ask("First")
+      keep("plan")
+      ask("Second")
+      later(5)
+      ask("Third", "Fourth")
+
+      assert_equal(
+        [[false, false, true, true, true], true],
+        [listed(provider), used(provider).include?("Steps for plan")]
+      )
+    end
+
+    it "uses the profile's skill of the same name" do
+      folder.write_skill("plan")
+      keep("plan")
+      provider = ScriptedProvider.answer_with(activate("plan"), {content: "OK."})
+      ask("First")
+
+      assert_equal([false, false], [listed(provider).any?, used(provider).include?("Steps for plan")])
     end
   end
 

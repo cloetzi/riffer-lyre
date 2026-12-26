@@ -30,7 +30,7 @@ class ConversationFolder
   end
 
   def conversation(agent, id: "room", episodes: episodes_for(agent, id))
-    Lyre::Conversation.new(agent:, episodes:, learned:, news: news(id), clock: -> { @now })
+    Lyre::Conversation.new(agent:, episodes:, learned:, news: news(id), offers: offers(id), clock: -> { @now })
   end
 
   def episodes_for(agent, id = "room")
@@ -44,11 +44,15 @@ class ConversationFolder
     Lyre::State::Conversations.new(sessions, settings:, fingerprint:, clock: -> { @now })
   end
 
-  def news(id = "room") = (@news ||= conversations).news(id)
+  def news(id = "room") = kept_conversations.news(id)
+
+  def offers(id = "room") = kept_conversations.offers(id)
 
   def background = Lyre::Background.new(conversations, [], clock: -> { @now }, log: -> (_line) { })
 
   def write_instructions(text) = @profile.write("AGENTS.md", text)
+
+  def write_skill(name) = @profile.write_skill(name)
 
   def open_agent(&)
     profile = Lyre::Profile.new(@profile.path)
@@ -82,6 +86,8 @@ class ConversationFolder
   end
 
   private
+
+  def kept_conversations = @kept_conversations ||= conversations
 
   def messages(entries)
     Lyre::State::Transcript.standing(entries).grep(Riffer::Rig::Stores::MessageEntry).map(&:message)

@@ -1,0 +1,9 @@
+module Lyre::SkillText
+  extend ::Lyre::SkillText
+end
+
+module Lyre::SkillText
+  def render: (String name, String description, String instructions) -> String
+
+  def parse: (String name, String text) -> [Riffer::Skills::Frontmatter, String]?
+end

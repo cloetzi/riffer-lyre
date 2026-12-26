@@ -235,6 +235,17 @@ describe Lyre::State::Sessions do
     end
   end
 
+  describe "#offers" do
+    def offer(name) = Lyre::State::Offer.new(episode: "a", kind: "skill", name:, status: "made", recorded_at: "2026")
+
+    it "has the offers of the conversation in their order" do
+      start("a", closing, offer("plan"), offer("tea"))
+      start("b", closing, offer("other"), conversation: "other")
+
+      assert_equal(%w[plan tea], sessions.offers("room").map(&:name))
+    end
+  end
+
   describe "#delete" do
     it "keeps the session while another command holds the folder" do
       save

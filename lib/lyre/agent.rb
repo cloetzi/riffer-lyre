@@ -62,6 +62,10 @@ class Lyre::Agent
 
   def chat_jobs? = @config.chat_jobs?
 
+  def skill_learning = @config.skill_learning
+
+  def profile_skills = @config.profile_skills
+
   def env = @config.env
 
   def mcp = Lyre::Extensions::Mcp.call(@servers, @config.servers)
@@ -80,9 +84,9 @@ class Lyre::Agent
     build(Lyre::Config::CHAT, extensions(mcp, episode) + also, host:, snapshot:)
   end
 
-  def build_review(episode, extension)
+  def build_review(episode, extensions)
     memory = @config.extensions["memory"]&.build(mcp, episode)
-    build(REVIEW, [memory, extension].compact, host: Riffer::Rig::Hosts::Null.new, snapshot: nil)
+    build(REVIEW, [memory, *extensions].compact, host: Riffer::Rig::Hosts::Null.new, snapshot: nil)
   end
 
   def rebuild_runtime(runtime, mcp:, episode:, also: [])

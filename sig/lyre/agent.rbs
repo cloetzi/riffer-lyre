@@ -34,6 +34,10 @@ class Lyre::Agent
 
   def chat_jobs?: () -> bool
 
+  def skill_learning: () -> String
+
+  def profile_skills: () -> Array[String]
+
   def env: () -> Hash[String, String]
 
   def mcp: () -> Lyre::Extensions::Mcp::Offer
@@ -50,7 +54,7 @@ class Lyre::Agent
     ?snapshot: Hash[Symbol, untyped]?
   ) -> Riffer::Rig::Runtime
 
-  def build_review: (Lyre::Extensions::Episode episode, Riffer::Rig::Extension extension) -> Riffer::Rig::Runtime
+  def build_review: (Lyre::Extensions::Episode episode, Array[Riffer::Rig::Extension] extensions) -> Riffer::Rig::Runtime
 
   def rebuild_runtime: (
     Riffer::Rig::Runtime runtime,

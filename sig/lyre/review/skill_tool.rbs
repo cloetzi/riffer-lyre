@@ -1,0 +1,29 @@
+module Lyre::Review::SkillTool
+  extend ::Lyre::Review::SkillTool
+end
+
+module Lyre::Review::SkillTool
+  NAME: String
+  MAX_DESCRIPTION: Integer
+  MAX_INSTRUCTIONS: Integer
+  DESCRIPTION: String
+
+  def build: (Lyre::Review::Draft draft, profile_skills: Array[String], auto: bool) -> singleton(Riffer::Tool)
+
+  def call: (
+    Lyre::Review::Draft draft,
+    String name,
+    String description,
+    String instructions,
+    profile_skills: Array[String],
+    auto: bool
+  ) -> Riffer::Tools::Response
+
+  private
+
+  def problem_with: (String name, String description, String instructions) -> String?
+
+  def too_long: (String field, String text, Integer limit) -> String?
+
+  def taken: (Lyre::Review::Draft draft, String name, Array[String] profile_skills) -> String?
+end

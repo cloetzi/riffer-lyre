@@ -25,6 +25,8 @@ class Lyre::State
 
   def self.allowed_path: (String dir, Lyre::Profile? profile) -> String
 
+  def self.profile_skills_path: (String path) -> String
+
   def initialize: (String path, Lyre::State::WriteLock writes) -> void
 
   def channel_folder: (String name) -> String
@@ -36,6 +38,8 @@ class Lyre::State
   ) -> Lyre::State::Conversations
 
   def last_runs: () -> Lyre::State::LastRuns
+
+  def keep_profile_skills: (Array[String] names) -> void
 
   def journal: (String channel) -> Lyre::State::Journal
 

@@ -7,6 +7,7 @@ class Lyre::Review
 
   SOURCE: String
   LEAST_MESSAGES: Integer
+  LEARNED: String
 
   @episode: Lyre::State::Episode
   @conversations: Lyre::State::Conversations
@@ -40,6 +41,8 @@ class Lyre::Review
 
   def finish: (String outcome, Array[Lyre::State::Learned::Edit] edits) -> void
 
+  def skills_in: (Array[Lyre::State::Learned::Edit] edits, Regexp pattern) -> Array[String]
+
   def saved_edits: () -> Array[Lyre::State::Learned::Edit]?
 
   def review: (String text) -> Array[Lyre::State::Learned::Edit]?
@@ -47,6 +50,10 @@ class Lyre::Review
   def save: (Array[Lyre::State::Learned::Edit] edits) -> Array[Lyre::State::Learned::Edit]
 
   def ask: (String part, Draft draft) -> Symbol?
+
+  def offered: (Draft draft) -> Lyre::Extensions::Episode
+
+  def extensions: (Draft draft) -> Array[Riffer::Rig::Extension]
 
   def stop_reason_of: (Riffer::Rig::Runtime runtime, String part) -> Symbol?
 end

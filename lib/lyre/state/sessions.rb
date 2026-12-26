@@ -4,6 +4,8 @@ class Lyre::State::Sessions
   class Unwritable < StandardError
   end
 
+  MARKS = [Lyre::State::Closing, Lyre::State::Review, Lyre::State::Offer].freeze
+
   def initialize(dir, writes)
     @dir = dir
     @writes = writes
@@ -55,7 +57,7 @@ class Lyre::State::Sessions
     marked = marked_episodes
     followed = marked.map { |episode, _marks| episode.previous }
     marked.flat_map do |episode, marks|
-      closed = marks.any? || followed.include?(episode.id)
+      closed = marks.any?(Lyre::State::Closing) || followed.include?(episode.id)
       closed && marks.none?(Lyre::State::Review) ? [episode] : []
     end
   end
@@ -64,10 +66,16 @@ class Lyre::State::Sessions
     marked_episodes
       .select { |episode, _marks| episode.conversation == conversation }
       .filter_map do |episode, marks|
-        review = marks.last
+        review = marks.rfind { |mark| mark.is_a?(Lyre::State::Review) }
         [episode, review] if review.is_a?(Lyre::State::Review) && review.lines.any?
       end
       .to_h
+  end
+
+  def offers(conversation)
+    marked_episodes
+      .select { |episode, _marks| episode.conversation == conversation }
+      .flat_map { |_episode, marks| marks.flat_map { |mark| mark.is_a?(Lyre::State::Offer) ? [mark] : [] } }
   end
 
   def delete(id)
@@ -94,7 +102,7 @@ class Lyre::State::Sessions
       episode = episode_of(path)
       next unless episode
 
-      marks = entries(path).select { |entry| [Lyre::State::Closing, Lyre::State::Review].include?(entry.class) }
+      marks = entries(path).select { |entry| MARKS.include?(entry.class) }
       [episode, marks.to_a]
     end
   end

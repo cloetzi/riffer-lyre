@@ -104,6 +104,12 @@ class Lyre::Config
     )
   end
 
+  def skill_learning
+    extensions.key?("learned_skills") ? @written.settings.dig("learning", "skills") || "ask" : "off"
+  end
+
+  def profile_skills = (extensions["skills"]&.contents&.fetch("skills") || WITHOUT_EXTENSIONS.fetch("skills")).keys
+
   def channels = Lyre::Config.channels(@written.settings)
 
   def extensions = @written.extensions

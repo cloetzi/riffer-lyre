@@ -274,7 +274,7 @@ describe Lyre::Agent do
 
     def build_review(agent)
       episode = OfferedEpisode.build(folder)
-      agent.build_review(episode, Riffer::Rig.extension("own") { |rig| rig.prompt(:own) { "Look back." } })
+      agent.build_review(episode, [Riffer::Rig.extension("own") { |rig| rig.prompt(:own) { "Look back." } }])
     end
 
     it "asks the model of the role, and the chat's beside it" do

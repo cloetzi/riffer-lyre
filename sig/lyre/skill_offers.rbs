@@ -1,0 +1,31 @@
+class Lyre::SkillOffers
+  KIND: String
+  MAX_DAYS: Integer
+  SECONDS_PER_DAY: Integer
+  SOURCE: String
+
+  @learned: Lyre::State::Learned
+  @clock: ^() -> Time
+
+  def initialize: (Lyre::State::Learned learned, clock: ^() -> Time) -> void
+
+  def question: (String name) -> String?
+
+  def accept: (Lyre::State::Offer offer) -> String?
+
+  def decline: (Lyre::State::Offer offer) -> nil
+
+  private
+
+  def offer_file: (String name) -> String
+
+  def skill_file: (String name) -> String
+
+  def offered: (String name) -> String?
+
+  def kept: (String name) -> String?
+
+  def edit: (String file, String? before, String? after) -> Lyre::State::Learned::Edit
+
+  def change: (*Lyre::State::Learned::Edit edits) -> (Lyre::State::Learned::Change | Lyre::State::Learned::Refused)
+end

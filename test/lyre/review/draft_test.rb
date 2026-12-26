@@ -41,6 +41,23 @@ describe Lyre::Review::Draft do
     end
   end
 
+  describe "#show_skill" do
+    it "shows a kept skill once" do
+      folder.add(Lyre::State::Learned.skill("plan"), "Steps")
+
+      assert_equal(["Steps", nil, nil], %w[plan plan tea].map { |name| draft.show_skill(name) })
+    end
+  end
+
+  describe "#propose_skill" do
+    it "changes nothing when the text is there already" do
+      folder.add(Lyre::State::Learned.offer("plan"), "Steps")
+      draft.propose_skill("plan", Lyre::State::Learned.offer("plan"), "Steps")
+
+      assert_equal(["plan", []], [draft.proposed, draft.edits])
+    end
+  end
+
   describe "#edits" do
     it "has the note last" do
       draft.write_note("About tea.")

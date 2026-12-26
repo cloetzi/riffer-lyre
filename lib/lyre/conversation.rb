@@ -8,11 +8,21 @@ class Lyre::Conversation
   BROKEN_OFF = "The answer to this message broke off: \"%s\"\n" \
     "What was already done for it is above. Go on from there and answer it."
 
-  def initialize(agent:, episodes:, learned:, news:, clock:, on_turn: -> (_messages, _stop_reason, _seconds) { })
+  def initialize(
+    agent:,
+    episodes:,
+    learned:,
+    news:,
+    offers:,
+    clock:,
+    on_turn: -> (_messages, _stop_reason, _seconds) { }
+  )
     @agent = agent
     @episodes = episodes
     @learned = learned
     @news = news
+    skills = Lyre::SkillOffers.new(learned, clock:)
+    @offers = Lyre::Offers.new(offers, agent.skill_learning == "off" ? {} : {Lyre::SkillOffers::KIND => skills})
     @clock = clock
     @on_turn = on_turn
     @messages = []
@@ -36,6 +46,17 @@ class Lyre::Conversation
     end
   end
 
+  def make_offer(output)
+    return if asked?
+
+    @offers.make do |line|
+      output.notice(line)
+      note(line)
+    end
+  end
+
+  def answer_offer(words) = @offers.answer(words)
+
   def note(line) = @episodes.note(line)
 
   def say(text, job:)
@@ -57,6 +78,11 @@ class Lyre::Conversation
   end
 
   private
+
+  def asked?
+    last = @messages.last
+    last.is_a?(Riffer::Messages::Assistant) && last.content.rstrip.end_with?("?")
+  end
 
   def reported
     @messages = []

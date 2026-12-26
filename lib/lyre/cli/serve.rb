@@ -22,6 +22,7 @@ module Lyre::CLI::Serve
 
         err.puts("fingerprint #{agent.fingerprint}", agent.missing)
         conversations = state.conversations(settings: agent.episodes, fingerprint: agent.fingerprint, clock: CLOCK)
+        state.keep_profile_skills(agent.profile_skills)
         learned = state.learned(clock: CLOCK)
         last_runs = state.last_runs
         quiet_jobs, chat_jobs = agent.jobs.partition(&:quiet)
@@ -68,6 +69,7 @@ module Lyre::CLI::Serve
               episodes: conversations.episodes(id),
               learned:,
               news: conversations.news(id),
+              offers: conversations.offers(id),
               clock: CLOCK,
               on_turn: turn_logs.fetch(name)
             )

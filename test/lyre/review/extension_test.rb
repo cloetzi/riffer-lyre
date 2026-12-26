@@ -18,7 +18,7 @@ describe Lyre::Review::Extension do
     provider = ScriptedProvider.answer_with({content: "Done."})
     folder.open_agent do |agent|
       offered = OfferedEpisode.build(folder, learned: draft)
-      agent.build_review(offered, Lyre::Review::Extension.call(draft)).ask("Look back")
+      agent.build_review(offered, [Lyre::Review::Extension.call(draft)]).ask("Look back")
     end
 
     provider.calls.first

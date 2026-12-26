@@ -37,6 +37,7 @@ module Lyre::Config::Schema
   HOMESERVER = %r{\Ahttps?://[^/?\#@$\s]+/?\z}i
   MATRIX_USER = /\A@[^:\s]+:\S+\z/
   LEARNING = %w[auto off].freeze
+  SKILL_LEARNING = %w[ask auto off].freeze
   REASONING_LEVELS = %w[off low medium high xhigh max].freeze
 
   ROLES = %w[review].freeze
@@ -72,6 +73,10 @@ module Lyre::Config::Schema
 
   LEARNING_CHECK = lambda do |value|
     LEARNING.include?(value) ? nil : "must be one of #{LEARNING.map(&:inspect).join(", ")}"
+  end
+
+  SKILL_LEARNING_CHECK = lambda do |value|
+    SKILL_LEARNING.include?(value) ? nil : "must be one of #{SKILL_LEARNING.map(&:inspect).join(", ")}"
   end
 
   EXTENSIONS_CHECK = lambda do |value|
@@ -183,7 +188,12 @@ module Lyre::Config::Schema
         ),
         name_check: PROVIDER_NAME_CHECK
       ),
-      "learning" => Branch.new(children: {"memory" => Leaf.new(check: LEARNING_CHECK)}),
+      "learning" => Branch.new(
+        children: {
+          "memory" => Leaf.new(check: LEARNING_CHECK),
+          "skills" => Leaf.new(check: SKILL_LEARNING_CHECK)
+        }
+      ),
       "memory" => Branch.new(children: {"max_chars" => Leaf.new(check: POSITIVE_INTEGER_CHECK)}),
       "schedule" => Branch.new(children: {"chat_jobs" => Leaf.new(check: BOOLEAN_CHECK)}),
       "backup" => Branch.new(children: {"key" => Leaf.new(check: KEY_CHECK, required: true)}),

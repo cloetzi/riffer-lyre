@@ -8,12 +8,14 @@ module Lyre::CLI::Learned
   CLOCK = -> { Time.now }
 
   def list(state_dir, out:, err:, clock: CLOCK)
-    with_learned(state_dir, err, clock) do |learned|
+    with_beside(state_dir, err) do |beside|
+      learned = beside.learned(clock:)
+      profile_skills = beside.profile_skills
       entries = learned.files.to_h { |file| [file, learned.entries(file)] }.reject { |_file, texts| texts.empty? }
       made = made_by(learned.changes)
       lines = entries.flat_map { |file, texts|
         [
-          file,
+          titled(file, profile_skills),
           *texts.flat_map { |text| described(readable(file, text, clock.call), made.fetch([file, text])) },
           ""
         ]
@@ -55,7 +57,11 @@ module Lyre::CLI::Learned
   private
 
   def with_learned(state_dir, err, clock)
-    Lyre::State.open_beside(state_dir, profile: nil) { |beside| yield(beside.learned(clock:)) }
+    with_beside(state_dir, err) { |beside| yield(beside.learned(clock:)) }
+  end
+
+  def with_beside(state_dir, err, &)
+    Lyre::State.open_beside(state_dir, profile: nil, &)
   rescue Lyre::Invalid => e
     err.puts(e.problems)
     1
@@ -66,6 +72,13 @@ module Lyre::CLI::Learned
 
   def made_by(changes)
     changes.flat_map { |change| change.edits.map { |edit| [[edit.file, edit.after], change] } }.to_h
+  end
+
+  def titled(file, profile_skills)
+    return "#{file} (offered, waits for your \"yes\")" if file.match?(Lyre::State::Learned::OFFER_FILE)
+    return file unless profile_skills.include?(file[Lyre::State::Learned::SKILL_FILE, 1])
+
+    "#{file} (not used, because the profile has a skill with this name)"
   end
 
   def described(text, change)
