@@ -1,19 +1,15 @@
-mod support;
-
 use lyre_matrix::{
     message::{self, Reading},
     room, serve,
 };
 use matrix_sdk::ruma::{
     event_id,
-    events::room::message::{
-        ImageMessageEventContent, KeyVerificationRequestEventContent, MessageType, ReplacementMetadata,
-        RoomMessageEventContent,
-    },
+    events::room::message::{ImageMessageEventContent, MessageType, ReplacementMetadata, RoomMessageEventContent},
     owned_event_id, owned_mxc_uri,
 };
 use matrix_sdk_test::event_factory::EventFactory;
-use support::{World, allowed, lyre_id, owner_id, stranger_id, the_room};
+
+use crate::support::{World, allowed, lyre_id, owner_id, stranger_id, the_room, verification_request};
 
 fn text(body: &str) -> RoomMessageEventContent {
     RoomMessageEventContent::text_plain(body)
@@ -62,9 +58,7 @@ async fn never_passes_on_an_unencrypted_message_in_an_encrypted_room() {
 #[tokio::test]
 async fn sees_a_verification_request_that_is_not_encrypted_because_element_sends_it_so() {
     let world = World::new().await;
-    let content = KeyVerificationRequestEventContent::new("verify".into(), vec![], "PHONE".into(), lyre_id().into());
-    let request = RoomMessageEventContent::new(MessageType::VerificationRequest(content));
-    let event = EventFactory::new().sender(owner_id()).event(request).event_id(event_id!("$1")).into_event();
+    let event = verification_request().event_id(event_id!("$1")).into_event();
     let expected = Reading::Verification { sender: owner_id().into(), id: owned_event_id!("$1") };
     assert_eq!(message::read(&world.lyre, &event).await, expected);
 }
