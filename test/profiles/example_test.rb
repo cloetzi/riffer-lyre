@@ -41,6 +41,14 @@ describe "profiles/example" do
     end
   end
 
+  it "passes lyre check without notes about provider keys" do
+    folder = File.join(profiles, "example")
+    out = StringIO.new
+    status = Lyre::CLI.start(["check", folder], out:, err: StringIO.new, env: {"CALENDAR_KEY" => "x"})
+
+    assert_equal([0, "#{folder} is valid\n"], [status, out.string])
+  end
+
   it "answers a question with a tool from an old and a new MCP server" do
     copy_profile
     ScriptedProvider.answer_with(

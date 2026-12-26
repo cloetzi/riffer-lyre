@@ -37,6 +37,8 @@ describe Lyre::Config do
     )
   end
 
+  def check_profile = Lyre::Config.check(Lyre::Profile.new(profile.path))
+
   def holds_a_secret(path, key)
     "#{path}: \"mcp.servers.calendar.#{key}\" holds a secret; name an environment variable in \"auth\" instead"
   end
@@ -165,7 +167,7 @@ describe Lyre::Config do
     end
 
     it "loads the disabled extensions" do
-      assert_equal(["web_search"], load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).disabled_extensions)
+      assert_equal(["skills"], load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).disabled_extensions)
     end
 
     it "builds the calendar server with resolved headers and tool rules" do
@@ -251,6 +253,109 @@ describe Lyre::Config do
   end
 
   describe ".check" do
+    it "returns the problem when the profile file is missing" do
+      assert_equal(
+        ["example/.riffer/settings.json: file is missing"],
+        Lyre::Config.check(fixture("missing_profile")).problems
+      )
+    end
+
+    it "returns the problem when the JSON is invalid" do
+      assert_equal(
+        ["example/.riffer/settings.json: invalid JSON"],
+        Lyre::Config.check(fixture("invalid_json")).problems
+      )
+    end
+
+    it "returns the problem when the file is not UTF-8" do
+      Dir.mktmpdir do |dir|
+        settings = File.join(dir, "example", ".riffer", "settings.json")
+        FileUtils.mkdir_p(File.dirname(settings))
+        File.binwrite(settings, "{\"model\": \"a/\xFF\"}")
+
+        assert_equal(
+          ["example/.riffer/settings.json: is not UTF-8 text"],
+          Lyre::Config.check(Lyre::Profile.new(File.join(dir, "example"))).problems
+        )
+      end
+    end
+
+    it "names a non-ASCII profile and key when the path is not marked as UTF-8" do
+      Dir.mktmpdir do |dir|
+        settings = File.join(dir, "é", ".riffer", "settings.json")
+        FileUtils.mkdir_p(File.dirname(settings))
+        File.write(settings, "{\"model\": \"mock/model\", \"clé\": 1}")
+
+        assert_equal(
+          ["é/.riffer/settings.json: unknown key \"clé\""],
+          Lyre::Config.check(Lyre::Profile.new(File.join(dir, "é").b)).problems
+        )
+      end
+    end
+
+    it "returns the problem when the JSON is not an object" do
+      assert_equal(
+        ["example/.riffer/settings.json: must be a JSON object"],
+        Lyre::Config.check(fixture("not_an_object")).problems
+      )
+    end
+
+    it "returns the problem when the shared file is not an object" do
+      assert_equal(
+        ["_shared/settings.json: must be a JSON object"],
+        Lyre::Config.check(fixture("shared_not_object")).problems
+      )
+    end
+
+    {".riffer" => "example/.riffer", "../_shared" => "_shared"}.each do |folder, label|
+      it "returns the problem when #{label}/settings.json is a folder" do
+        profile.write_settings("model" => "mock/model")
+        FileUtils.rm_f(File.join(profile.path, folder, "settings.json"))
+        FileUtils.mkdir_p(File.join(profile.path, folder, "settings.json"))
+
+        assert_equal(
+          "#{label}/settings.json: cannot be read: Is a directory",
+          Lyre::Config.check(Lyre::Profile.new(profile.path)).problems.first
+        )
+      end
+    end
+
+    it "returns secret and schema problems together" do
+      assert_equal(multiple_problems_messages, Lyre::Config.check(fixture("multiple_problems")).problems)
+    end
+
+    it "reads the shared file next to the profile when the path ends in a dot" do
+      assert_equal(
+        multiple_problems_messages,
+        Lyre::Config.check(Lyre::Profile.new(File.join(fixtures, "multiple_problems", "example", "."))).problems
+      )
+    end
+
+    it "returns the problem when AGENTS.md is missing" do
+      profile.write_settings("model" => "mock/model")
+      profile.delete("AGENTS.md")
+
+      assert_equal(["example/AGENTS.md: file is missing"], check_profile.problems)
+    end
+
+    it "returns the problems of AGENTS.md and the skills together" do
+      profile.write_settings("model" => "mock/model")
+      profile.delete("AGENTS.md")
+      profile.write_skill("weekly", name: "weekly-plan")
+
+      assert_equal(
+        [
+          "example/AGENTS.md: file is missing",
+          "example/skills: Skill directory 'weekly' does not match name 'weekly-plan'"
+        ],
+        check_profile.problems
+      )
+    end
+
+    it "returns no variables when there are problems" do
+      assert_empty(Lyre::Config.check(fixture("multiple_problems")).variables)
+    end
+
     it "returns no problems for a valid profile" do
       assert_empty(Lyre::Config.check(fixture("valid")).problems)
     end
@@ -278,86 +383,50 @@ describe Lyre::Config do
       assert_equal(%w[CALENDAR_KEY ORG_ID], Lyre::Config.check(fixture("missing_variables")).variables)
     end
 
-    it "returns the problem when the profile file is missing" do
+    it "accepts a missing AGENTS.md when the persona extension is disabled" do
+      profile.write_settings("model" => "mock/model", "extensions" => {"disabled" => ["persona"]})
+      profile.delete("AGENTS.md")
+
+      assert_empty(check_profile.problems)
+    end
+
+    it "accepts a broken skill when the skills extension is disabled" do
+      profile.write_settings("model" => "mock/model", "extensions" => {"disabled" => ["skills"]})
+      profile.write_skill("weekly", name: "weekly-plan")
+
+      assert_empty(check_profile.problems)
+    end
+
+    it "returns no notes for a valid profile" do
+      assert_empty(Lyre::Config.check(fixture("valid")).notes)
+    end
+
+    it "returns a note when a server's auth lists the key of a provider in the profile" do
       assert_equal(
-        ["example/.riffer/settings.json: file is missing"],
-        Lyre::Config.check(fixture("missing_profile")).problems
+        ["\"auth\" of server \"mail\" lists SECOND_KEY, so the server can get the key of a model provider"],
+        Lyre::Config.check(profile_with_providers(server: {"auth" => {"key" => ["SECOND_KEY"]}})).notes
       )
     end
 
-    it "returns the problem when the JSON is invalid" do
-      assert_equal(
-        ["example/.riffer/settings.json: invalid JSON"],
-        Lyre::Config.check(fixture("invalid_json")).problems
+    it "returns a note for each model provider's key that a server's auth lists" do
+      profile.write_settings(
+        "model" => "mock/model",
+        "mcp" => {
+          "servers" => {
+            "calendar" => {
+              "url" => "https://calendar.example/mcp",
+              "auth" => {"key" => %w[CALENDAR_KEY ANTHROPIC_API_KEY], "other" => ["OPENROUTER_API_KEY"]}
+            }
+          }
+        }
       )
-    end
 
-    it "returns the problem when the file is not UTF-8" do
-      Dir.mktmpdir do |dir|
-        settings = File.join(dir, "example", ".riffer", "settings.json")
-        FileUtils.mkdir_p(File.dirname(settings))
-        File.binwrite(settings, "{\"model\": \"a/\xFF\"}")
-
-        assert_equal(
-          ["example/.riffer/settings.json: invalid JSON"],
-          Lyre::Config.check(Lyre::Profile.new(File.join(dir, "example"))).problems
-        )
-      end
-    end
-
-    it "names a non-ASCII profile and key when the path is not marked as UTF-8" do
-      Dir.mktmpdir do |dir|
-        settings = File.join(dir, "é", ".riffer", "settings.json")
-        FileUtils.mkdir_p(File.dirname(settings))
-        File.write(settings, "{\"model\": \"a/b\", \"clé\": 1}")
-
-        assert_equal(
-          ["é/.riffer/settings.json: unknown key \"clé\""],
-          Lyre::Config.check(Lyre::Profile.new(File.join(dir, "é").b)).problems
-        )
-      end
-    end
-
-    it "returns the problem when the JSON is not an object" do
       assert_equal(
-        ["example/.riffer/settings.json: must be a JSON object"],
-        Lyre::Config.check(fixture("not_an_object")).problems
+        %w[ANTHROPIC_API_KEY OPENROUTER_API_KEY].map { |key|
+          "\"auth\" of server \"calendar\" lists #{key}, so the server can get the key of a model provider"
+        },
+        check_profile.notes
       )
-    end
-
-    it "returns the problem when the shared file is not an object" do
-      assert_equal(
-        ["_shared/settings.json: must be a JSON object"],
-        Lyre::Config.check(fixture("shared_not_object")).problems
-      )
-    end
-
-    {".riffer" => "example/.riffer", "../_shared" => "_shared"}.each do |folder, label|
-      it "returns the problem when #{label}/settings.json is a folder" do
-        profile.write_settings("model" => "a/b")
-        FileUtils.rm_f(File.join(profile.path, folder, "settings.json"))
-        FileUtils.mkdir_p(File.join(profile.path, folder, "settings.json"))
-
-        assert_equal(
-          "#{label}/settings.json: cannot be read: Is a directory",
-          Lyre::Config.check(Lyre::Profile.new(profile.path)).problems.first
-        )
-      end
-    end
-
-    it "returns secret and schema problems together" do
-      assert_equal(multiple_problems_messages, Lyre::Config.check(fixture("multiple_problems")).problems)
-    end
-
-    it "reads the shared file next to the profile when the path ends in a dot" do
-      assert_equal(
-        multiple_problems_messages,
-        Lyre::Config.check(Lyre::Profile.new(File.join(fixtures, "multiple_problems", "example", "."))).problems
-      )
-    end
-
-    it "returns no variables when there are problems" do
-      assert_empty(Lyre::Config.check(fixture("multiple_problems")).variables)
     end
   end
 end

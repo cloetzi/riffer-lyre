@@ -1,0 +1,3 @@
+module Lyre::TextFile
+  def self.read: (String path, String label, ?required: bool) -> [String?, Array[String]]
+end

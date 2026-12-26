@@ -72,7 +72,7 @@ describe Lyre::CLI::Ask do
       profile.write_skill("weekly", name: "weekly-plan")
 
       assert_equal(
-        [1, "", "#{fingerprint}Skill directory 'weekly' does not match name 'weekly-plan'\n"],
+        [1, "", "example/skills: Skill directory 'weekly' does not match name 'weekly-plan'\n"],
         ask
       )
     end

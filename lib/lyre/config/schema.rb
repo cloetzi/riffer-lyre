@@ -36,6 +36,8 @@ module Lyre::Config::Schema
   PLAIN_HTTP_SCHEME = %r{\Ahttp://}i
   REASONING_LEVELS = %w[off low medium high xhigh max].freeze
 
+  EXTENSIONS = %w[mcp persona skills].freeze
+
   STRING_ARRAY_CHECK = lambda do |value|
     value.is_a?(Array) && value.all?(String) ? nil : "must be an array of strings"
   end
@@ -51,6 +53,14 @@ module Lyre::Config::Schema
 
   POSITIVE_INTEGER_CHECK = lambda do |value|
     value.is_a?(Integer) && value.positive? ? nil : "must be a positive integer"
+  end
+
+  EXTENSIONS_CHECK = lambda do |value|
+    problem = STRING_ARRAY_CHECK.call(value)
+    next problem if problem
+
+    unknown = Array(value) - EXTENSIONS
+    "names unknown extensions: #{unknown.map(&:inspect).join(", ")}" if unknown.any?
   end
 
   MODEL_CHECK = lambda do |value|
@@ -88,6 +98,18 @@ module Lyre::Config::Schema
     SERVER_NAME_CHECK.call(name)
   end
 
+  MODEL_PROVIDER_CHECK = lambda do |settings|
+    model = settings["model"]
+    next [] unless model.is_a?(String) && MODEL.match?(model)
+
+    provider = model.split("/").fetch(0)
+    providers = settings["providers"]
+    next [] if providers.is_a?(Hash) && providers.key?(provider)
+    next [] if Riffer::Providers::Repository.find(provider)
+
+    [["model", "names an unknown provider \"#{provider}\""]]
+  end
+
   HTTP_CHECK = lambda do |entry|
     url = entry["url"]
     next [] unless url.is_a?(String) && url.match?(PLAIN_HTTP_SCHEME) && entry["insecure_http"] != true
@@ -96,6 +118,7 @@ module Lyre::Config::Schema
   end
 
   SCHEMA = Branch.new(
+    cross_check: MODEL_PROVIDER_CHECK,
     children: {
       "model" => Leaf.new(check: MODEL_CHECK, required: true),
       "reasoning" => Leaf.new(check: REASONING_CHECK),
@@ -111,7 +134,7 @@ module Lyre::Config::Schema
         ),
         name_check: PROVIDER_NAME_CHECK
       ),
-      "extensions" => Branch.new(children: {"disabled" => Leaf.new(check: STRING_ARRAY_CHECK)}),
+      "extensions" => Branch.new(children: {"disabled" => Leaf.new(check: EXTENSIONS_CHECK)}),
       "mcp" => Branch.new(
         children: {
           "servers" => Branch.new(

@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class Lyre::Profile
+  PERSONA = "AGENTS.md"
+  SKILLS = "skills"
   SETTINGS = "settings.json"
   SHARED = "_shared"
 
@@ -13,9 +15,13 @@ class Lyre::Profile
     freeze
   end
 
-  def persona_path = File.join(@path, "AGENTS.md")
+  def persona_path = File.join(@path, PERSONA)
 
-  def skills_dir = File.join(@path, "skills")
+  def persona_label = File.join(@name, PERSONA)
+
+  def skills_dir = File.join(@path, SKILLS)
+
+  def skills_label = File.join(@name, SKILLS)
 
   def settings_path = File.join(@path, settings_file)
 

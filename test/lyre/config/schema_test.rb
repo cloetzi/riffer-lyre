@@ -15,25 +15,25 @@ describe Lyre::Config::Schema do
   end
 
   def check_server(server, *keys, name: "calendar")
-    settings = {"model" => "a/b", "mcp" => {"servers" => {name => server}}}
+    settings = {"model" => "mock/model", "mcp" => {"servers" => {name => server}}}
     sources = sources_for("model", *keys.map { |key| "mcp.servers.#{name}.#{key}" })
     check(settings, sources)
   end
 
   def check_provider(provider, *keys, name: "local")
     sources = sources_for("model", *keys.map { |key| "providers.#{name}.#{key}" })
-    check({"model" => "a/b", "providers" => {name => provider}}, sources)
+    check({"model" => "mock/model", "providers" => {name => provider}}, sources)
   end
 
   describe ".check" do
     it "reports a plain value where a hash belongs" do
-      settings = {"model" => "a/b", "mcp" => []}
+      settings = {"model" => "mock/model", "mcp" => []}
 
       assert_equal(["#{path}: \"mcp\" must be a hash"], check(settings, sources_for("model", "mcp")))
     end
 
     it "reports a server that is not a hash" do
-      settings = {"model" => "a/b", "mcp" => {"servers" => {"calendar" => 42}}}
+      settings = {"model" => "mock/model", "mcp" => {"servers" => {"calendar" => 42}}}
 
       assert_equal(
         ["#{path}: \"mcp.servers.calendar\" must be a hash"],
@@ -42,7 +42,7 @@ describe Lyre::Config::Schema do
     end
 
     it "reports a hash where a plain value belongs" do
-      settings = {"model" => {"provider" => "a/b"}}
+      settings = {"model" => {"provider" => "mock/model"}}
 
       assert_equal(
         ["#{path}: \"model\" must be a string of the form \"provider/name\""],
@@ -51,7 +51,7 @@ describe Lyre::Config::Schema do
     end
 
     it "reports an unknown key at the top level" do
-      settings = {"model" => "a/b", "modell" => "a/b"}
+      settings = {"model" => "mock/model", "modell" => "mock/model"}
 
       assert_equal(
         ["#{path}: unknown key \"modell\""],
@@ -67,7 +67,7 @@ describe Lyre::Config::Schema do
     end
 
     it "reports an unknown key once per file that defines it" do
-      settings = {"model" => "a/b", "mcp" => {"serverz" => {"url" => "https://a.example", "timeout" => 1}}}
+      settings = {"model" => "mock/model", "mcp" => {"serverz" => {"url" => "https://a.example", "timeout" => 1}}}
       sources = {"model" => path, "mcp.serverz.url" => shared_path, "mcp.serverz.timeout" => path}
 
       assert_equal(
@@ -97,8 +97,31 @@ describe Lyre::Config::Schema do
       )
     end
 
+    it "reports a model whose provider does not exist" do
+      assert_equal(
+        ["#{path}: \"model\" names an unknown provider \"nowhere\""],
+        check({"model" => "nowhere/model"}, sources_for("model"))
+      )
+    end
+
+    it "reports a model whose provider is not under providers" do
+      provider = {"url" => "https://a.example"}
+      settings = {"model" => "nowhere/model", "providers" => {"local" => provider}}
+
+      assert_equal(
+        ["#{path}: \"model\" names an unknown provider \"nowhere\""],
+        check(settings, sources_for("model", "providers.local.url"))
+      )
+    end
+
+    it "accepts a model whose provider is under providers" do
+      settings = {"model" => "local/qwen", "providers" => {"local" => {"url" => "https://a.example"}}}
+
+      assert_empty(check(settings, sources_for("model", "providers.local.url")))
+    end
+
     it "reports a reasoning that is not a string" do
-      settings = {"model" => "a/b", "reasoning" => 42}
+      settings = {"model" => "mock/model", "reasoning" => 42}
 
       assert_equal(
         ["#{path}: \"reasoning\" must be one of \"off\", \"low\", \"medium\", \"high\", \"xhigh\", \"max\""],
@@ -107,7 +130,7 @@ describe Lyre::Config::Schema do
     end
 
     it "reports a reasoning level that is not known" do
-      settings = {"model" => "a/b", "reasoning" => "maximum"}
+      settings = {"model" => "mock/model", "reasoning" => "maximum"}
 
       assert_equal(
         ["#{path}: \"reasoning\" must be one of \"off\", \"low\", \"medium\", \"high\", \"xhigh\", \"max\""],
@@ -118,7 +141,7 @@ describe Lyre::Config::Schema do
     it "reports a max_steps that is not a positive integer" do
       assert_equal(
         ["#{path}: \"max_steps\" must be a positive integer"],
-        check({"model" => "a/b", "max_steps" => 0}, sources_for("model", "max_steps"))
+        check({"model" => "mock/model", "max_steps" => 0}, sources_for("model", "max_steps"))
       )
     end
 
@@ -182,7 +205,7 @@ describe Lyre::Config::Schema do
     end
 
     it "reports an extensions.disabled that is not an array" do
-      settings = {"model" => "a/b", "extensions" => {"disabled" => "web_search"}}
+      settings = {"model" => "mock/model", "extensions" => {"disabled" => "skills"}}
 
       assert_equal(
         ["#{path}: \"extensions.disabled\" must be an array of strings"],
@@ -191,10 +214,19 @@ describe Lyre::Config::Schema do
     end
 
     it "reports an extensions.disabled entry that is not a string" do
-      settings = {"model" => "a/b", "extensions" => {"disabled" => ["web_search", 42]}}
+      settings = {"model" => "mock/model", "extensions" => {"disabled" => ["skills", 42]}}
 
       assert_equal(
         ["#{path}: \"extensions.disabled\" must be an array of strings"],
+        check(settings, sources_for("model", "extensions.disabled"))
+      )
+    end
+
+    it "reports every extensions.disabled entry that names no extension" do
+      settings = {"model" => "mock/model", "extensions" => {"disabled" => %w[persnoa skills web]}}
+
+      assert_equal(
+        ["#{path}: \"extensions.disabled\" names unknown extensions: \"persnoa\", \"web\""],
         check(settings, sources_for("model", "extensions.disabled"))
       )
     end
@@ -360,7 +392,7 @@ describe Lyre::Config::Schema do
         "model" => "anthropic/claude-sonnet-4-5",
         "reasoning" => "high",
         "max_steps" => 20,
-        "extensions" => {"disabled" => %w[web_search bash]},
+        "extensions" => {"disabled" => %w[mcp skills]},
         "mcp" => {
           "servers" => {
             "calendar" => {

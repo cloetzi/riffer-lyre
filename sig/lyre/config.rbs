@@ -44,8 +44,9 @@ class Lyre::Config
   class CheckResult < Data
     attr_reader problems: Array[String]
     attr_reader variables: Array[String]
+    attr_reader notes: Array[String]
 
-    def self.new: (problems: Array[String], variables: Array[String]) -> instance
+    def self.new: (problems: Array[String], variables: Array[String], notes: Array[String]) -> instance
   end
 
   DEFAULT_MAX_STEPS: Integer
@@ -82,9 +83,11 @@ class Lyre::Config
 
   def self.validate: (Lyre::Profile profile) -> [Lyre::Config::Merge::Result, Array[String]]
 
-  def self.read_settings: (String path, String label, if_missing: Array[String]) -> [Hash[String, untyped], Array[String]]
+  def self.read_settings: (String path, String label, required: bool) -> [Hash[String, untyped], Array[String]]
 
-  def self.parse_file: (String path) -> untyped
+  def self.extension_problems: (Lyre::Profile profile, Hash[String, untyped] settings) -> Array[String]
+
+  def self.disabled_extensions: (Hash[String, untyped] settings) -> Array[String]
 
   def self.resolve_servers: (Hash[String, untyped] settings, Hash[String, String] env) -> [Array[Server], Array[String]]
 
@@ -93,6 +96,12 @@ class Lyre::Config
   def self.resolve_providers: (Hash[String, untyped] settings, Hash[String, String] env) -> [Array[Provider], Array[String]]
 
   def self.referenced_variables: (Hash[String, untyped] settings) -> Array[String]
+
+  def self.key_variables: (Hash[String, untyped] settings) -> Array[String]
+
+  def self.provider_key_notes: (Hash[String, untyped] settings) -> Array[String]
+
+  def self.provider_keys: () -> Array[String]
 
   def self.fingerprint_of: (Hash[String, untyped] settings) -> String
 

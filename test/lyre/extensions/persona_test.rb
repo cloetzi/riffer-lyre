@@ -1,9 +1,14 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "tmpdir"
+require "support/profile_folder"
 
 describe Lyre::Extensions::Persona do
+  let(:folder) { ProfileFolder.new }
+  let(:profile) { Lyre::Profile.new(folder.path) }
+
+  after { folder.remove }
+
   def prompt_text(extension)
     registrar = extension.trial({})
 
@@ -11,65 +16,36 @@ describe Lyre::Extensions::Persona do
     registrar.prompts.fetch(:persona).call
   end
 
-  def with_default_external(encoding)
-    previous = Encoding.default_external
-    Encoding.default_external = encoding
-    yield
-  ensure
-    Encoding.default_external = previous
+  describe ".problems" do
+    it "returns the problem when AGENTS.md is missing, even when the parent folder has one" do
+      folder.delete("AGENTS.md")
+      folder.write("../AGENTS.md", "Parent instructions.")
+
+      assert_equal(["example/AGENTS.md: file is missing"], Lyre::Extensions::Persona.problems(profile))
+    end
+
+    it "returns no problems for a readable AGENTS.md" do
+      assert_empty(Lyre::Extensions::Persona.problems(profile))
+    end
   end
 
   describe ".call" do
     it "names the extension persona" do
-      Dir.mktmpdir do |dir|
-        assert_equal("persona", Lyre::Extensions::Persona.call(File.join(dir, "AGENTS.md")).name)
-      end
-    end
-
-    it "prompts with nothing when the profile has no AGENTS.md" do
-      Dir.mktmpdir do |dir|
-        assert_nil(prompt_text(Lyre::Extensions::Persona.call(File.join(dir, "AGENTS.md"))))
-      end
-    end
-
-    it "ignores an AGENTS.md in the parent folder" do
-      Dir.mktmpdir do |dir|
-        File.write(File.join(dir, "AGENTS.md"), "Parent instructions.")
-        profile = File.join(dir, "profile")
-        Dir.mkdir(profile)
-
-        assert_nil(prompt_text(Lyre::Extensions::Persona.call(File.join(profile, "AGENTS.md"))))
-      end
+      assert_equal("persona", Lyre::Extensions::Persona.call(profile).name)
     end
 
     it "prompts with the text of the profile's AGENTS.md" do
-      Dir.mktmpdir do |dir|
-        File.write(File.join(dir, "AGENTS.md"), "Be terse.")
+      folder.write("AGENTS.md", "Be terse.")
 
-        assert_equal("Be terse.", prompt_text(Lyre::Extensions::Persona.call(File.join(dir, "AGENTS.md"))))
-      end
-    end
-
-    it "reads AGENTS.md as UTF-8 whatever the locale's encoding" do
-      Dir.mktmpdir do |dir|
-        File.write(File.join(dir, "AGENTS.md"), "Dis café.")
-        extension = with_default_external(Encoding::US_ASCII) {
-          Lyre::Extensions::Persona.call(File.join(dir, "AGENTS.md"))
-        }
-
-        assert_equal("Dis café.", prompt_text(extension))
-      end
+      assert_equal("Be terse.", prompt_text(Lyre::Extensions::Persona.call(profile)))
     end
 
     it "keeps the text from before an edit to AGENTS.md, because riffer-rig re-runs the prompt block every turn" do
-      Dir.mktmpdir do |dir|
-        path = File.join(dir, "AGENTS.md")
-        File.write(path, "Be terse.")
-        extension = Lyre::Extensions::Persona.call(File.join(dir, "AGENTS.md"))
-        File.write(path, "Be verbose.")
+      folder.write("AGENTS.md", "Be terse.")
+      extension = Lyre::Extensions::Persona.call(profile)
+      folder.write("AGENTS.md", "Be verbose.")
 
-        assert_equal("Be terse.", prompt_text(extension))
-      end
+      assert_equal("Be terse.", prompt_text(extension))
     end
   end
 end
