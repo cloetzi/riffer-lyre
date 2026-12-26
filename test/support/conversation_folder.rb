@@ -7,15 +7,17 @@ require "tmpdir"
 
 class ConversationFolder
   attr_reader :sessions
+  attr_accessor :now
 
-  def initialize(mcp_url: nil, allow: ["*"])
+  def initialize(settings = {}, mcp_url: nil, allow: ["*"])
+    @now = Time.at(0)
     @profile = ProfileFolder.new
     @dir = Dir.mktmpdir
     @sessions = Lyre::State::Sessions.new(@dir)
     server = {"url" => mcp_url, "insecure_http" => true, "tools" => {"allow" => allow}}
     servers = mcp_url ? {"server" => server} : {}
     @profile.write("AGENTS.md", "Be terse.")
-    @profile.write_settings("model" => "scripted/model", "mcp" => {"servers" => servers})
+    @profile.write_settings("model" => "scripted/model", "mcp" => {"servers" => servers}, **settings)
   end
 
   def open(id: "room")
@@ -23,7 +25,7 @@ class ConversationFolder
   end
 
   def conversation(agent, id: "room")
-    Lyre::Conversation.new(id:, agent:, sessions:, clock: -> { Time.at(0) })
+    Lyre::Conversation.new(id:, agent:, sessions:, clock: -> { @now })
   end
 
   def open_agent(&)
@@ -34,13 +36,24 @@ class ConversationFolder
 
   def self.texts(messages) = messages.map { |message| Riffer::Messages::Base.from_hash(message).content.strip }
 
+  def episodes(id = "room")
+    by_id = sessions.list.to_h { |header| [header.id, sessions.read(header.id)] }
+    latest = sessions.latest_episode(id)
+    chain = Enumerator.produce(latest) { |episode| by_id.fetch(episode.previous).fetch(1) if episode.previous }
+    chain.take_while(&:itself).reverse.map { |episode| messages(by_id.fetch(episode.id)) }
+  end
+
   def said(id = "room")
-    messages = sessions.read(id).grep(Riffer::Rig::Stores::MessageEntry).map(&:message)
-    ConversationFolder.texts(messages.reject { |message| message.fetch(:source) == "lyre" })
+    messages = episodes(id).flatten.reject { |message| message.fetch(:source) == "lyre" || message[:carried] }
+    ConversationFolder.texts(messages)
   end
 
   def remove
     @profile.remove
     FileUtils.remove_entry(@dir)
   end
+
+  private
+
+  def messages(entries) = entries.grep(Riffer::Rig::Stores::MessageEntry).map(&:message)
 end

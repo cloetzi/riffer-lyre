@@ -6,31 +6,43 @@ module Lyre::State::Transcript
   FORMAT_VERSION = 1
   FRACTION_DIGITS = 3
 
+  def start(runtime, sessions, conversation:, previous:, carried:, clock:)
+    id = runtime.id
+    recorded_at = timestamp(clock)
+    episode = Lyre::State::Episode.new(id:, conversation:, previous:, recorded_at:)
+    [header(runtime, recorded_at), episode, *carried].each { |entry| sessions.append(id, entry) }
+  end
+
   def record(runtime, sessions, clock:)
-    started = sessions.read(runtime.id).any?
     runtime.on_message do |message|
-      now = clock.call.getutc.iso8601(FRACTION_DIGITS)
-      sessions.append(runtime.id, header(runtime, now)) unless started
-      started = true
       sessions.append(
         runtime.id,
         Riffer::Rig::Stores::MessageEntry.new(
           message: {**message.to_h, source: source_of(message)},
-          recorded_at: now
+          recorded_at: timestamp(clock)
         )
       )
     end
   end
 
-  def snapshot(sessions, id)
-    messages = sessions.read(id).filter_map do |entry|
-      entry.message if entry.is_a?(Riffer::Rig::Stores::MessageEntry)
-    end
+  def snapshot(id, entries)
+    messages = messages_in(entries).map(&:message)
+    head, conversation = messages.partition { |message| message.fetch(:role) == "system" }
+    {id:, messages: head + conversation, model: nil, reasoning: nil, skills: []}
+  end
 
-    {id:, messages:, model: nil, reasoning: nil, skills: []}
+  def last_at(entries)
+    times = entries.filter_map { |entry| entry.recorded_at unless entry.is_a?(Riffer::Rig::Stores::Header) }
+    Time.new(times.last)
+  end
+
+  def messages_in(entries)
+    entries.flat_map { |entry| entry.is_a?(Riffer::Rig::Stores::MessageEntry) ? [entry] : [] }
   end
 
   private
+
+  def timestamp(clock) = clock.call.getutc.iso8601(FRACTION_DIGITS)
 
   def header(runtime, now)
     Riffer::Rig::Stores::Header.new(

@@ -16,6 +16,12 @@ describe Lyre::State::Transcript do
     FileUtils.remove_entry(dir)
   end
 
+  def start(carried: [], previous: nil, **)
+    started = runtime(**)
+    Lyre::State::Transcript.start(started, sessions, conversation: "room", previous:, carried:, clock:)
+    started
+  end
+
   def runtime(place: "Oslo", **)
     runs = tool_runs
     tool = Class.new(Riffer::Tool)
@@ -36,7 +42,7 @@ describe Lyre::State::Transcript do
     built
   end
 
-  def restored(id, **) = runtime(snapshot: Lyre::State::Transcript.snapshot(sessions, id), **)
+  def restored(id, **) = runtime(snapshot: Lyre::State::Transcript.snapshot(id, sessions.read(id)), **)
 
   def messages(id)
     sessions.read(id).grep(Riffer::Rig::Stores::MessageEntry).map(&:message)
@@ -44,7 +50,7 @@ describe Lyre::State::Transcript do
 
   def ask_about_time
     ScriptedProvider.answer_with({tool_calls: [{name: "clock", arguments: {}}]}, {content: "It is noon."})
-    first = runtime
+    first = start
     first.ask("What time is it?")
     first.id
   end
@@ -55,14 +61,29 @@ describe Lyre::State::Transcript do
     File.write(path, lines.take_while { |line| !line.include?("\"role\":\"tool\"") }.join)
   end
 
-  describe ".record" do
-    it "saves nothing before the first message" do
-      ScriptedProvider.answer_with
-      runtime
+  describe ".start" do
+    before { ScriptedProvider.answer_with }
 
-      assert_empty(sessions.list)
+    it "names the session, its conversation and the episode before it" do
+      header, episode = sessions.read(start(previous: "a").id)
+
+      assert_equal(
+        [header.id, "/profile", "scripted/model", "room", "a"],
+        [episode.id, header.cwd, header.model, episode.conversation, episode.previous]
+      )
     end
 
+    it "saves the carried messages with the time they were written" do
+      carried = Riffer::Rig::Stores::MessageEntry.new(
+        message: {role: "user", content: "Hi", source: "owner", carried: true},
+        recorded_at: "2026-01-01T00:00:00.000Z"
+      )
+
+      assert_equal([carried], sessions.read(start(carried: [carried]).id).drop(2))
+    end
+  end
+
+  describe ".record" do
     it "saves who wrote each message" do
       id = ask_about_time
 
@@ -70,14 +91,14 @@ describe Lyre::State::Transcript do
     end
 
     it "saves when each message was written" do
-      times = sessions.read(ask_about_time).drop(1).map(&:recorded_at)
+      times = sessions.read(ask_about_time).drop(2).map(&:recorded_at)
 
       assert_equal(["2026-01-02T02:04:05.678Z"], times.uniq)
     end
 
     it "saves the question before the model answers" do
       ScriptedProvider.fail_after("It is", Riffer::Error.new("overloaded"))
-      failing = runtime
+      failing = start
       begin
         failing.ask("What time is it?")
       rescue Riffer::Error
@@ -85,18 +106,6 @@ describe Lyre::State::Transcript do
       end
 
       assert_equal("What time is it?", messages(failing.id).last.fetch(:content))
-    end
-
-    it "names the session in one header, also after a restart" do
-      id = ask_about_time
-      ScriptedProvider.answer_with({content: "Yes."})
-      restored(id).ask("Sure?")
-      headers = sessions.read(id).grep(Riffer::Rig::Stores::Header)
-
-      assert_equal(
-        [[id, "/profile", "scripted/model"]],
-        headers.map { |header| [header.id, header.cwd, header.model] }
-      )
     end
 
     it "does not take a changed context for the owner's words" do
@@ -120,6 +129,13 @@ describe Lyre::State::Transcript do
       assert_equal(["What time is it?", "", "noon", "It is noon.", "Sure?", "Yes."], said)
     end
 
+    it "puts the system message before the carried ones" do
+      messages = [{role: "user", content: "Hi"}, {role: "system", content: "You are Lyre."}]
+      entries = messages.map { |message| Riffer::Rig::Stores::MessageEntry.new(message:, recorded_at: nil) }
+
+      assert_equal(messages.reverse, Lyre::State::Transcript.snapshot("a", entries).fetch(:messages))
+    end
+
     it "does not run a tool call again that a crash interrupted" do
       id = ask_about_time
       cut_before_tool_result(id)
@@ -129,6 +145,22 @@ describe Lyre::State::Transcript do
       result = continued.agent.session.messages.grep(Riffer::Messages::Tool).first
 
       assert_equal([1, :interrupted], [tool_runs.length, result.error_type])
+    end
+  end
+
+  describe ".last_at" do
+    it "is the time of the last entry" do
+      ScriptedProvider.answer_with
+
+      assert_equal(clock.call.floor(3), Lyre::State::Transcript.last_at(sessions.read(start.id)))
+    end
+  end
+
+  describe ".messages_in" do
+    it "leaves out everything but the messages" do
+      ScriptedProvider.answer_with
+
+      assert_empty(Lyre::State::Transcript.messages_in(sessions.read(start.id)))
     end
   end
 end

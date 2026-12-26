@@ -23,6 +23,8 @@ class Lyre::Agent
 
   def fingerprint: () -> String
 
+  def episodes: () -> Lyre::Config::Episodes
+
   def mcp: () -> Lyre::Extensions::Mcp::Offer
 
   def missing: () -> Array[String]

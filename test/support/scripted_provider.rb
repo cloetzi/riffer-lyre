@@ -18,6 +18,17 @@ module ScriptedProvider
     provider
   end
 
+  def self.follow(*script)
+    provider = Riffer::Providers::Mock.new(responses: script.map { |step| step.is_a?(Hash) ? step : {} })
+    provider.define_singleton_method(:execute_stream) do |params, events|
+      step = script.shift
+      step.is_a?(Hash) ? super(params, events) : raise(step)
+    end
+
+    register { provider }
+    provider
+  end
+
   def self.fail_after(text, error)
     provider = Riffer::Providers::Mock.new
     provider.define_singleton_method(:execute_stream) do |_params, events|
