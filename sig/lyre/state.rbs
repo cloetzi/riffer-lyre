@@ -1,10 +1,7 @@
 class Lyre::State
-  class Invalid < StandardError
-  end
-
   attr_reader sessions: Lyre::State::Sessions
 
-  def self.open: (String dir, profile_dir: String) -> Lyre::State
+  def self.open: (String dir, profile: Lyre::Profile) -> Lyre::State
 
   def initialize: (String path) -> void
 end

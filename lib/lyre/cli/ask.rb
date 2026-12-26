@@ -5,17 +5,17 @@ module Lyre::CLI::Ask
 
   CLOCK = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
 
-  def call(profile_dir, question, out:, err:, env:)
-    config = Lyre::Config.load(profile_dir, env:)
+  def call(profile, question, out:, err:, env:)
+    config = Lyre::Config.load(profile, env:)
     err.puts("fingerprint #{config.fingerprint}")
     with_servers(config, err) do |servers|
-      with_runtime(config, servers, profile_dir, err, env) { |runtime|
+      with_runtime(config, servers, profile, err, env) { |runtime|
         Lyre::CLI::Answer.call(runtime, question, out:, err:)
       }
     end
 
-  rescue Lyre::Config::Invalid, Lyre::Runtime::Invalid => e
-    err.puts(e.message)
+  rescue Lyre::Invalid => e
+    err.puts(e.problems)
     1
   rescue Riffer::Error, Riffer::ArgumentError, Faraday::Error => e
     err.puts("the model failed: #{e.message.split.join(" ")}")
@@ -44,11 +44,12 @@ module Lyre::CLI::Ask
     end
   end
 
-  def with_runtime(config, servers, profile_dir, err, env)
+  def with_runtime(config, servers, profile, err, env)
     mcp, notices = Lyre::Extensions::Mcp.call(servers, config.servers)
     err.puts(notices)
-    extensions = [Lyre::Extensions::Persona.call(profile_dir), Lyre::Extensions::Skills.call(profile_dir), mcp]
-    runtime = Lyre::Runtime.build(config, profile_dir:, extensions:, host: Riffer::Rig::Hosts::Null.new, env:)
+    persona = Lyre::Extensions::Persona.call(profile.persona_path)
+    extensions = [persona, Lyre::Extensions::Skills.call(profile.skills_dir), mcp]
+    runtime = Lyre::Runtime.build(config, cwd: profile.path, extensions:, host: Riffer::Rig::Hosts::Null.new, env:)
     begin
       yield(runtime)
     ensure

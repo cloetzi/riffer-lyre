@@ -4,9 +4,6 @@ require "digest"
 require "json"
 
 class Lyre::Config
-  class Invalid < StandardError
-  end
-
   Server = Data.define(:name, :url, :headers, :allow, :ask, :timeout, :max_result)
   Written = Data.define(:settings, :sources, :fingerprint)
   CheckResult = Data.define(:problems, :variables)
@@ -15,11 +12,11 @@ class Lyre::Config
   DEFAULT_TIMEOUT = 60
   DEFAULT_MAX_RESULT = 50_000
 
-  def self.load(profile_dir, env:)
-    written = read(profile_dir)
+  def self.load(profile, env:)
+    written = read(profile)
     settings = written.settings
-    servers, server_problems = resolve_servers(settings, env)
-    raise Invalid, server_problems.join("\n") if server_problems.any?
+    servers, problems = resolve_servers(settings, env)
+    raise Lyre::Invalid, problems if problems.any?
 
     new(
       model: settings.fetch("model"),
@@ -33,16 +30,16 @@ class Lyre::Config
     )
   end
 
-  def self.read(profile_dir)
-    settings, sources = validate(profile_dir)
-    Written.new(settings: settings, sources: sources, fingerprint: fingerprint_of(settings))
+  def self.read(profile)
+    merged, problems = validate(profile)
+    raise Lyre::Invalid, problems if problems.any?
+
+    Written.new(settings: merged.settings, sources: merged.sources, fingerprint: fingerprint_of(merged.settings))
   end
 
-  def self.check(profile_dir)
-    settings, = validate(profile_dir)
-    CheckResult.new(problems: [], variables: referenced_variables(settings))
-  rescue Invalid => e
-    CheckResult.new(problems: e.message.split("\n"), variables: [])
+  def self.check(profile)
+    merged, problems = validate(profile)
+    CheckResult.new(problems: problems, variables: problems.any? ? [] : referenced_variables(merged.settings))
   end
 
   # @dynamic model, reasoning, max_steps, disabled_extensions, servers, settings, sources, fingerprint
@@ -60,74 +57,35 @@ class Lyre::Config
     freeze
   end
 
-  def self.validate(profile_dir)
-    profiles_dir, profile_name = File.split(File.absolute_path(profile_dir))
-    shared_path = File.join(profiles_dir, "_shared", "settings.json")
-    profile_path = File.join(profile_dir, ".riffer", "settings.json")
-    shared_display = "_shared/settings.json"
-    profile_display = "#{profile_name}/.riffer/settings.json".force_encoding(Encoding::UTF_8)
+  def self.validate(profile)
+    shared_label = profile.shared_settings_label
+    label = profile.settings_label
+    shared, shared_problems = read_settings(profile.shared_settings_path, shared_label, if_missing: [])
+    own, own_problems = read_settings(profile.settings_path, label, if_missing: ["#{label}: file is missing"])
+    merged = Lyre::Config::Merge.call(shared: shared, shared_path: shared_label, profile: own, profile_path: label)
+    file_problems = shared_problems + own_problems
+    return [merged, file_problems] if file_problems.any?
 
-    shared, shared_problems = read_optional_settings(shared_path, shared_display)
-    profile = begin
-      read_required_settings(profile_path, profile_display)
-    rescue Invalid => e
-      raise Invalid, (shared_problems + [e.message]).join("\n")
-    end
-
-    raise Invalid, shared_problems.join("\n") if shared_problems.any?
-
-    validate_settings(shared, profile, shared_display, profile_display)
+    secret_problems = Lyre::Config::Secrets.check(shared, shared_label) + Lyre::Config::Secrets.check(own, label)
+    [merged, secret_problems + Lyre::Config::Schema.check(merged.settings, merged.sources)]
   end
 
   private_class_method :validate
 
-  def self.validate_settings(shared, profile, shared_display, profile_display)
-    # @type var no_shared_problems: Array[String]
-    no_shared_problems = []
-    secret_problems = (shared ? Lyre::Config::Secrets.check(shared, shared_display) : no_shared_problems) +
-      Lyre::Config::Secrets.check(profile, profile_display)
-
-    merged = Lyre::Config::Merge.call(
-      shared: shared,
-      shared_path: shared_display,
-      profile: profile,
-      profile_path: profile_display
-    )
-    schema_problems = Lyre::Config::Schema.check(merged.settings, merged.sources)
-
-    problems = secret_problems + schema_problems
-    raise Invalid, problems.join("\n") if problems.any?
-
-    [merged.settings, merged.sources]
-  end
-
-  private_class_method :validate_settings
-
-  def self.read_required_settings(path, display)
+  def self.read_settings(path, label, if_missing:)
     parsed = parse_file(path)
-    raise Invalid, "#{display}: must be a JSON object" unless parsed.is_a?(Hash)
-
-    parsed
-  rescue Errno::ENOENT
-    raise Invalid, "#{display}: file is missing"
-  rescue JSON::ParserError
-    raise Invalid, "#{display}: invalid JSON"
-  end
-
-  private_class_method :read_required_settings
-
-  def self.read_optional_settings(path, display)
-    parsed = parse_file(path)
-    return [nil, ["#{display}: must be a JSON object"]] unless parsed.is_a?(Hash)
+    return [{}, ["#{label}: must be a JSON object"]] unless parsed.is_a?(Hash)
 
     [parsed, []]
   rescue Errno::ENOENT
-    [nil, []]
+    [{}, if_missing]
+  rescue SystemCallError => e
+    [{}, ["#{label}: cannot be read: #{SystemCallError.new(nil, e.errno).message}"]]
   rescue JSON::ParserError
-    [nil, ["#{display}: invalid JSON"]]
+    [{}, ["#{label}: invalid JSON"]]
   end
 
-  private_class_method :read_optional_settings
+  private_class_method :read_settings
 
   def self.parse_file(path)
     text = File.read(path, encoding: Encoding::UTF_8)
@@ -139,37 +97,33 @@ class Lyre::Config
   private_class_method :parse_file
 
   def self.resolve_servers(settings, env)
-    servers = settings.dig("mcp", "servers") || {}
-    # @type var problems: Array[String]
-    problems = []
-    resolved = servers.map do |name, server|
-      result = Lyre::Config::Secrets.resolve_headers(
-        server: name,
-        headers: server["headers"] || {},
-        auth: server["auth"] || {},
-        env: env
-      )
-      if result.is_a?(String)
-        problems << result
-        nil
-      else
-        tools = server["tools"] || {}
-        Server.new(
-          name: name,
-          url: server.fetch("url"),
-          headers: result,
-          allow: tools["allow"] || [],
-          ask: tools["ask"] || [],
-          timeout: server.fetch("timeout", DEFAULT_TIMEOUT),
-          max_result: server.fetch("max_result", DEFAULT_MAX_RESULT)
-        )
-      end
-    end
-
-    [resolved.compact, problems]
+    results = (settings.dig("mcp", "servers") || {}).map { |name, server| resolve_server(name, server, env) }
+    [results.map(&:first), results.flat_map(&:last)]
   end
 
   private_class_method :resolve_servers
+
+  def self.resolve_server(name, server, env)
+    tools = server["tools"] || {}
+    headers, problems = Lyre::Config::Secrets.resolve_headers(
+      server: name,
+      headers: server["headers"] || {},
+      auth: server["auth"] || {},
+      env: env
+    )
+    resolved = Server.new(
+      name: name,
+      url: server.fetch("url"),
+      headers: headers,
+      allow: tools["allow"] || [],
+      ask: tools["ask"] || [],
+      timeout: server.fetch("timeout", DEFAULT_TIMEOUT),
+      max_result: server.fetch("max_result", DEFAULT_MAX_RESULT)
+    )
+    [resolved, problems]
+  end
+
+  private_class_method :resolve_server
 
   def self.referenced_variables(settings)
     servers = settings.dig("mcp", "servers") || {}

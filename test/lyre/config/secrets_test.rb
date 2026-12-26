@@ -213,7 +213,7 @@ describe Lyre::Config::Secrets do
 
     it "names the server and every variable that is missing" do
       assert_equal(
-        "server \"calendar\" is missing environment variables: CALENDAR_KEY or SHARED_KEY, ORG_ID",
+        [{}, ["server \"calendar\" is missing environment variables: CALENDAR_KEY or SHARED_KEY, ORG_ID"]],
         resolve(
           {"USER_ID" => "7"},
           headers: {"Authorization" => "${key}", "X-Org" => "${user}/${org}", "X-Key" => "${key}"},
@@ -224,32 +224,38 @@ describe Lyre::Config::Secrets do
 
     it "treats a blank variable as missing" do
       assert_equal(
-        "server \"calendar\" is missing environment variables: CALENDAR_KEY or SHARED_KEY",
+        [{}, ["server \"calendar\" is missing environment variables: CALENDAR_KEY or SHARED_KEY"]],
         resolve({"CALENDAR_KEY" => "", "SHARED_KEY" => " \n"})
       )
     end
 
     it "does not repeat an `auth` entry that is not a variable name" do
       assert_equal(
-        "server \"calendar\" is missing environment variables: CALENDAR_KEY or (not a variable name)",
+        [{}, ["server \"calendar\" is missing environment variables: CALENDAR_KEY or (not a variable name)"]],
         resolve({}, auth: {"key" => %w[CALENDAR_KEY hunter2]})
       )
     end
 
     it "takes the first variable listed when several are set" do
-      assert_equal({"Authorization" => "Bearer first"}, resolve({"SHARED_KEY" => "second", "CALENDAR_KEY" => "first"}))
+      assert_equal(
+        [{"Authorization" => "Bearer first"}, []],
+        resolve({"SHARED_KEY" => "second", "CALENDAR_KEY" => "first"})
+      )
     end
 
     it "passes over a blank variable for the next one" do
-      assert_equal({"Authorization" => "Bearer second"}, resolve({"CALENDAR_KEY" => " ", "SHARED_KEY" => "second"}))
+      assert_equal(
+        [{"Authorization" => "Bearer second"}, []],
+        resolve({"CALENDAR_KEY" => " ", "SHARED_KEY" => "second"})
+      )
     end
 
     it "fills in a secret exactly as it is" do
-      assert_equal({"Authorization" => "Bearer \\0${key}"}, resolve({"CALENDAR_KEY" => "\\0${key}"}))
+      assert_equal([{"Authorization" => "Bearer \\0${key}"}, []], resolve({"CALENDAR_KEY" => "\\0${key}"}))
     end
 
     it "ignores a missing variable that no header uses" do
-      assert_equal({"Accept" => "text/plain"}, resolve({}, headers: {"Accept" => "text/plain"}))
+      assert_equal([{"Accept" => "text/plain"}, []], resolve({}, headers: {"Accept" => "text/plain"}))
     end
   end
 

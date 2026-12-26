@@ -1,0 +1,27 @@
+class Lyre::Profile
+  SETTINGS: String
+  SHARED: String
+
+  attr_reader path: String
+  attr_reader name: String
+
+  def initialize: (String folder) -> void
+
+  def persona_path: () -> String
+
+  def skills_dir: () -> String
+
+  def settings_path: () -> String
+
+  def settings_label: () -> String
+
+  def shared_dir: () -> String
+
+  def shared_settings_path: () -> String
+
+  def shared_settings_label: () -> String
+
+  private
+
+  def settings_file: () -> String
+end

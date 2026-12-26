@@ -19,7 +19,10 @@ describe Lyre::Config::ReadOnly do
     after { FileUtils.remove_entry(root) }
 
     def first_writable(*writable)
-      Lyre::Config::ReadOnly.first_writable(profile, writable: -> (path) { writable.include?(path) })
+      Lyre::Config::ReadOnly.first_writable(
+        Lyre::Profile.new(profile),
+        writable: -> (path) { writable.include?(path) }
+      )
     end
 
     it "returns the profile folder when it is writable" do
@@ -76,7 +79,7 @@ describe Lyre::Config::ReadOnly do
     end
 
     it "refuses a folder on a writable mount by default" do
-      assert_equal(profile, Lyre::Config::ReadOnly.first_writable(profile))
+      assert_equal(profile, Lyre::Config::ReadOnly.first_writable(Lyre::Profile.new(profile)))
     end
   end
 

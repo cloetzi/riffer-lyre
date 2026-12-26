@@ -20,18 +20,28 @@ class Lyre::Mcp::Connection
   interface _Transport
     def close: () -> void
     def modern?: () -> bool
+    def connected?: () -> bool
   end
 
   STOP_CHECK_SECONDS: Float
 
   HTTP_TIMEOUT_MARGIN: Float
 
+  REFUSED: Array[Symbol]
+
+  @url: String
+  @timeout: Integer | Float
+  @headers: Hash[String, String]
   @client: _Client
   @transport: _Transport
 
   def initialize: (url: String, timeout: Integer | Float, ?headers: Hash[String, String]) -> void
 
   def connect: () -> void
+
+  def reconnect: () -> Lyre::Mcp::Connection
+
+  def modern?: () -> bool
 
   def tools: () -> Array[_ToolDefinition]
 

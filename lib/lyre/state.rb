@@ -1,17 +1,14 @@
 # frozen_string_literal: true
 
 class Lyre::State
-  class Invalid < StandardError
-  end
-
-  def self.open(dir, profile_dir:)
+  def self.open(dir, profile:)
     path = File.realdirpath(dir)
-    refusal = Lyre::State::Folder.refusal(path, profile_dir:)
-    raise Invalid, "#{dir}: #{refusal}" if refusal
+    refusal = Lyre::State::Folder.refusal(path, profile:)
+    raise Lyre::Invalid, ["#{dir}: #{refusal}"] if refusal
 
     new(path)
   rescue SystemCallError => e
-    raise Invalid, "#{dir}: cannot be the state folder: #{e.message}"
+    raise Lyre::Invalid, ["#{dir}: cannot be the state folder: #{e.message}"]
   end
 
   # @dynamic sessions

@@ -136,7 +136,7 @@ task(:build) do
     Bundler.with_unbundled_env do
       sh(env, "gem", "install", "--local", "--no-document", gem_file)
       sh(env, RbConfig.ruby, "-e", load_every_shipped_file, verbose: false)
-      sh(env, File.join(gem_home, "bin", "lyre"), "check", "test/fixtures/config/valid/example")
+      sh(env, File.join(gem_home, "bin", "lyre"), "check", "profiles/example")
     end
   end
 end
