@@ -46,11 +46,11 @@ describe Lyre::Actor do
     provider = Riffer::Providers::Mock.new(responses: answers.map { |content| {content:} })
     began = begun
     continue = go_on
-    provider.define_singleton_method(:execute_stream) do |params, events|
+    provider.define_singleton_method(:execute_stream) do |params, events, **kwargs|
       events << Riffer::StreamEvents::TextDelta.new("Let me see. ")
       began << true
       continue.pop
-      super(params, events)
+      super(params, events, **kwargs)
     end
 
     ScriptedProvider.register { provider }
@@ -60,8 +60,8 @@ describe Lyre::Actor do
   def fail_once(error, answer)
     provider = Riffer::Providers::Mock.new(responses: [{}, {content: answer}])
     failures = [error]
-    provider.define_singleton_method(:execute_stream) do |params, events|
-      failures.empty? ? super(params, events) : raise(failures.shift)
+    provider.define_singleton_method(:execute_stream) do |params, events, **kwargs|
+      failures.empty? ? super(params, events, **kwargs) : raise(failures.shift)
     end
 
     ScriptedProvider.register { provider }

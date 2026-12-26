@@ -88,9 +88,9 @@ describe Lyre::SideTurn do
           {content: "Rain."}
         ]
       )
-      provider.define_singleton_method(:execute_stream) do |params, events|
+      provider.define_singleton_method(:execute_stream) do |params, events, **kwargs|
         turns.pop.cancel
-        super(params, events)
+        super(params, events, **kwargs)
       end
 
       ScriptedProvider.register { provider }

@@ -105,9 +105,9 @@ describe Lyre::Review do
       talk("I have a dog", "It is called Rex")
       provider = ScriptedProvider.answer_with(remember("Has a dog", "I have a dog"), {content: "Done."})
       review do |found|
-        provider.define_singleton_method(:execute_stream) do |params, events|
+        provider.define_singleton_method(:execute_stream) do |params, events, **kwargs|
           found.cancel if calls.size > 1
-          super(params, events)
+          super(params, events, **kwargs)
         end
       end
 
@@ -143,9 +143,9 @@ describe Lyre::Review do
       add = Lyre::State::Learned::Edit.new(file: user, before: nil, after: "Has a dog")
       provider = ScriptedProvider.answer_with(remember("Has a dog", "I have a dog"), {content: "Done."})
       store = learned
-      provider.define_singleton_method(:execute_stream) do |params, events|
+      provider.define_singleton_method(:execute_stream) do |params, events, **kwargs|
         store.change([add], source: "model", episode: nil, max_chars: 100) if calls.size > 1
-        super(params, events)
+        super(params, events, **kwargs)
       end
 
       assert_raises(Lyre::Review::Outdated) { review }

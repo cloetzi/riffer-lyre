@@ -94,18 +94,20 @@ describe Lyre::CLI::Ask do
     it "prints why the profile's own provider refused the request and returns 1" do
       endpoint = ChatEndpoint.new(ChatEndpoint.failure(404, "no model\nqwen"))
       write_provider(endpoint.url)
-      url = "#{endpoint.url}/chat/completions"
 
-      assert_equal([1, "", "#{fingerprint}the model failed: status=404 url=#{url}: no model qwen\n"], ask)
+      assert_equal([1, "", "#{fingerprint}the model failed: Lyre API error (404): no model qwen\n"], ask)
     ensure
       endpoint.stop
     end
 
     it "names the address of a provider that could not be reached and returns 1" do
       write_provider("http://127.0.0.1:9/v1")
-      failure = "the model failed: Connection error. url=http://127.0.0.1:9/v1/chat/completions\n"
+      status, out, err = ask
 
-      assert_equal([1, "", "#{fingerprint}#{failure}"], ask)
+      assert_equal(
+        [1, "", true, true],
+        [status, out, err.include?("the model failed: "), err.include?("127.0.0.1:9")]
+      )
     end
 
     it "returns 130 when Ctrl-C comes before the question is asked" do

@@ -171,9 +171,9 @@ describe "scheduled jobs" do
   it "waits for the turn that is running" do
     waiting = Queue.new
     provider = Riffer::Providers::Mock.new(responses: ["Hello.", "Rain at noon."].map { |content| {content:} })
-    provider.define_singleton_method(:execute_stream) do |params, events|
+    provider.define_singleton_method(:execute_stream) do |params, events, **kwargs|
       waiting.pop
-      super(params, events)
+      super(params, events, **kwargs)
     end
 
     ScriptedProvider.register { provider }
@@ -253,9 +253,9 @@ describe "scheduled jobs" do
     it "stop for a message, and wait for their next time" do
       messages = [-> { }, -> { channel.say("Wait", sent_at: folder.now) }, -> { }]
       provider = Riffer::Providers::Mock.new(responses: ["Hello.", "Too late.", "Yes?"].map { |content| {content:} })
-      provider.define_singleton_method(:execute_stream) do |params, events|
+      provider.define_singleton_method(:execute_stream) do |params, events, **kwargs|
         messages.shift.call
-        super(params, events)
+        super(params, events, **kwargs)
       end
 
       ScriptedProvider.register { provider }
