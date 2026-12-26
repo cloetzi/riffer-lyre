@@ -71,6 +71,7 @@ describe Lyre::Actor do
 
   describe "#post" do
     it "refuses a message after closing" do
+      ScriptedProvider.answer_with({content: "Hello."})
       actor = with_actor(&:itself)
 
       assert_raises_with_message(ClosedQueueError, "the conversation is closed") { actor.post("Hello?") }

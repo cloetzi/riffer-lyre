@@ -44,6 +44,8 @@ describe Lyre::Conversation do
 
   describe "#cancel" do
     it "does nothing before the first turn" do
+      ScriptedProvider.answer_with({content: "Hello."})
+
       assert_nil(folder.open(&:cancel))
     end
   end
