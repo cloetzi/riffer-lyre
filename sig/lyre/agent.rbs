@@ -1,0 +1,30 @@
+class Lyre::Agent
+  @config: Lyre::Config
+  @cwd: String
+  @extensions: Array[Riffer::Rig::Extension]
+  @env: Hash[String, String]
+  @missing: Array[String]
+
+  attr_reader missing: Array[String]
+
+  def self.open: [T] (
+    Lyre::Profile profile,
+    env: Hash[String, String],
+    clock: ^() -> Float,
+    ?allow_writable: bool
+  ) { (Lyre::Agent) -> T } -> T
+
+  def self.connections: (Lyre::Config config) -> Hash[String, Lyre::Mcp::Connection]
+
+  def initialize: (
+    config: Lyre::Config,
+    cwd: String,
+    extensions: Array[Riffer::Rig::Extension],
+    env: Hash[String, String],
+    missing: Array[String]
+  ) -> void
+
+  def fingerprint: () -> String
+
+  def build_runtime: (host: Riffer::Rig::Hosts::_Host, ?snapshot: Hash[Symbol, untyped]?) -> Riffer::Rig::Runtime
+end

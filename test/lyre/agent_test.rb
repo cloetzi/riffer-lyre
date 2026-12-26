@@ -1,0 +1,188 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "support/mcp_test_server"
+require "support/profile_folder"
+require "support/scripted_provider"
+
+describe Lyre::Agent do
+  let(:profile) { ProfileFolder.new }
+  let(:running) { [] }
+  let(:called) { Queue.new }
+  let(:greeting) { {name: "greeter__greet", arguments: {}} }
+
+  before { ScriptedProvider.answer_with({content: "Hello."}) }
+
+  after do
+    running.each(&:stop)
+    ScriptedProvider.unregister
+    profile.remove
+  end
+
+  def run_server(era = :modern, **)
+    tool_calls = called
+    server = McpTestServer.public_send(era, **) do |mcp|
+      %w[greet say.hi say_hi].each do |name|
+        mcp.define_tool(name:, description: "Greets", input_schema: {type: "object"}) do
+          tool_calls << name
+          MCP::Tool::Response.new([{type: "text", text: "Hello"}])
+        end
+      end
+    end
+
+    running << server
+    server
+  end
+
+  def write_settings(urls = {}, **settings)
+    servers = urls.transform_values { |url| {"url" => url, "insecure_http" => true, "tools" => {"allow" => ["*"]}} }
+    profile.write_settings({"model" => "scripted/model", "mcp" => {"servers" => servers}, **settings})
+  end
+
+  def open_agent(allow_writable: true, env: {}, &)
+    env = {**ScriptedProvider::ENVIRONMENT, **env}
+    Lyre::Agent.open(Lyre::Profile.new(profile.path), env:, clock: -> { 0.0 }, allow_writable:, &)
+  end
+
+  def build_runtime(agent, **) = agent.build_runtime(host: Riffer::Rig::Hosts::Null.new, **)
+
+  def text_sent
+    provider = ScriptedProvider.answer_with({content: "Hello."})
+    open_agent { |agent| build_runtime(agent).ask("Hello?") }
+    provider.calls.first.fetch(:messages).map { |message| message.fetch(:content) }.join("\n")
+  end
+
+  def methods_seen(server) = server.requests.map { |request| request.body&.fetch("method") || request.verb }
+
+  describe ".open" do
+    it "refuses a profile that Lyre can write to unless told otherwise" do
+      write_settings
+
+      assert_raises_with_message(Lyre::Invalid, Lyre::Config::ReadOnly.problem(profile.path)) do
+        open_agent(allow_writable: false) { :opened }
+      end
+    end
+
+    it "does not connect to the servers when the mcp extension is disabled" do
+      server = run_server
+      write_settings({"greeter" => server.url}, "extensions" => {"disabled" => ["mcp"]})
+      open_agent(&:missing)
+
+      assert_empty(server.requests)
+    end
+
+    it "returns what the block returns" do
+      write_settings
+
+      assert_equal(:done, open_agent { :done })
+    end
+
+    it "closes the connections after the block" do
+      server = run_server(:legacy)
+      write_settings({"greeter" => server.url})
+      before = open_agent { methods_seen(server) }
+
+      assert_equal([false, "DELETE"], [before.include?("DELETE"), methods_seen(server).last])
+    end
+
+    it "closes the connections when the block raises" do
+      server = run_server(:legacy)
+      write_settings({"greeter" => server.url})
+      raised = begin
+        open_agent { raise Riffer::Error, "overloaded" }
+      rescue Riffer::Error => e
+        e.message
+      end
+
+      assert_equal(%w[overloaded DELETE], [raised, methods_seen(server).last])
+    end
+  end
+
+  describe "#missing" do
+    it "is empty when every server and tool can be used" do
+      write_settings
+
+      assert_empty(open_agent(&:missing))
+    end
+
+    it "names the servers that could not be reached and the tools that can't be used" do
+      write_settings({"greeter" => run_server.url, "down" => "http://127.0.0.1:9/mcp"})
+
+      assert_equal(
+        ["MCP server \"down\"", "MCP tool \"say.hi\"", "MCP tool \"say_hi\""],
+        open_agent(&:missing).map { |notice| notice[/\AMCP \w+ "[^"]+"/] }
+      )
+    end
+  end
+
+  describe "#fingerprint" do
+    it "is the fingerprint of the profile's settings" do
+      write_settings
+      written = Lyre::Config.read(Lyre::Profile.new(profile.path))
+
+      assert_equal(written.fingerprint, open_agent(&:fingerprint))
+    end
+  end
+
+  describe "#build_runtime" do
+    it "gives the agent its persona" do
+      write_settings
+      profile.write("AGENTS.md", "Be terse.")
+
+      assert_includes(text_sent, "Be terse.")
+    end
+
+    it "gives the agent its skills" do
+      write_settings
+      profile.write_skill("weekly-plan", description: "Plans a week")
+
+      assert_includes(text_sent, "Plans a week")
+    end
+
+    it "builds runtimes with their own conversations that use the same connections" do
+      server = run_server(:legacy)
+      write_settings({"greeter" => server.url})
+      ScriptedProvider.answer_with(*[{tool_calls: [greeting]}, {content: "Greeted."}].cycle(2))
+      ids = open_agent do |agent|
+        Array.new(2) { build_runtime(agent) }.each { |runtime| runtime.ask("Greet me.") }.map(&:id)
+      end
+
+      seen = methods_seen(server)
+
+      assert_equal([2, 2, 1], [ids.uniq.size, called.size, seen.count("initialize")])
+    end
+
+    it "never tells the user or the model a key that a server takes in its url" do
+      server = run_server(answers: {"tools/call" => -> (_request) { [500, {}, []] }})
+      servers = {"greeter" => server.url, "down" => "http://127.0.0.1:9"}.transform_values do |url|
+        {
+          "url" => "#{url}/${key}?api_key=${key}",
+          "insecure_http" => true,
+          "auth" => {"key" => ["GREETER_KEY"]},
+          "tools" => {"allow" => ["greet"]}
+        }
+      end
+
+      write_settings("mcp" => {"servers" => servers})
+      provider = ScriptedProvider.answer_with({tool_calls: [greeting]}, {content: "Sorry."})
+      missing = open_agent(env: {"GREETER_KEY" => "hunter2"}) do |agent|
+        build_runtime(agent).ask("Greet me.")
+        agent.missing
+      end
+
+      told = provider.calls.last.fetch(:messages).to_s
+
+      assert_equal(
+        [true, false],
+        [told.include?("#{server.url}/[secret]?api_key=[secret]"), [told, *missing].join.include?("hunter2")]
+      )
+    end
+
+    it "continues a saved conversation" do
+      write_settings
+      saved = {id: "a", messages: [{role: "user", content: "Hi"}], model: nil, reasoning: nil, skills: []}
+
+      assert_equal("a", open_agent { |agent| build_runtime(agent, snapshot: saved).id })
+    end
+  end
+end

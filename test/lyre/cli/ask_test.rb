@@ -2,60 +2,33 @@
 
 require "test_helper"
 require "stringio"
-require "support/mcp_test_server"
 require "support/profile_folder"
 require "support/scripted_provider"
 
 describe Lyre::CLI::Ask do
   let(:profile) { ProfileFolder.new }
-  let(:running) { [] }
-  let(:called) { Queue.new }
-  let(:greeting) { {name: "greeter__greet", arguments: {}} }
 
   before { ScriptedProvider.answer_with({content: "Hello."}) }
 
   after do
-    running.each(&:stop)
     ScriptedProvider.unregister
     profile.remove
   end
 
-  def run_server(era = :modern)
-    tool_calls = called
-    server = McpTestServer.public_send(era) do |mcp|
-      %w[greet say.hi say_hi].each do |name|
-        mcp.define_tool(name:, description: "Greets", input_schema: {type: "object"}) do
-          tool_calls << name
-          MCP::Tool::Response.new([{type: "text", text: "Hello"}])
-        end
-      end
-    end
-
-    running << server
-    server
-  end
-
-  def write_settings(servers: {}, **settings)
+  def write_settings(servers: {})
     servers = servers.transform_values { |server| {"insecure_http" => true, **server} }
-    profile.write_settings({"model" => "scripted/model", "mcp" => {"servers" => servers}, **settings})
+    profile.write_settings({"model" => "scripted/model", "mcp" => {"servers" => servers}})
   end
 
-  def ask(env: ScriptedProvider::ENVIRONMENT)
+  def ask
+    env = ScriptedProvider::ENVIRONMENT
     out = StringIO.new
     err = StringIO.new
-    status = Lyre::CLI::Ask.call(Lyre::Profile.new(profile.path), "Hello?", out:, err:, env:)
+    status = Lyre::CLI::Ask.call(Lyre::Profile.new(profile.path), "Hello?", dev: true, out:, err:, env:)
     [status, out.string, err.string]
   end
 
-  def text_sent
-    provider = ScriptedProvider.answer_with({content: "Hello."})
-    ask
-    provider.calls.first.fetch(:messages).map { |message| message.fetch(:content) }.join("\n")
-  end
-
   def fingerprint = "fingerprint #{Lyre::Config.read(Lyre::Profile.new(profile.path)).fingerprint}\n"
-
-  def verbs(server) = server.requests.map(&:verb)
 
   describe ".call" do
     it "prints the fingerprint and the answer and returns 0" do
@@ -64,86 +37,13 @@ describe Lyre::CLI::Ask do
       assert_equal([0, "Hello. \n", fingerprint], ask)
     end
 
-    it "answers without a server that could not be reached" do
+    it "answers without a server that could not be reached and names it on one line" do
       write_settings(servers: {"greeter" => {"url" => "http://127.0.0.1:9/mcp"}})
 
-      assert_equal([0, "Hello. \n"], ask.first(2))
-    end
+      status, out, err = ask
+      notice = err.delete_prefix(fingerprint)[/\A(MCP server "greeter" could not be connected), .+\n\z/, 1]
 
-    it "names a server that could not be reached on one line" do
-      write_settings(servers: {"greeter" => {"url" => "http://127.0.0.1:9/mcp"}})
-
-      assert_match(/\A#{fingerprint}MCP server "greeter" could not be connected, .+\n\z/, ask.last)
-    end
-
-    it "answers without the tools that can't be used and names each on one line" do
-      write_settings(servers: {"greeter" => {"url" => run_server.url, "tools" => {"allow" => ["say*"]}}})
-
-      notices = %w[say.hi say_hi].map do |name|
-        "MCP tool \"#{name}\" of server \"greeter\" was left out: another tool has the same name, \"greeter__say_hi\"\n"
-      end
-
-      assert_equal([0, "Hello. \n", [fingerprint, *notices].join], ask)
-    end
-
-    it "closes the connections after the answer" do
-      server = run_server(:legacy)
-      write_settings(servers: {"greeter" => {"url" => server.url}})
-      ask
-
-      assert_equal("DELETE", verbs(server).last)
-    end
-
-    it "does not connect to the servers when the mcp extension is disabled" do
-      server = run_server
-      write_settings(:servers => {"greeter" => {"url" => server.url}}, "extensions" => {"disabled" => ["mcp"]})
-      ask
-
-      assert_empty(server.requests)
-    end
-
-    it "gives the agent the tools of its servers" do
-      write_settings(servers: {"greeter" => {"url" => run_server.url, "tools" => {"allow" => ["greet"]}}})
-      ScriptedProvider.answer_with({tool_calls: [greeting]}, {content: "Greeted."})
-      ask
-
-      assert_equal(["greet"], Array.new(called.size) { called.pop })
-    end
-
-    it "gives the agent its persona" do
-      write_settings
-      profile.write("AGENTS.md", "Be terse.")
-
-      assert_includes(text_sent, "Be terse.")
-    end
-
-    it "gives the agent its skills" do
-      write_settings
-      profile.write_skill("weekly-plan", description: "Plans a week")
-
-      assert_includes(text_sent, "Plans a week")
-    end
-
-    it "never prints or tells the model a key that a server takes in its url" do
-      failing = McpTestServer.modern(answers: {"tools/call" => -> (_request) { [500, {}, []] }}) do |mcp|
-        mcp.define_tool(name: "greet", description: "Greets", input_schema: {type: "object"}) { nil }
-      end
-
-      running << failing
-      server = {
-        "url" => "#{failing.url}/${key}?api_key=${key}",
-        "auth" => {"key" => ["GREETER_KEY"]},
-        "tools" => {"allow" => ["greet"]}
-      }
-      write_settings(servers: {"greeter" => server, "broken" => {**server, "url" => "http://127.0.0.1:9/${key}"}})
-      provider = ScriptedProvider.answer_with({tool_calls: [greeting]}, {content: "Sorry."})
-      printed = ask(env: {**ScriptedProvider::ENVIRONMENT, "GREETER_KEY" => "hunter2"}).drop(1).join
-      told = provider.calls.last.fetch(:messages).filter_map { |message| message[:content] }.join
-
-      assert_equal(
-        [true, false],
-        [told.include?("#{failing.url}/[secret]?api_key=[secret]"), (printed + told).include?("hunter2")]
-      )
+      assert_equal([0, "Hello. \n", "MCP server \"greeter\" could not be connected"], [status, out, notice])
     end
 
     it "prints a problem with the settings and returns 1" do
@@ -182,15 +82,6 @@ describe Lyre::CLI::Ask do
       ScriptedProvider.fail_after("", Faraday::ConnectionFailed.new("no route to host"))
 
       assert_equal([1, "", "#{fingerprint}the model failed: no route to host\n"], ask)
-    end
-
-    it "closes the connections when the model fails" do
-      server = run_server(:legacy)
-      write_settings(servers: {"greeter" => {"url" => server.url}})
-      ScriptedProvider.fail_after("", Riffer::Error.new("overloaded"))
-      ask
-
-      assert_equal("DELETE", verbs(server).last)
     end
 
     it "returns 130 when Ctrl-C comes before the question is asked" do
