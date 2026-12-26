@@ -49,6 +49,12 @@ Bottrall/NoInheritance:
     # riffer refuses a skills backend that isn't a subclass of this one.
     - Riffer::Skills::Backend
 
+# This is the one place where a thread's end is noticed. An error that is not a
+# StandardError ends a thread too, and nothing else would tell anyone.
+Lint/RescueException:
+  Exclude:
+    - "lib/lyre/worker.rb"
+
 Bottrall/NoMocking:
   # The gem's own code, which tests fake by injection rather than patching.
   OwnedNamespaces:

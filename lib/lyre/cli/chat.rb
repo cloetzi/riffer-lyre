@@ -30,7 +30,9 @@ module Lyre::CLI::Chat
   private
 
   def converse(conversation, input, output, err)
-    actor = Lyre::Actor.new(conversation, log: -> (line) { err.puts(line) })
+    reader = Thread.current
+    broken = -> (problem) { reader.raise Lyre::Invalid, [problem] }
+    actor = Lyre::Actor.new(conversation, log: -> (line) { err.puts(line) }, broken:)
     begin
       ended = until_left(actor, output) { post_lines(actor, input, output) }
       until_left(actor, output) { actor.finish } if ended

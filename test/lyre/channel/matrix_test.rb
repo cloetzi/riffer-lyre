@@ -113,6 +113,13 @@ describe Lyre::Channel::Matrix do
       assert_equal("channel matrix: the Matrix program ended by itself", broken.pop(timeout: 5))
     end
 
+    it "reports a line of the program that it can't read" do
+      start
+      sidecar.report({"event" => "unknown"})
+
+      assert_equal("channel matrix: reading from the Matrix program failed: KeyError", broken.pop(timeout: 5))
+    end
+
     it "does not report a program that ends because it was closed" do
       start
       channel.close
@@ -138,6 +145,17 @@ describe Lyre::Channel::Matrix do
       sidecar.on_write { sidecar.finish }
 
       assert_raises(Lyre::Channel::Matrix::NotSent) { channel.send_text("!home", "Hello", id: "$1-0") }
+    end
+
+    it "raises when a message that can't be noted ends the reading before it has answered" do
+      full = -> (_message) { raise Errno::ENOSPC }
+      channel.start(position: nil, broken: broken.method(:<<), moved: moved.method(:<<), &full)
+      sidecar.on_write { sidecar.report(incoming("Hello")) }
+
+      assert_raises_with_message(
+        Lyre::Channel::Matrix::NotSent,
+        "channel matrix: reading from the Matrix program failed: Errno::ENOSPC"
+      ) { channel.send_text("!home", "Hello", id: "$1-0") }
     end
 
     it "raises why the text was not sent" do

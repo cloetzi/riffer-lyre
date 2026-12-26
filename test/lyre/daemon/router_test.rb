@@ -15,12 +15,13 @@ describe Lyre::Daemon::Router do
 
   def journal = Lyre::State::Journal.new(File.join(dir, "matrix.jsonl"))
 
-  def start(channel: self.channel(), allowed: ["@owner"], &)
+  def start(channel: self.channel(), allowed: ["@owner"], broken: -> (_problem) { }, &)
     clock = -> { now }
-    router = Lyre::Daemon::Router.new(channel, journal, allowed:, clock:, log: log.method(:<<)) { |room|
+    router = Lyre::Daemon::Router.new(channel, journal, allowed:, clock:, log: log.method(:<<)) { |room, tell|
+      @tell = tell
       actor(room, &)
     }
-    router.start(broken: -> (_problem) { })
+    router.start(broken:)
     router
   end
 
@@ -70,6 +71,15 @@ describe Lyre::Daemon::Router do
       say("Three", room: "!work")
 
       assert_equal([[:post, "!home", "One"], [:post, "!home", "Two"], [:post, "!work", "Three"]], asked)
+    end
+
+    it "gives an actor the way to tell that it broke down" do
+      problems = []
+      start(broken: problems.method(:<<).to_proc)
+      say("One")
+      @tell.call("gone")
+
+      assert_equal(["gone"], problems)
     end
 
     it "drops a message that arrives again after a restart" do

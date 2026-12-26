@@ -6,8 +6,9 @@ class Lyre::Daemon::Router
   @allowed: Array[String]
   @clock: ^() -> Time
   @log: ^(String) -> void
-  @start_actor: ^(String room) -> Lyre::Actor
+  @start_actor: ^(String room, ^(String problem) -> void broken) -> Lyre::Actor
   @actors: Hash[String, Lyre::Actor]
+  @broken: ^(String problem) -> void
   @skipped: Array[Lyre::Channel::Message]
   @recovered: bool
 
@@ -17,7 +18,7 @@ class Lyre::Daemon::Router
     allowed: Array[String],
     clock: ^() -> Time,
     log: ^(String) -> void
-  ) { (String room) -> Lyre::Actor } -> void
+  ) { (String room, ^(String problem) -> void broken) -> Lyre::Actor } -> void
 
   def start: (broken: ^(String problem) -> void) -> void
 

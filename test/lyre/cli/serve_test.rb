@@ -146,6 +146,18 @@ describe Lyre::CLI::Serve do
       )
     end
 
+    it "closes and returns 1 when an error ends a conversation" do
+      ScriptedProvider.fail_after("", NotImplementedError.new("Hello?"))
+      running = Thread.new { call }
+      channel.wait_until_started
+      channel.say("Hello?")
+
+      assert_equal(
+        [1, "conversation matrix:!home: ended by NotImplementedError"],
+        [running.value, err.string.lines(chomp: true).last]
+      )
+    end
+
     it "answers two rooms at once, each in its own conversation" do
       begun, go_on = answer_when_told_to_go_on("Hello.")
       rooms = []

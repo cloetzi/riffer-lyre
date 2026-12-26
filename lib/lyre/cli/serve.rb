@@ -49,7 +49,7 @@ module Lyre::CLI::Serve
   def build_router(agent, state, settings, channel, turn_log, log:)
     name = settings.name
     journal = state.journal(name)
-    Lyre::Daemon::Router.new(channel, journal, allowed: settings.allowed, clock: CLOCK, log:) do |room|
+    Lyre::Daemon::Router.new(channel, journal, allowed: settings.allowed, clock: CLOCK, log:) do |room, broken|
       conversation = Lyre::Conversation.new(
         id: "#{name}:#{room}",
         agent:,
@@ -57,7 +57,7 @@ module Lyre::CLI::Serve
         clock: CLOCK,
         on_turn: -> (messages, stop_reason, seconds) { turn_log.write(messages, stop_reason, seconds) }
       )
-      Lyre::Actor.new(conversation, log:, close_seconds: CLOSE_SECONDS)
+      Lyre::Actor.new(conversation, log:, broken:, close_seconds: CLOSE_SECONDS)
     end
   end
 

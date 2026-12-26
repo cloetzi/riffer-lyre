@@ -16,6 +16,7 @@ class Lyre::Daemon::Router
   end
 
   def start(broken:)
+    @broken = broken
     moved = -> (position) { move_to(position) }
     @channel.start(position: @journal.position, broken:, moved:) { |message| receive(message) }
   end
@@ -85,5 +86,5 @@ class Lyre::Daemon::Router
 
   def output_for(message) = Lyre::Daemon::RoomOutput.new(@channel, @journal, room: message.room, id: message.id)
 
-  def actor_of(room) = @actors[room] ||= @start_actor.call(room)
+  def actor_of(room) = @actors[room] ||= @start_actor.call(room, @broken)
 end
