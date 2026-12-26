@@ -1,0 +1,5 @@
+class Lyre::State::Learned::Refused < Data
+  attr_reader reason: String
+
+  def self.new: (reason: String) -> instance
+end

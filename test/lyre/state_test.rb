@@ -91,6 +91,18 @@ describe Lyre::State do
       assert_equal(["#{File.realpath(dir)}/runtime/matrix", 0o700], [folder, File.stat(folder).mode & 0o777])
     end
 
+    it "keeps what it learned, also for a command beside it" do
+      profile = Lyre::Profile.new(profile_dir)
+      clock = -> { Time.at(0) }
+      edit = Lyre::State::Learned::Edit.new(file: "memory/USER.md", before: nil, after: "Likes tea")
+      entries = open_state do |state|
+        state.learned(clock:).change([edit], source: "model", episode: nil, max_chars: 100)
+        Lyre::State.open_beside(dir, profile:) { |beside| beside.learned(clock:).entries("memory/USER.md") }
+      end
+
+      assert_equal(["Likes tea"], entries)
+    end
+
     it "keeps the sessions of an earlier run" do
       open_state { |state| state.sessions.append("a", SessionHeader.build) }
 

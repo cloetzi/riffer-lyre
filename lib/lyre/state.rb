@@ -80,6 +80,7 @@ class Lyre::State
   attr_reader :sessions
 
   def initialize(path, writes)
+    @path = path
     @writes = writes
     @runtime = Lyre::State::Folder.create(File.join(path, "runtime"))
     @sessions = Lyre::State::Sessions.new(runtime_folder("sessions"), writes)
@@ -95,6 +96,8 @@ class Lyre::State
   def journal(channel)
     Lyre::State::Journal.new(File.join(runtime_folder("journals"), "#{channel}.jsonl"), @writes)
   end
+
+  def learned(clock:) = Lyre::State::Learned.new(File.join(@path, "learned"), @writes, clock:)
 
   private
 

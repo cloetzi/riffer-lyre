@@ -1,0 +1,69 @@
+# frozen_string_literal: true
+
+module Lyre::State::Learned::Entries
+  extend self
+
+  BLANK_LINES = /\n\s*\n/
+
+  def parse(file, content)
+    texts = memory?(file) ? content.split(BLANK_LINES) : [content]
+    texts.map(&:strip).reject(&:empty?).uniq
+  end
+
+  def render(entries) = entries.empty? ? "" : "#{entries.join("\n\n")}\n"
+
+  def differences(file, before, after)
+    removed = before - after
+    added = after - before
+    Array.new([removed.size, added.size].max) do |index|
+      Lyre::State::Learned::Edit.new(file:, before: removed[index], after: added[index])
+    end
+  end
+
+  def tidy(edit)
+    text = edit.after&.scrub&.strip
+    Lyre::State::Learned::Edit.new(
+      file: edit.file,
+      before: edit.before,
+      after: text && memory?(edit.file) ? text.gsub(BLANK_LINES, "\n") : text
+    )
+  end
+
+  def apply(entries, edit)
+    file = edit.file
+    before = edit.before
+    after = edit.after
+    return refuse("the text for #{file} is empty") if after == ""
+    return refuse("#{file} has this text already") if after && entries.include?(after)
+
+    unless before
+      return refuse("#{file} has another text already") if entries.any? && !memory?(file)
+
+      return [*entries, after].compact
+    end
+
+    index = entries.index(before)
+    return refuse("#{file} does not have the text to change") unless index
+
+    [*entries.take(index), after, *entries.drop(index + 1)].compact
+  end
+
+  def over_limit(file, before, after, max_chars)
+    return unless max_chars && memory?(file)
+
+    size = render(before).length
+    wanted = render(after).length
+    return if wanted <= max_chars || wanted <= size
+
+    refuse(
+      "#{file} would have #{wanted} characters, and may have #{max_chars}; it has #{size} now, " \
+        "so shorten or remove something in it first"
+    )
+  end
+
+  private
+
+  def memory?(file) = Lyre::State::Learned::MEMORY_FILES.include?(file)
+
+  def refuse(reason) = Lyre::State::Learned::Refused.new(reason:)
+end

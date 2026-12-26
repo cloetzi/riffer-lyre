@@ -1,0 +1,37 @@
+class Lyre::State::Learned::Files
+  LOG: String
+  KNOWN: String
+  UNFINISHED: String
+
+  @dir: String
+
+  def initialize: (String dir) -> void
+
+  def read: (String file) -> String
+
+  def known: (String file) -> String
+
+  def changes: () -> Array[Lyre::State::Learned::Change]
+
+  def save: (Hash[String, String] contents, Lyre::State::Learned::Change change) -> void
+
+  def finish: () -> void
+
+  private
+
+  def log: (Hash[Symbol, untyped] change) -> void
+
+  def unfinished: () -> String
+
+  def known_path: (String file) -> String
+
+  def content_of: (String path) -> String
+
+  def replace: (String file, String content) -> void
+
+  def write: (String path, String content) -> void
+
+  def dump: (Lyre::State::Learned::Change change) -> Hash[Symbol, untyped]
+
+  def load: (Hash[Symbol, untyped] line) -> Lyre::State::Learned::Change
+end

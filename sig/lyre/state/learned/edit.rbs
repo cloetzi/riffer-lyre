@@ -1,0 +1,7 @@
+class Lyre::State::Learned::Edit < Data
+  attr_reader file: String
+  attr_reader before: String?
+  attr_reader after: String?
+
+  def self.new: (file: String, before: String?, after: String?) -> instance
+end
