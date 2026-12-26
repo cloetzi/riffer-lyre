@@ -39,7 +39,7 @@ describe Lyre::Config::Secrets do
     end
 
     it "accepts a url without credentials" do
-      assert_empty(check({"url" => "https://example.com/@me?user=a@b&sort=key#token=1"}))
+      assert_empty(check({"url" => "https://example.com/@me?user=a@b&sort=key&author=me&design=new&%C3%A9=1#token=1"}))
     end
 
     %w[
@@ -48,6 +48,19 @@ describe Lyre::Config::Secrets do
       https://example.com/mcp?api_key=hunter2
       https://example.com/mcp?page=1&accessToken=hunter2
       https://example.com/mcp?CLIENT_SECRET=hunter2#top
+      https://example.com/mcp?auth=hunter2
+      https://example.com/mcp?authorization=hunter2
+      https://example.com/mcp?cookie=hunter2
+      https://example.com/mcp?credential=hunter2
+      https://example.com/mcp?password=hunter2
+      https://example.com/mcp?pwd=hunter2
+      https://example.com/mcp?session_id=hunter2
+      https://example.com/mcp?signature=hunter2
+      https://example.com/mcp?sig=hunter2
+      https://example.com/mcp?request_sig=hunter2
+      https://example.com/mcp?%6Bey=hunter2
+      https://example.com/mcp?%zz=hunter2
+      https://example.com/mcp?%FF=hunter2
     ]
       .each do |url|
         it "reports the credentials in #{url} without repeating them" do
@@ -81,11 +94,27 @@ describe Lyre::Config::Secrets do
       assert_empty(check({"headers" => {"Authorization" => 42}}))
     end
 
-    %w[Authorization proxy-authorization Cookie X-API-Key X-Auth-Token Client-Secret].each do |name|
-      it "reports a literal #{name} header without repeating it" do
-        assert_equal([holds_a_secret("headers.#{name}")], check({"headers" => {name => "Bearer hunter2"}}))
+    %w[
+      Authorization
+      proxy-authorization
+      X-Authorisation
+      Cookie
+      X-API-Key
+      X-Access-Token
+      Client-Secret
+      X-Auth
+      X-Password
+      X-Pwd
+      X-Credential
+      X-Signature
+      X-Sig
+      X-Session
+    ]
+      .each do |name|
+        it "reports a literal #{name} header without repeating it" do
+          assert_equal([holds_a_secret("headers.#{name}")], check({"headers" => {name => "Bearer hunter2"}}))
+        end
       end
-    end
 
     it "reports a header name with a line break on one line" do
       assert_equal([holds_a_secret("headers.X-Key\\nAccept")], check({"headers" => {"X-Key\nAccept" => "hunter2"}}))
@@ -124,8 +153,10 @@ describe Lyre::Config::Secrets do
       end
     end
 
-    it "accepts a literal value in any other header" do
-      assert_empty(check({"headers" => {"Accept-Language" => "en", "X-Authorization-Mode" => "strict"}}))
+    %w[Accept User-Agent X-Author X-Design].each do |name|
+      it "accepts a literal value in #{name}" do
+        assert_empty(check({"headers" => {name => "example"}}))
+      end
     end
 
     it "reports a placeholder `auth` does not declare without repeating it" do
