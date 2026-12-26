@@ -2,7 +2,7 @@
 
 module Lyre::Runtime
   AGENT_NAME = "Lyre"
-  ENDPOINT_VARIABLES = %w[OPENAI_BASE_URL ANTHROPIC_BASE_URL AZURE_OPENAI_ENDPOINT].freeze
+  ENDPOINT_VARIABLES = %w[OPENAI_BASE_URL ANTHROPIC_BASE_URL AZURE_OPENAI_ENDPOINT OPENAI_CUSTOM_HEADERS].freeze
   SETTING_VARIABLES = %w[RIFFER_MODEL RIFFER_REASONING].freeze
 
   def self.build(config, cwd:, extensions:, host:, env:, snapshot: nil)
@@ -10,7 +10,8 @@ module Lyre::Runtime
     raise Lyre::Invalid, problems if problems.any?
 
     rig_env = Riffer::Rig::Env.new(env.except(*SETTING_VARIABLES))
-    problems = install_credentials(config.model, rig_env)
+    register_providers(config.providers)
+    problems = install_credentials(config, rig_env)
     raise Lyre::Invalid, problems if problems.any?
 
     runtime = Riffer::Rig::Runtime.new(
@@ -60,8 +61,19 @@ module Lyre::Runtime
 
   private_class_method :model_options
 
-  def self.install_credentials(model, rig_env)
-    provider = model.split("/").fetch(0)
+  def self.register_providers(providers)
+    providers.each do |provider|
+      provider_class = Lyre::ChatCompletions.provider(url: provider.url, key: provider.key)
+      Riffer::Providers::Repository.register(provider.name) { provider_class }
+    end
+  end
+
+  private_class_method :register_providers
+
+  def self.install_credentials(config, rig_env)
+    provider = config.model.split("/").fetch(0)
+    return [] if config.providers.map(&:name).include?(provider)
+
     outcome = Riffer::Rig::Credentials.install(
       provider,
       host: Riffer::Rig::Hosts::Null.new,

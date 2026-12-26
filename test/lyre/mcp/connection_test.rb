@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/environment"
 require "support/mcp_test_server"
 
 describe Lyre::Mcp::Connection do
@@ -38,15 +39,6 @@ describe Lyre::Mcp::Connection do
     requests.map { |request| [request.body&.fetch("method") || request.verb, request.headers.key?("mcp-session-id")] }
   end
 
-  def with_proxy(url)
-    names = %w[http_proxy https_proxy no_proxy NO_PROXY]
-    before = names.to_h { |name| [name, ENV.fetch(name, nil)] }
-    ENV.update("http_proxy" => url, "https_proxy" => url, "no_proxy" => nil, "NO_PROXY" => nil)
-    yield
-  ensure
-    ENV.update(before)
-  end
-
   def try_to_connect(url)
     Lyre::Mcp::Connection.new(url:, timeout: 1).connect
   rescue MCP::Client::RequestHandlerError
@@ -57,7 +49,7 @@ describe Lyre::Mcp::Connection do
     %w[http HTTP].each do |scheme|
       it "sends nothing for a plain #{scheme} url to the environment's proxy" do
         proxy = modern
-        with_proxy(proxy.url) { try_to_connect("#{scheme}://notes.internal/mcp") }
+        Environment.with_proxy(proxy.url) { try_to_connect("#{scheme}://notes.internal/mcp") }
 
         assert_empty(proxy.requests)
       ensure
@@ -73,7 +65,7 @@ describe Lyre::Mcp::Connection do
         client.gets.tap { client.close }
       end
 
-      with_proxy("http://127.0.0.1:#{proxy.addr[1]}") { try_to_connect("https://notes.internal/mcp") }
+      Environment.with_proxy("http://127.0.0.1:#{proxy.addr[1]}") { try_to_connect("https://notes.internal/mcp") }
 
       assert_equal("CONNECT notes.internal:443 HTTP/1.1\r\n", first_line.value)
     end

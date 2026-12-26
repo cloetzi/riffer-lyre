@@ -56,5 +56,14 @@ describe Lyre::Config::Report do
         auth_line(%w[NEW_KEY OLD_KEY LAST_KEY], {"OLD_KEY" => "hunter2", "LAST_KEY" => "hunter3"})
       )
     end
+
+    it "says whether the key of a provider is set" do
+      settings = {"providers" => {"local" => {"key" => ["LOCAL_KEY"]}}}
+
+      assert_equal(
+        "providers.local.key  [\"LOCAL_KEY\"]  #{file}  LOCAL_KEY is set",
+        lines(settings, {"providers.local.key" => file}, env: {"LOCAL_KEY" => "hunter2"}).fetch(0)
+      )
+    end
   end
 end

@@ -24,7 +24,9 @@ module Lyre::Runtime
 
   def self.model_options: (String model) -> Hash[Symbol, Hash[Symbol, Symbol]]
 
-  def self.install_credentials: (String model, Riffer::Rig::Env rig_env) -> Array[String]
+  def self.register_providers: (Array[Lyre::Config::Provider] providers) -> void
+
+  def self.install_credentials: (Lyre::Config config, Riffer::Rig::Env rig_env) -> Array[String]
 
   def self.extension_problems: (Riffer::Rig::Runtime runtime) -> Array[String]
 end
