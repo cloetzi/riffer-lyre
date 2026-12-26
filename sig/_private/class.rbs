@@ -3,5 +3,6 @@
 
 class Class
   def self.new: (singleton(Riffer::Tool) parent) -> singleton(Riffer::Tool)
+              | (singleton(Riffer::Providers::OpenRouter) parent) -> singleton(Riffer::Providers::OpenRouter)
               | ...
 end

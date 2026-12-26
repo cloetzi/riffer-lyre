@@ -18,6 +18,7 @@ Gem::Specification.new do |spec|
   spec.require_paths = ["lib"]
 
   spec.add_dependency("mcp", "~> 1.15")
+  spec.add_dependency("openai", "~> 1.20")
   spec.add_dependency("riffer-rig", "~> 0.23.0")
   spec.add_dependency("zeitwerk", "~> 2.8")
 end

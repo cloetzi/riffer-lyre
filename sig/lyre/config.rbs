@@ -28,6 +28,14 @@ class Lyre::Config
     def self.new: (name: String, allowed: Array[String]) -> instance
   end
 
+  class Provider < Data
+    attr_reader name: String
+    attr_reader url: String
+    attr_reader key: String?
+
+    def self.new: (name: String, url: String, key: String?) -> instance
+  end
+
   class Written < Data
     attr_reader settings: Hash[String, untyped]
     attr_reader sources: Hash[String, String]
@@ -66,6 +74,7 @@ class Lyre::Config
   attr_reader disabled_extensions: Array[String]
   attr_reader servers: Array[Server]
   attr_reader channels: Array[Channel]
+  attr_reader providers: Array[Provider]
   attr_reader instructions: Lyre::Instructions::Loaded
   attr_reader fingerprint: String
 
@@ -76,6 +85,7 @@ class Lyre::Config
     disabled_extensions: Array[String],
     servers: Array[Server],
     channels: Array[Channel],
+    providers: Array[Provider],
     instructions: Lyre::Instructions::Loaded,
     fingerprint: String
   ) -> void
@@ -94,7 +104,11 @@ class Lyre::Config
 
   def self.resolve_server: (String name, Hash[String, untyped] server, Hash[String, String] env) -> [Server, Array[String]]
 
+  def self.resolve_providers: (Hash[String, untyped] settings, Hash[String, String] env) -> [Array[Provider], Array[String]]
+
   def self.referenced_variables: (Hash[String, untyped] settings) -> Array[String]
+
+  def self.key_variables: (Hash[String, untyped] settings) -> Array[String]
 
   def self.provider_key_notes: (Hash[String, untyped] settings) -> Array[String]
 

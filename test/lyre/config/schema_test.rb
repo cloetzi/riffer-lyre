@@ -20,6 +20,11 @@ describe Lyre::Config::Schema do
     check(settings, sources)
   end
 
+  def check_provider(provider, *keys, name: "local")
+    sources = sources_for("model", *keys.map { |key| "providers.#{name}.#{key}" })
+    check({"model" => "mock/model", "providers" => {name => provider}}, sources)
+  end
+
   describe ".check" do
     it "reports a plain value where a hash belongs" do
       settings = {"model" => "mock/model", "mcp" => []}
@@ -108,6 +113,22 @@ describe Lyre::Config::Schema do
       )
     end
 
+    it "reports a model whose provider is not under providers" do
+      provider = {"url" => "https://a.example"}
+      settings = {"model" => "nowhere/model", "providers" => {"local" => provider}}
+
+      assert_equal(
+        ["#{path}: \"model\" names an unknown provider \"nowhere\""],
+        check(settings, sources_for("model", "providers.local.url"))
+      )
+    end
+
+    it "accepts a model whose provider is under providers" do
+      settings = {"model" => "local/qwen", "providers" => {"local" => {"url" => "https://a.example"}}}
+
+      assert_empty(check(settings, sources_for("model", "providers.local.url")))
+    end
+
     it "reports a reasoning that is not a string" do
       settings = {"model" => "mock/model", "reasoning" => 42}
 
@@ -131,6 +152,65 @@ describe Lyre::Config::Schema do
         ["#{path}: \"max_steps\" must be a positive integer"],
         check({"model" => "mock/model", "max_steps" => 0}, sources_for("model", "max_steps"))
       )
+    end
+
+    it "reports a provider without a url" do
+      assert_equal(["missing key \"providers.local.url\""], check_provider({"key" => ["LOCAL_KEY"]}, "key"))
+    end
+
+    it "reports a provider url that is not a url" do
+      assert_equal(
+        ["#{path}: \"providers.local.url\" must be an \"http://\" or \"https://\" URL"],
+        check_provider({"url" => "localhost:8080"}, "url")
+      )
+    end
+
+    it "reports a provider insecure_http that is not a boolean" do
+      assert_equal(
+        ["#{path}: \"providers.local.insecure_http\" must be a boolean"],
+        check_provider({"url" => "https://a.example", "insecure_http" => "yes"}, "url", "insecure_http")
+      )
+    end
+
+    it "reports a provider key without a variable" do
+      assert_equal(
+        ["#{path}: \"providers.local.key\" must name at least one environment variable"],
+        check_provider({"url" => "https://a.example", "key" => []}, "url", "key")
+      )
+    end
+
+    it "reports a provider key that is not an array of strings" do
+      assert_equal(
+        ["#{path}: \"providers.local.key\" must be an array of strings"],
+        check_provider({"url" => "https://a.example", "key" => "LOCAL_KEY"}, "url", "key")
+      )
+    end
+
+    it "reports a plain http url of a provider without insecure_http" do
+      assert_equal(
+        ["#{path}: \"providers.local.url\" must use \"https://\" or set \"insecure_http\": true"],
+        check_provider({"url" => "http://a.example"}, "url")
+      )
+    end
+
+    it "reports a provider with the name of one that riffer has" do
+      assert_equal(
+        ["#{path}: \"providers.anthropic\" is a provider that Lyre already knows; use another name"],
+        check_provider({"url" => "https://a.example"}, "url", name: "anthropic")
+      )
+    end
+
+    it "reports a provider name with characters outside letters, digits, - and _" do
+      assert_equal(
+        ["#{path}: \"providers.lo/cal\" must use only letters, digits, \"-\" and \"_\""],
+        check_provider({"url" => "https://a.example"}, "url", name: "lo/cal")
+      )
+    end
+
+    it "accepts a provider with a plain http url, insecure_http and a key" do
+      provider = {"url" => "http://a.example/v1", "insecure_http" => true, "key" => ["LOCAL_KEY"]}
+
+      assert_empty(check_provider(provider, *provider.keys))
     end
 
     it "reports an extensions.disabled that is not an array" do
