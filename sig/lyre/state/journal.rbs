@@ -10,18 +10,18 @@ class Lyre::State::Journal
 
   class Entry < Data
     attr_reader message: Lyre::Channel::Message
-    attr_reader prompt: String?
+    attr_reader prompt: Lyre::Prompt?
     attr_reader texts: Array[Text]
     attr_reader answered: bool
 
     def self.new: (
       message: Lyre::Channel::Message,
-      prompt: String?,
+      prompt: Lyre::Prompt?,
       texts: Array[Text],
       answered: bool
     ) -> instance
 
-    def with: (?prompt: String, ?texts: Array[Text], ?answered: bool) -> instance
+    def with: (?prompt: Lyre::Prompt, ?texts: Array[Text], ?answered: bool) -> instance
   end
 
   LONGEST: Integer
@@ -43,7 +43,7 @@ class Lyre::State::Journal
 
   def receive: (Lyre::Channel::Message message) -> void
 
-  def start: (String id, String prompt) -> void
+  def start: (String id, Lyre::Prompt prompt) -> void
 
   def write: (String id, String text, last: bool) -> Integer
 
@@ -62,6 +62,8 @@ class Lyre::State::Journal
   def add: (line line) -> void
 
   def apply: (line line) -> void
+
+  def prompt_from: (Hash[Symbol, untyped] saved) -> Lyre::Prompt
 
   def add_entry: (line line) -> void
 

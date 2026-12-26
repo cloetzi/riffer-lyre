@@ -6,6 +6,8 @@ class Lyre::Conversation
   SECONDS_PER_HOUR = 3600
   TOO_LONG = "The conversation got too long for the model. It goes on with only its last messages."
   STILL_TOO_LONG = "That is still too long for the model. The next message starts without the earlier ones."
+  BROKEN_OFF = "The answer to this message broke off: \"%s\"\n" \
+    "What was already done for it is above. Go on from there and answer it."
 
   # @dynamic id
   attr_reader :id
@@ -22,9 +24,22 @@ class Lyre::Conversation
     @down = []
   end
 
-  def turn(text, output, stopped:)
+  def turn(prompt, output, stopped:, again: false)
     @stopped = stopped
-    reported { answer(text, output) }
+    reported do
+      prepare_episode unless @carried
+      @prompt = again ? repeated(prompt) : prompt
+      answer(@prompt.text, NotedOutput.new(output) { |line| note(line) })
+    end
+  end
+
+  def note(line)
+    id = episode
+    return unless id
+
+    entry = Lyre::State::Transcript.note(id, @sessions, line, clock: @clock)
+    carried = @carried
+    @carried = [*carried, entry] if carried
   end
 
   def cancel
@@ -53,25 +68,44 @@ class Lyre::Conversation
   end
 
   def answer(text, output)
-    prepare_episode unless @carried
     stop_reason = attempt(text, output)
     return stop_reason unless stop_reason == :context_window
 
+    entries = saved
+    tools_ran = @messages.any?(Riffer::Messages::Tool)
+    next_episode(tools_ran ? entries : Lyre::History.before_last_turn(entries, messages: @messages.size))
     output.notice(TOO_LONG)
-    earlier, last_turn = Lyre::History.split_last_turn(messages_in(saved))
-    if Lyre::History.tools_ran?(last_turn)
-      next_episode(earlier + last_turn)
-      return stop_reason
-    end
-
-    next_episode(earlier)
-    repeat(text, output)
+    tools_ran ? stop_reason : repeat(text, output)
   end
 
+  def episode = @episode ||= @sessions.latest_episode(@id)&.id
+
   def prepare_episode
-    @episode ||= @sessions.latest_episode(@id)&.id
     entries = saved
-    next_episode(messages_in(entries)) if entries.empty? || quiet_since?(Lyre::State::Transcript.last_at(entries))
+    next_episode(entries) if entries.empty? || quiet_since?(Lyre::State::Transcript.last_at(entries))
+  end
+
+  def repeated(prompt)
+    ref = prompt.ref
+    return prompt unless ref
+
+    carried = @carried
+    turn = Lyre::History.turn_of(carried || saved, ref)
+    if carried
+      @carried = carried - turn
+    elsif turn.size > 1
+      text = format(BROKEN_OFF, prompt.text)
+      return Lyre::Prompt.new(text:, source: "lyre", ref: nil, said: nil)
+    elsif turn.any?
+      withdraw(ref)
+    end
+
+    prompt
+  end
+
+  def withdraw(ref)
+    close
+    Lyre::State::Transcript.withdraw(episode.to_s, @sessions, ref, clock: @clock)
   end
 
   def quiet_since?(time)
@@ -79,15 +113,13 @@ class Lyre::Conversation
   end
 
   def saved
-    episode = @episode
-    episode ? @sessions.read(episode) : []
+    id = episode
+    id ? Lyre::State::Transcript.standing(@sessions.read(id)) : []
   end
 
-  def messages_in(entries) = Lyre::State::Transcript.messages_in(entries)
-
-  def next_episode(messages)
+  def next_episode(entries)
     close
-    @carried = Lyre::History.last_said(messages, @agent.episodes.carry_messages)
+    @carried = entries
   end
 
   def attempt(text, output)
@@ -135,7 +167,7 @@ class Lyre::Conversation
   def build_runtime(mcp)
     carried = @carried
     runtime = carried ? start_episode(carried, mcp) : runtime_from(@episode, saved, mcp)
-    Lyre::State::Transcript.record(runtime, @sessions, clock: @clock)
+    Lyre::State::Transcript.record(runtime, @sessions, prompt: -> { @prompt }, clock: @clock)
     runtime.on_message do |message|
       @messages << message
       runtime.cancel if @stopped.call
@@ -144,7 +176,8 @@ class Lyre::Conversation
     runtime
   end
 
-  def start_episode(carried, mcp)
+  def start_episode(entries, mcp)
+    carried = Lyre::History.last_said(entries, @agent.episodes.carry_messages)
     runtime = runtime_from(SecureRandom.uuid_v7, carried, mcp)
     Lyre::State::Transcript.start(
       runtime,

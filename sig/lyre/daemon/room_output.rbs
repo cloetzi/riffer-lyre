@@ -14,7 +14,7 @@ class Lyre::Daemon::RoomOutput
     id: String
   ) -> void
 
-  def during_turn: (String prompt) { () -> Symbol? } -> Symbol?
+  def during_turn: (Lyre::Prompt prompt) { () -> Symbol? } -> Symbol?
 
   def text: (String piece) -> void
 

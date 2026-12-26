@@ -15,7 +15,18 @@ module Lyre::State::Transcript
     clock: ^() -> Time
   ) -> void
 
-  def record: (Riffer::Rig::Runtime runtime, Lyre::State::Sessions sessions, clock: ^() -> Time) -> void
+  def record: (
+    Riffer::Rig::Runtime runtime,
+    Lyre::State::Sessions sessions,
+    prompt: ^() -> Lyre::Prompt,
+    clock: ^() -> Time
+  ) -> void
+
+  def note: (String id, Lyre::State::Sessions sessions, String line, clock: ^() -> Time) -> Lyre::State::Line
+
+  def withdraw: (String id, Lyre::State::Sessions sessions, String ref, clock: ^() -> Time) -> void
+
+  def standing: (Array[Lyre::State::Entries::entry] entries) -> Array[Lyre::State::Entries::entry]
 
   def snapshot: (String? id, Array[Lyre::State::Entries::entry] entries) -> Hash[Symbol, untyped]
 
@@ -29,5 +40,5 @@ module Lyre::State::Transcript
 
   def header: (Riffer::Rig::Runtime runtime, String now) -> Riffer::Rig::Stores::Header
 
-  def source_of: (Riffer::Messages::Base message) -> String
+  def origin_of: (Riffer::Messages::Base message, Lyre::Prompt prompt) -> Hash[Symbol, String]
 end
