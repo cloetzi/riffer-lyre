@@ -67,8 +67,8 @@ class Lyre::Channel::Matrix
     end
 
     write({"command" => "send", "request" => request, "room" => room, "text" => text, "transaction" => transaction})
-    problem = answer.pop
-    raise Lyre::Channel::NotSent, problem if problem
+    refusal = answer.pop
+    raise refusal if refusal
   end
 
   def read(sidecar, connected, broken, moved, on_message)
@@ -81,8 +81,11 @@ class Lyre::Channel::Matrix
         receive(event, on_message)
       when "position"
         @mutex.synchronize { moved.call(event.fetch("position")) if @receiving }
-      when "sent", "not_sent"
-        take_request(event.fetch("request")) << event["problem"]
+      when "sent"
+        take_request(event.fetch("request")) << nil
+      when "not_sent"
+        refusal = event.fetch("room_gone") ? Lyre::Channel::RoomGone : Lyre::Channel::NotSent
+        take_request(event.fetch("request")) << refusal.new(event.fetch("problem"))
       when "note"
         @log.call("channel #{@name}: #{event.fetch("text")}")
       else
@@ -114,7 +117,7 @@ class Lyre::Channel::Matrix
       @waiting.values
     end
 
-    waiting.each { |answer| answer << problem }
+    waiting.each { |answer| answer << Lyre::Channel::NotSent.new(problem) }
     connected << problem
     broken.call(problem) unless @closing
   end

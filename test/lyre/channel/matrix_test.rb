@@ -20,12 +20,12 @@ describe Lyre::Channel::Matrix do
     end
   end
 
-  def answer_sends(problem = nil)
+  def answer_sends(problem = nil, room_gone: false)
     sidecar.on_write do |command|
       next unless command["command"] == "send"
 
-      event = problem ? "not_sent" : "sent"
-      sidecar.report({"event" => event, "request" => command.fetch("request"), "problem" => problem}.compact)
+      answer = problem ? {"event" => "not_sent", "problem" => problem, "room_gone" => room_gone} : {"event" => "sent"}
+      sidecar.report({**answer, "request" => command.fetch("request")})
     end
   end
 
@@ -163,6 +163,15 @@ describe Lyre::Channel::Matrix do
       answer_sends("no such room")
 
       assert_raises_with_message(Lyre::Channel::NotSent, "no such room") {
+        channel.send_text("!home", "Hello", id: "$1-0")
+      }
+    end
+
+    it "says when the text can never arrive" do
+      start
+      answer_sends("Lyre is not in the room", room_gone: true)
+
+      assert_raises_with_message(Lyre::Channel::RoomGone, "Lyre is not in the room") {
         channel.send_text("!home", "Hello", id: "$1-0")
       }
     end

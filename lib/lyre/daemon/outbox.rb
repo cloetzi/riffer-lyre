@@ -40,7 +40,7 @@ class Lyre::Daemon::Outbox
     while (entry = @entries.pop)
       case entry
       when Lyre::State::Journal::Outgoing::Text
-        return unless delivered?(entry)
+        return unless settled?(entry)
 
         @journal.arrive(entry.id)
       else
@@ -49,9 +49,9 @@ class Lyre::Daemon::Outbox
     end
   end
 
-  def delivered?(text)
+  def settled?(text)
     pause = @first_pause
-    until sent?(text)
+    until settle(text)
       return false if @closing.closed?
 
       @log.call("a text was not sent; trying again until it is") if pause == @first_pause
@@ -62,10 +62,13 @@ class Lyre::Daemon::Outbox
     true
   end
 
-  def sent?(text)
+  def settle(text)
     @channel.send_text(@room, text.text, id: text.id)
     true
   rescue Lyre::Channel::NotSent
     false
+  rescue Lyre::Channel::RoomGone => e
+    @log.call("a text was dropped, because it can never arrive: #{e.message}")
+    true
   end
 end

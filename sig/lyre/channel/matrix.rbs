@@ -8,7 +8,7 @@ class Lyre::Channel::Matrix
   @sidecar: Lyre::Channel::Matrix::Sidecar?
   @reader: Thread?
   @mutex: Thread::Mutex
-  @waiting: Hash[Integer, Thread::Queue[String?]]
+  @waiting: Hash[Integer, Thread::Queue[(Lyre::Channel::NotSent | Lyre::Channel::RoomGone)?]]
   @requests: Integer
   @receiving: bool
   @closing: bool
@@ -53,7 +53,7 @@ class Lyre::Channel::Matrix
 
   def receive: (Hash[String, untyped] event, ^(Lyre::Channel::Message) -> void on_message) -> void
 
-  def take_request: (Integer number) -> Thread::Queue[String?]
+  def take_request: (Integer number) -> Thread::Queue[(Lyre::Channel::NotSent | Lyre::Channel::RoomGone)?]
 
   def finish: (String reason, Thread::Queue[String?] connected, ^(String problem) -> void broken) -> void
 end

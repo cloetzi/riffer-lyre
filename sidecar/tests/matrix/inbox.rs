@@ -1,6 +1,7 @@
 use lyre_matrix::{
     message::{self, Reading},
-    room, serve,
+    room,
+    serve::{self, Outcome},
 };
 use matrix_sdk::ruma::{
     event_id,
@@ -182,9 +183,27 @@ async fn does_not_answer_once_a_third_person_came_in() {
     let world = World::new().await;
     world.members(&world.lyre, &[owner_id(), lyre_id(), stranger_id()], true).await;
     world.server.mock_room_leave().expect_any_access_token().ok(the_room()).mount().await;
-    let refused = serve::answer(&world.lyre, &allowed(), the_room(), "secret", "t1".into()).await.unwrap_err();
-    assert_eq!(refused.to_string(), "Lyre left the room, because someone in it is not allowed");
+    let outcome = serve::answer(&world.lyre, &allowed(), the_room(), "secret", "t1".into()).await.unwrap();
+    assert_eq!(outcome, Outcome::RoomGone("Lyre left the room, because someone in it is not allowed".into()));
     assert_eq!(world.requests("/leave").await, 1);
+}
+
+#[tokio::test]
+async fn knows_that_a_text_can_never_arrive_in_a_room_that_it_has_left() {
+    let world = World::new().await;
+    world.room().await;
+    world.server.mock_room_leave().expect_any_access_token().ok(the_room()).mount().await;
+    world.lyre.get_room(the_room()).unwrap().leave().await.unwrap();
+    let outcome = serve::answer(&world.lyre, &allowed(), the_room(), "hi", "t1".into()).await.unwrap();
+    assert_eq!(outcome, Outcome::RoomGone("Lyre is not in the room".into()));
+}
+
+#[tokio::test]
+async fn keeps_a_text_for_a_room_that_it_is_about_to_join() {
+    let mut world = World::new().await;
+    world.receive_invitation(owner_id()).await;
+    let refused = serve::answer(&world.lyre, &allowed(), the_room(), "hi", "t1".into()).await.unwrap_err();
+    assert_eq!(refused.to_string(), "Lyre has not joined the room yet");
 }
 
 #[tokio::test]
