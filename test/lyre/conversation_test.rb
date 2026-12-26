@@ -265,6 +265,47 @@ describe Lyre::Conversation do
     end
   end
 
+  describe "#turn with a callback" do
+    def reports_of
+      now = 0
+      output.define_singleton_method(:end_text) do
+        now += 2.5
+        super()
+      end
+
+      reports = []
+      on_turn = lambda do |messages, reason, seconds|
+        said = messages.grep_v(Riffer::Messages::System).map { |message| message.content.strip }
+        reports << [said, reason, seconds]
+      end
+
+      folder.open_agent do |agent|
+        clock = -> { Time.at(now) }
+        yield(Lyre::Conversation.new(id: "room", agent:, sessions: folder.sessions, clock:, on_turn:))
+      end
+
+      reports
+    end
+
+    it "reports a turn that failed" do
+      ScriptedProvider.fail_after("", Riffer::Error.new("overloaded"))
+      reports = reports_of do |conversation|
+        turn(conversation, "Hello?")
+      rescue Riffer::Error
+        nil
+      end
+
+      assert_equal([[["Hello?"], :failed, 2.5]], reports)
+    end
+
+    it "reports the messages, the stop reason and the seconds of each turn" do
+      ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
+      reports = reports_of { |conversation| %w[First Second].each { |text| turn(conversation, text) } }
+
+      assert_equal([[%w[First One.], :completed, 2.5], [%w[Second Two.], :completed, 2.5]], reports)
+    end
+  end
+
   describe "#turn with MCP servers" do
     it "calls the tool of a server that was down when the conversation began" do
       server = run_server("greet")

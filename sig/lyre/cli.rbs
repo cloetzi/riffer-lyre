@@ -21,7 +21,11 @@ module Lyre::CLI
 
   def ask: (Array[String] arguments, out: IO, err: IO, env: Hash[String, String]) -> Integer
 
-  def chat: (Array[String] arguments, input: IO, out: IO, err: IO, env: Hash[String, String]) -> Integer
+  def with_state_dir: (
+    String command,
+    Array[String] arguments,
+    IO err
+  ) { (Lyre::Profile profile, String state_dir, bool dev) -> Integer } -> Integer
 
   def take_state_dir: (Array[String] arguments) -> [String?, Array[String]]
 

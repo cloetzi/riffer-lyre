@@ -1,0 +1,16 @@
+class Lyre::Daemon::TurnLog
+  @out: IO
+  @profile: String
+  @fingerprint: String
+  @channel: String
+
+  def initialize: (IO out, profile: String, fingerprint: String, channel: String) -> void
+
+  def write: (Array[Riffer::Messages::Base] messages, Symbol? stop_reason, Float seconds) -> void
+
+  private
+
+  def tokens: (Array[Riffer::Messages::Base] messages) -> Hash[Symbol, Integer | Float]?
+
+  def known_tools: (Array[Riffer::Messages::Base] messages) -> Array[String]
+end

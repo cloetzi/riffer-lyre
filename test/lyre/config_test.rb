@@ -471,5 +471,16 @@ describe Lyre::Config do
         check_profile.notes
       )
     end
+
+    it "returns a note for each channel that nobody may write on" do
+      notes = [{}, {"allowed" => []}, {"allowed" => ["@owner"]}].map do |channel|
+        profile.write_settings("model" => "mock/model", "channels" => {"matrix" => channel})
+        check_profile.notes
+      end
+
+      note = "\"channels.matrix.allowed\" lists nobody, so Lyre answers nobody there"
+
+      assert_equal([[note], [note], []], notes)
+    end
   end
 end

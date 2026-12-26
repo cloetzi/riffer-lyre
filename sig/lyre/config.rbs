@@ -21,6 +21,13 @@ class Lyre::Config
     ) -> instance
   end
 
+  class Channel < Data
+    attr_reader name: String
+    attr_reader allowed: Array[String]
+
+    def self.new: (name: String, allowed: Array[String]) -> instance
+  end
+
   class Episodes < Data
     attr_reader idle_hours: Integer | Float
     attr_reader carry_messages: Integer
@@ -76,6 +83,7 @@ class Lyre::Config
   attr_reader episodes: Episodes
   attr_reader disabled_extensions: Array[String]
   attr_reader servers: Array[Server]
+  attr_reader channels: Array[Channel]
   attr_reader providers: Array[Provider]
   attr_reader instructions: Lyre::Instructions::Loaded
   attr_reader fingerprint: String
@@ -87,6 +95,7 @@ class Lyre::Config
     episodes: Episodes,
     disabled_extensions: Array[String],
     servers: Array[Server],
+    channels: Array[Channel],
     providers: Array[Provider],
     instructions: Lyre::Instructions::Loaded,
     fingerprint: String
@@ -102,6 +111,8 @@ class Lyre::Config
 
   def self.disabled_extensions: (Hash[String, untyped] settings) -> Array[String]
 
+  def self.channels: (Hash[String, untyped] settings) -> Array[Channel]
+
   def self.resolve_servers: (Hash[String, untyped] settings, Hash[String, String] env) -> [Array[Server], Array[String]]
 
   def self.resolve_server: (String name, Hash[String, untyped] server, Hash[String, String] env) -> [Server, Array[String]]
@@ -113,6 +124,8 @@ class Lyre::Config
   def self.key_variables: (Hash[String, untyped] settings) -> Array[String]
 
   def self.provider_key_notes: (Hash[String, untyped] settings) -> Array[String]
+
+  def self.channel_notes: (Hash[String, untyped] settings) -> Array[String]
 
   def self.provider_keys: () -> Array[String]
 

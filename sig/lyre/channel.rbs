@@ -1,0 +1,26 @@
+module Lyre::Channel
+  interface _Channel
+    def start: () { (Message) -> void } -> void
+    def send_text: (String room, String text) -> void
+    def stop: () -> void
+    def close: () -> void
+  end
+
+  class Message < Data
+    attr_reader channel: String
+    attr_reader room: String
+    attr_reader sender: String
+    attr_reader text: String
+    attr_reader id: String
+    attr_reader sent_at: Time
+
+    def self.new: (
+      channel: String,
+      room: String,
+      sender: String,
+      text: String,
+      id: String,
+      sent_at: Time
+    ) -> instance
+  end
+end

@@ -352,7 +352,7 @@ describe Lyre::Actor do
     it "gives up on a turn that can't be cancelled" do
       ScriptedProvider.answer_with({content: "One."})
       stuck = blocked_output
-      with_actor(output: stuck, close_seconds: 0.2) do |actor|
+      with_actor(output: stuck, close_seconds: 0.2, cancel_seconds: 0.2) do |actor|
         actor.post("First")
         wait_until_begun
       end

@@ -8,6 +8,7 @@ module Lyre::CLI
            lyre config PROFILE_DIR
            lyre ask [--dev] PROFILE_DIR QUESTION
            lyre chat [--dev] --state DIR PROFILE_DIR
+           lyre serve [--dev] --state DIR PROFILE_DIR
   TEXT
 
   def start(arguments, input:, out:, err:, env:)
@@ -22,7 +23,14 @@ module Lyre::CLI
     when "ask"
       ask(rest, out:, err:, env:)
     when "chat"
-      chat(rest, input:, out:, err:, env:)
+      with_state_dir("chat", rest, err) do |profile, state_dir, dev|
+        Lyre::CLI::Chat.call(profile, state_dir, dev:, input:, out:, err:, env:)
+      end
+
+    when "serve"
+      with_state_dir("serve", rest, err) do |profile, state_dir, dev|
+        Lyre::CLI::Serve.call(profile, state_dir, channels: {}, dev:, out:, err:, env:)
+      end
     else
       refuse("unknown command #{command.inspect}", err)
     end
@@ -68,16 +76,15 @@ module Lyre::CLI
     Lyre::CLI::Ask.call(profile, positional.fetch(1), dev: flags.any?, out:, err:, env:)
   end
 
-  def chat(arguments, input:, out:, err:, env:)
+  def with_state_dir(command, arguments, err)
     flags, valued = arguments.partition { |argument| argument == "--dev" }
     state_dir, positional = take_state_dir(valued)
-    return refuse("chat needs --state and a folder", err) unless state_dir
+    return refuse("#{command} needs --state and a folder", err) unless state_dir
 
-    misuse = folder_misuse("chat", positional)
+    misuse = folder_misuse(command, positional)
     return refuse(misuse, err) if misuse
 
-    profile = Lyre::Profile.new(positional.fetch(0))
-    Lyre::CLI::Chat.call(profile, state_dir, dev: flags.any?, input:, out:, err:, env:)
+    yield(Lyre::Profile.new(positional.fetch(0)), state_dir, flags.any?)
   end
 
   def take_state_dir(arguments)

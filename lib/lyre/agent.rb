@@ -42,6 +42,8 @@ class Lyre::Agent
 
   def fingerprint = @config.fingerprint
 
+  def channels = @config.channels
+
   def episodes = @config.episodes
 
   def mcp = Lyre::Extensions::Mcp.call(@servers, @config.servers)

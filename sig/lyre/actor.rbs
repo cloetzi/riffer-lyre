@@ -10,12 +10,14 @@ class Lyre::Actor
   RETRY: Regexp
   IDLE_SECONDS: Integer
   CLOSE_SECONDS: Integer
+  CANCEL_SECONDS: Integer
 
   @conversation: Lyre::Conversation
   @output: Lyre::Turn::_Output
   @log: ^(String) -> void
   @idle_seconds: Integer | Float
   @close_seconds: Integer | Float
+  @cancel_seconds: Integer | Float
   @mutex: Thread::Mutex
   @arrived: Thread::ConditionVariable
   @waiting: Array[String | Dropped]
@@ -30,7 +32,8 @@ class Lyre::Actor
     output: Lyre::Turn::_Output,
     log: ^(String) -> void,
     ?idle_seconds: Integer | Float,
-    ?close_seconds: Integer | Float
+    ?close_seconds: Integer | Float,
+    ?cancel_seconds: Integer | Float
   ) -> void
 
   def post: (String text) -> void

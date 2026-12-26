@@ -145,6 +145,9 @@ module Lyre::Config::Schema
         name_check: PROVIDER_NAME_CHECK
       ),
       "extensions" => Branch.new(children: {"disabled" => Leaf.new(check: EXTENSIONS_CHECK)}),
+      "channels" => Branch.new(
+        children: {"matrix" => Branch.new(children: {"allowed" => Leaf.new(check: STRING_ARRAY_CHECK)})}
+      ),
       "mcp" => Branch.new(
         children: {
           "servers" => Branch.new(

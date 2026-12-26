@@ -10,11 +10,13 @@ class Lyre::Conversation
   # @dynamic id
   attr_reader :id
 
-  def initialize(id:, agent:, sessions:, clock:)
+  def initialize(id:, agent:, sessions:, clock:, on_turn: -> (_messages, _stop_reason, _seconds) { })
     @id = id
     @agent = agent
     @sessions = sessions
     @clock = clock
+    @on_turn = on_turn
+    @messages = []
     @definitions = {}
     @told = []
     @down = []
@@ -22,19 +24,7 @@ class Lyre::Conversation
 
   def turn(text, output, stopped:)
     @stopped = stopped
-    prepare_episode unless @carried
-    stop_reason = attempt(text, output)
-    return stop_reason unless stop_reason == :context_window
-
-    output.notice(TOO_LONG)
-    earlier, last_turn = Lyre::History.split_last_turn(messages_in(saved))
-    if Lyre::History.tools_ran?(last_turn)
-      next_episode(earlier + last_turn)
-      return stop_reason
-    end
-
-    next_episode(earlier)
-    repeat(text, output)
+    reported { answer(text, output) }
   end
 
   def cancel
@@ -49,6 +39,34 @@ class Lyre::Conversation
   end
 
   private
+
+  def reported
+    @messages = []
+    began = @clock.call
+    # @type var stop_reason: Symbol?
+    stop_reason = :failed
+    begin
+      stop_reason = yield
+    ensure
+      @on_turn.call(@messages, stop_reason, @clock.call - began)
+    end
+  end
+
+  def answer(text, output)
+    prepare_episode unless @carried
+    stop_reason = attempt(text, output)
+    return stop_reason unless stop_reason == :context_window
+
+    output.notice(TOO_LONG)
+    earlier, last_turn = Lyre::History.split_last_turn(messages_in(saved))
+    if Lyre::History.tools_ran?(last_turn)
+      next_episode(earlier + last_turn)
+      return stop_reason
+    end
+
+    next_episode(earlier)
+    repeat(text, output)
+  end
 
   def prepare_episode
     @episode ||= @sessions.latest_episode(@id)&.id
@@ -118,7 +136,11 @@ class Lyre::Conversation
     carried = @carried
     runtime = carried ? start_episode(carried, mcp) : runtime_from(@episode, saved, mcp)
     Lyre::State::Transcript.record(runtime, @sessions, clock: @clock)
-    runtime.on_message { runtime.cancel if @stopped.call }
+    runtime.on_message do |message|
+      @messages << message
+      runtime.cancel if @stopped.call
+    end
+
     runtime
   end
 

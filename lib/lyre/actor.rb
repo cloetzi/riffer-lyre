@@ -7,13 +7,22 @@ class Lyre::Actor
   RETRY = /\A[^[:alnum:]]*retry[^[:alnum:]]*\z/i
   IDLE_SECONDS = 30 * 60
   CLOSE_SECONDS = 5
+  CANCEL_SECONDS = 5
 
-  def initialize(conversation, output:, log:, idle_seconds: IDLE_SECONDS, close_seconds: CLOSE_SECONDS)
+  def initialize(
+    conversation,
+    output:,
+    log:,
+    idle_seconds: IDLE_SECONDS,
+    close_seconds: CLOSE_SECONDS,
+    cancel_seconds: CANCEL_SECONDS
+  )
     @conversation = conversation
     @output = output
     @log = log
     @idle_seconds = idle_seconds
     @close_seconds = close_seconds
+    @cancel_seconds = cancel_seconds
     @mutex = Mutex.new
     @arrived = ConditionVariable.new
     @waiting = []
@@ -66,7 +75,7 @@ class Lyre::Actor
     return if @worker.join(@close_seconds)
 
     @mutex.synchronize { cancel_turn }
-    @worker.kill.join(@close_seconds) unless @worker.join(@close_seconds)
+    @worker.kill.join(@cancel_seconds) unless @worker.join(@cancel_seconds)
   end
 
   private

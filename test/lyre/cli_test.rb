@@ -8,7 +8,8 @@ describe Lyre::CLI do
   let(:fixtures) { File.expand_path("../fixtures/config", __dir__) }
   let(:usage) {
     "Usage: lyre check PROFILE_DIR\n       lyre config PROFILE_DIR\n       lyre ask [--dev] PROFILE_DIR QUESTION\n" \
-      "       lyre chat [--dev] --state DIR PROFILE_DIR\n"
+      "       lyre chat [--dev] --state DIR PROFILE_DIR\n" \
+      "       lyre serve [--dev] --state DIR PROFILE_DIR\n"
   }
 
   let(:folders) { [] }
@@ -212,6 +213,19 @@ describe Lyre::CLI do
       end
 
       assert_equal([0, "Mock response. \n"], [status, out])
+    end
+
+    it "prints usage and returns 2 when serve gets no profile folder" do
+      assert_equal([2, "", "lyre: serve takes one profile folder\n#{usage}"], start("serve", "--state", "state"))
+    end
+
+    it "refuses to serve a profile whose channel Lyre does not have yet" do
+      profile = mock_profile("channels" => {"matrix" => {"allowed" => ["@owner"]}})
+      result = Dir.mktmpdir do |root|
+        start("serve", "--dev", "--state", File.join(root, "state"), profile, env: {"MOCK_API_KEY" => "x"})
+      end
+
+      assert_equal([1, "", "channel \"matrix\" is not part of this version of Lyre\n"], result)
     end
   end
 end
