@@ -1,0 +1,9 @@
+{
+  "lsp": {
+    "ruby-lsp": {
+      "binary": {
+        "path": "bin/ruby-lsp"
+      }
+    }
+  }
+}

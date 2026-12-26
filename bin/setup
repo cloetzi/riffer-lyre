@@ -3,5 +3,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 bundle install
+BUNDLE_GEMFILE=Gemfile.lsp bundle install
 bundle exec rake setup
 bin/rubyfmt --help >/dev/null
