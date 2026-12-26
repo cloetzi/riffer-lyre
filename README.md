@@ -64,7 +64,7 @@ The command needs no network and no secrets, so it can run in CI on every pull r
 lyre config profiles/example
 ```
 
-This prints one line per setting, sorted by name, with its value and the file it came from. The last line is a fingerprint, which changes when a setting does:
+This prints one line per setting, sorted by name, with its value and the file it came from. The last line is a fingerprint of the merged settings, `AGENTS.md`, and the name, front matter and text of each skill. It changes when any of them does, but not with the order of the settings or the value of a secret:
 
 ```
 mcp.servers.calendar.auth.key               ["CALENDAR_KEY"]                    example/.riffer/settings.json  CALENDAR_KEY is set
@@ -77,7 +77,7 @@ mcp.servers.notes.tools.allow               ["search_*","read_*"]               
 mcp.servers.notes.url                       "https://notes.example.org/mcp"     _shared/settings.json
 model                                       "anthropic/claude-sonnet-5-6"       example/.riffer/settings.json
 reasoning                                   "medium"                            _shared/settings.json
-fingerprint                                 0a8d28c4ba53d001bbc1c08347feb793593e5149eec68e4d2966c6fc9d92113f
+fingerprint                                 a6ec440108a1d52f39fd111fdec12796b5cd656f93ecf87f54deb040c89ce2d4
 ```
 
 Header values and URLs print as written in the file. `lyre check` refuses a value written into a header or URL parameter whose name suggests a secret, such as `Authorization` or `password`, but it can't tell a secret in the path of a URL from a normal path, so never write one there: use a placeholder. For each `auth` entry the line names the variable Lyre would use, or says that no variable is set, but never prints a variable's value. A profile with problems gets the same messages and exit status as with `lyre check`, and unset variables don't stop the command.
@@ -88,7 +88,7 @@ Header values and URLs print as written in the file. `lyre check` refuses a valu
 lyre ask profiles/example "What is on my calendar tomorrow?"
 ```
 
-This connects to the profile's MCP servers, asks the model, prints the answer as it arrives and exits. Nothing is saved. The answer goes to the standard output. Everything else goes to the error output: the settings' fingerprint, a line for each MCP server that could not be reached, a line for each MCP tool that can't be used, and problems. The answer then does without those tools.
+This connects to the profile's MCP servers, asks the model, prints the answer as it arrives and exits. The settings, `AGENTS.md` and the skills are read once at the start, so an edit to the profile takes effect the next time Lyre starts. Nothing is saved. The answer goes to the standard output. Everything else goes to the error output: the profile's fingerprint, a line for each MCP server that could not be reached, a line for each MCP tool that can't be used, and problems. The answer then does without those tools.
 
 Lyre refuses a profile it could write to, because it could then change its own settings. Mount the profile and `_shared` read-only, or pass `--dev` to skip this check while you work on a profile:
 

@@ -1,0 +1,13 @@
+class Lyre::Skills < Riffer::Skills::Backend
+  @bodies: Hash[Riffer::Skills::Frontmatter, String]
+
+  def self.load: (String dir, String label) -> [instance, Array[String]]
+
+  def initialize: (Hash[Riffer::Skills::Frontmatter, String] bodies) -> void
+
+  def list_skills: () -> Array[Riffer::Skills::Frontmatter]
+
+  def read_skill: (String name) -> String
+
+  def texts: () -> Hash[String, Array[String]]
+end

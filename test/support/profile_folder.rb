@@ -21,8 +21,8 @@ class ProfileFolder
 
   def write_settings(settings) = write(".riffer/settings.json", JSON.generate(settings))
 
-  def write_skill(folder, name: folder, description: "Plans")
-    write("skills/#{folder}/SKILL.md", "---\nname: #{name}\ndescription: #{description}\n---\nSteps")
+  def write_skill(folder, name: folder, description: "Plans", body: "Steps")
+    write("skills/#{folder}/SKILL.md", "---\nname: #{name}\ndescription: #{description}\n---\n#{body}")
   end
 
   def delete(relative_path) = FileUtils.rm(File.join(@path, relative_path))
