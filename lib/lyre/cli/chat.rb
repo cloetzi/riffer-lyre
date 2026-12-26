@@ -11,13 +11,8 @@ module Lyre::CLI::Chat
     Lyre::State.open(state_dir, profile:) do |state|
       Lyre::Agent.open(profile, env:, clock: Lyre::CLI::Ask::CLOCK, allow_writable: dev) do |agent|
         err.puts("fingerprint #{agent.fingerprint}")
-        conversation = Lyre::Conversation.new(
-          id: CONVERSATION,
-          agent:,
-          sessions: state.sessions,
-          clock:
-        )
-        converse(conversation, input, Lyre::CLI::Terminal.new(out:, err:), err)
+        episodes = state.episodes(CONVERSATION, settings: agent.episodes, fingerprint: agent.fingerprint, clock:)
+        converse(Lyre::Conversation.new(agent:, episodes:, clock:), input, Lyre::CLI::Terminal.new(out:, err:), err)
       end
     end
 

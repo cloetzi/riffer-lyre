@@ -1,0 +1,205 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "fileutils"
+require "support/owner_prompt"
+require "support/scripted_provider"
+require "tmpdir"
+
+describe Lyre::State::Episodes do
+  let(:dir) { Dir.mktmpdir }
+  let(:sessions) { Lyre::State::Sessions.new(dir) }
+  let(:now) { [Time.new(2026, 1, 2, 3, 4, 5.678r, "+01:00")] }
+  let(:episodes) { opened }
+
+  before { ScriptedProvider.answer_with }
+
+  after do
+    ScriptedProvider.unregister
+    FileUtils.remove_entry(dir)
+  end
+
+  def opened(fingerprint: "one", carry_messages: 6)
+    settings = Lyre::Config::Episodes.new(idle_hours: 4, carry_messages:)
+    Lyre::State::Episodes.new("room", sessions:, settings:, fingerprint:, clock: -> { now.last })
+  end
+
+  def start(episodes = self.episodes())
+    runtime = Riffer::Rig::Runtime.new("scripted/model", cwd: "/profile")
+    episodes.start(runtime, episodes.carried)
+    runtime.id
+  end
+
+  def say(text, episodes = self.episodes())
+    episodes.save(Riffer::Messages::User.new(text), OwnerPrompt.build(text))
+  end
+
+  def later(hours, seconds = 0) = now << (now.last + (hours * 3600) + seconds)
+
+  def said(entries) = Lyre::State::Transcript.messages_in(entries).map { |entry| entry.message.fetch(:content) }
+
+  def saved = sessions.read(episodes.id)
+
+  it "has no episode at first" do
+    assert_equal([false, nil, nil, []], [episodes.open?, episodes.id, episodes.over, episodes.entries])
+  end
+
+  describe "#over" do
+    before do
+      start
+      say("First")
+    end
+
+    it "is nothing for an episode that is closed" do
+      episodes.close("quiet", carry: [])
+      later(5)
+
+      assert_nil(episodes.over)
+    end
+
+    it "is nothing up to the quiet hours, counted from the last message" do
+      later(4)
+      say("Second")
+      later(4)
+
+      assert_nil(episodes.over)
+    end
+
+    it "is quiet after the quiet hours, whatever Lyre noted since" do
+      later(4, 1)
+      episodes.note("I was away.")
+
+      assert_equal("quiet", episodes.over)
+    end
+
+    it "is quiet when the quiet hours passed during a restart" do
+      later(4, 1)
+
+      assert_equal("quiet", opened.over)
+    end
+
+    it "is changed when the profile is another one after a restart" do
+      assert_equal([nil, "changed"], [opened.over, opened(fingerprint: "two").over])
+    end
+  end
+
+  describe "#close" do
+    it "saves the time and the reason, and takes the messages for the next episode" do
+      start
+      say("First")
+      episodes.close("full", carry: [])
+
+      assert_equal(
+        [Lyre::State::Closing.new(reason: "full", recorded_at: "2026-01-02T02:04:05.678Z"), false, []],
+        [saved.last, episodes.open?, episodes.carried]
+      )
+    end
+  end
+
+  describe "#carry" do
+    it "replaces what the next episode starts with" do
+      start
+      say("First")
+      episodes.close("quiet", carry: episodes.entries)
+      episodes.carry([])
+
+      assert_empty(episodes.carried)
+    end
+  end
+
+  describe "#start" do
+    it "saves the session, its conversation, the episode before it and the carried messages at once" do
+      first = start
+      say("First")
+      episodes.close("quiet", carry: episodes.entries)
+      header, episode, *carried = sessions.read(start)
+
+      assert_equal(
+        [header.id, "/profile", "scripted/model", "room", first, "one", ["First"]],
+        [
+          episode.id,
+          header.cwd,
+          header.model,
+          episode.conversation,
+          episode.previous,
+          episode.fingerprint,
+          said(carried)
+        ]
+      )
+    end
+
+    it "keeps the time when a carried message was written" do
+      start
+      say("First")
+      later(5)
+      episodes.close("quiet", carry: episodes.entries)
+
+      assert_equal("2026-01-02T02:04:05.678Z", sessions.read(start).last.recorded_at)
+    end
+
+    it "loses no message when a crash cut off the start of the next episode" do
+      first = start
+      say("First")
+      episodes.close("quiet", carry: episodes.entries)
+      File.write(File.join(dir, "b.jsonl.new"), "{\"type\":\"header\",\"id\":\"b\"")
+      restarted = opened
+
+      assert_equal([false, first, ["First"]], [restarted.open?, restarted.id, said(restarted.carried)])
+    end
+
+    it "carries only as many messages as the profile says" do
+      episodes = opened(carry_messages: 1)
+      start(episodes)
+      %w[First Second].each { |text| say(text, episodes) }
+
+      assert_equal(["Second"], said(episodes.carried))
+    end
+  end
+
+  describe "#save" do
+    it "saves the message with its source and its time" do
+      start
+      say("First")
+      entry = saved.last
+
+      assert_equal(
+        [{role: "user", content: "First", source: "owner", ref: "First"}, "2026-01-02T02:04:05.678Z"],
+        [entry.message, entry.recorded_at]
+      )
+    end
+  end
+
+  describe "#note" do
+    it "saves nothing before the first episode" do
+      episodes.note("I was away.")
+
+      assert_empty(sessions.list)
+    end
+
+    it "saves the line in the open episode" do
+      start
+      episodes.note("Stopped.")
+
+      assert_equal(Lyre::State::Line.new(text: "Stopped.", recorded_at: "2026-01-02T02:04:05.678Z"), saved.last)
+    end
+
+    it "carries a line that came after the episode was closed" do
+      start
+      say("First")
+      episodes.close("full", carry: episodes.entries)
+      episodes.note("Too long.")
+
+      assert_equal([["First", "Too long."]] * 2, [said(episodes.carried), said(opened.carried)])
+    end
+  end
+
+  describe "#withdraw" do
+    it "takes the message out of the episode" do
+      start
+      %w[First Second].each { |text| say(text) }
+      episodes.withdraw("First")
+
+      assert_equal(["Second"], said(episodes.entries))
+    end
+  end
+end

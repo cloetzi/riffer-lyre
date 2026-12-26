@@ -13,6 +13,8 @@ module Lyre::State::Entries
       {type: "line", source: "lyre", **entry.to_h}
     when Lyre::State::Withdrawal
       {type: "withdrawal", **entry.to_h}
+    when Lyre::State::Closing
+      {type: "closing", **entry.to_h}
     when Riffer::Rig::Stores::MessageEntry
       {type: "message", message: entry.message, recorded_at: entry.recorded_at}
     when Riffer::Rig::Stores::ModelEntry
@@ -35,12 +37,15 @@ module Lyre::State::Entries
         id: saved.fetch(:id),
         conversation: saved.fetch(:conversation),
         previous: saved.fetch(:previous),
+        fingerprint: saved.fetch(:fingerprint),
         recorded_at:
       )
     when "line"
       Lyre::State::Line.new(text: saved.fetch(:text), recorded_at:)
     when "withdrawal"
       Lyre::State::Withdrawal.new(ref: saved.fetch(:ref), recorded_at:)
+    when "closing"
+      Lyre::State::Closing.new(reason: saved.fetch(:reason), recorded_at:)
     when "message"
       Riffer::Rig::Stores::MessageEntry.new(message: saved.fetch(:message), recorded_at:)
     when "model"
