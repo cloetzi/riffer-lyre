@@ -68,7 +68,7 @@ pub fn allowed() -> BTreeSet<OwnedUserId> {
     BTreeSet::from([owner_id().to_owned()])
 }
 
-async fn device(server: &MatrixMockServer, user: &UserId, device: &DeviceId, signed: bool) -> Client {
+pub async fn device(server: &MatrixMockServer, user: &UserId, device: &DeviceId, signed: bool) -> Client {
     let encryption = EncryptionSettings { auto_enable_cross_signing: signed, ..Default::default() };
     server
         .client_builder_for_crypto_end_to_end(user, device)
@@ -227,8 +227,13 @@ impl World {
         self.requests("/send/").await
     }
 
-    pub async fn requests(&self, part: &str) -> usize {
+    pub async fn bodies(&self, part: &str) -> Vec<String> {
         let requests = self.server.server().received_requests().await.unwrap();
-        requests.iter().filter(|request| request.url.path().contains(part)).count()
+        let matching = requests.iter().filter(|request| request.url.path().contains(part));
+        matching.map(|request| String::from_utf8_lossy(&request.body).into_owned()).collect()
+    }
+
+    pub async fn requests(&self, part: &str) -> usize {
+        self.bodies(part).await.len()
     }
 }

@@ -13,7 +13,7 @@ describe "the Matrix protocol" do
   let(:commands) { read_lines("commands") }
   let(:events) { read_lines("events") }
   let(:login) do
-    %w[password_needed signed_in verification_needed verification_failed compare verified note done]
+    %w[password_needed identity_lost signed_in verification_needed verification_failed compare verified note done]
   end
 
   let(:serve) { %w[ready message position note sent not_sent failed] }
@@ -49,13 +49,13 @@ describe "the Matrix protocol" do
   it "is what lyre login speaks" do
     profile = ProfileFolder.new
     profile.write_settings("model" => "mock/model", "channels" => {"matrix" => MatrixSettings::WRITTEN})
-    write_program(:read, "password_needed", :read, *login[1..4], :read, *login[5..])
+    write_program(:read, "password_needed", :read, "identity_lost", :read, *login[2..5], :read, *login[6..])
     out = StringIO.new
     Lyre::CLI::Login.call(
       Lyre::Profile.new(profile.path),
       File.join(folder, "state"),
       start_sidecar: Lyre::CLI::Login::START_SIDECAR,
-      input: StringIO.new("sesame\ny\n"),
+      input: StringIO.new("sesame\ny\ny\n"),
       out:,
       err: out,
       env:
@@ -63,7 +63,7 @@ describe "the Matrix protocol" do
     settings, *answers = received
 
     assert_equal(
-      [command("login"), command("password"), command("compared")],
+      [command("login"), command("password"), command("new_identity"), command("compared")],
       [settings.merge(command("login").slice("folder")), *answers],
       out.string
     )

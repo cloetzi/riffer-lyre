@@ -1,13 +1,13 @@
 use std::time::Duration;
 
-use lyre_matrix::{login, protocol::Event, sync::Sync};
+use lyre_matrix::{account, login, protocol::Event, sync::Sync};
 use matrix_sdk::{
     Client,
-    ruma::{EventId, MilliSecondsSinceUnixEpoch, event_id},
+    ruma::{EventId, MilliSecondsSinceUnixEpoch, device_id, event_id},
 };
 use matrix_sdk_test::JoinedRoomBuilder;
 
-use crate::support::{World, allowed, owner_id, the_room, verification_request};
+use crate::support::{World, allowed, device, lyre_id, owner_id, the_room, verification_request};
 use tokio::sync::mpsc;
 
 struct Login {
@@ -91,4 +91,37 @@ async fn accepts_a_verification_after_one_that_was_abandoned_before_the_start() 
         assert!(login.accepts(event_id!("$new")).await);
     })
     .await;
+}
+
+async fn password_for_a_new_identity(world: &World) {
+    let refusal = world.server.mock_upload_cross_signing_keys().expect_any_access_token().uiaa_invalid_password();
+    refusal.with_priority(1).up_to_n_times(1).mount().await;
+}
+
+#[tokio::test]
+async fn makes_a_new_identity_for_an_account_that_has_one_elsewhere() {
+    let world = World::new().await;
+    let old = world.lyre.encryption().request_user_identity(lyre_id()).await.unwrap().unwrap();
+    let restored = device(&world.server, lyre_id(), device_id!("RESTORED"), false).await;
+    world.server.mock_sync().ok_and_run(&restored, |_| {}).await;
+    password_for_a_new_identity(&world).await;
+    account::create_identity(&restored, lyre_id(), "sesame", async || Ok(true)).await.unwrap();
+    let new = restored.encryption().request_user_identity(lyre_id()).await.unwrap().unwrap();
+    let own = restored.encryption().get_own_device().await.unwrap().unwrap();
+    assert_ne!(new.master_key().get_first_key(), old.master_key().get_first_key());
+    assert!(own.is_cross_signed_by_owner());
+    assert_eq!(account::unverified(&restored, [&owner_id().to_owned()]).await.unwrap(), [owner_id()]);
+    assert!(world.bodies("/keys/device_signing/upload").await.last().unwrap().contains("sesame"));
+}
+
+#[tokio::test]
+async fn keeps_an_identity_elsewhere_when_the_owner_says_no() {
+    let world = World::new().await;
+    world.server.mock_logout().expect_any_access_token().ok().mount().await;
+    let restored = device(&world.server, lyre_id(), device_id!("RESTORED"), false).await;
+    let uploads = world.requests("/keys/device_signing/upload").await;
+    let refused = account::create_identity(&restored, lyre_id(), "sesame", async || Ok(false)).await.unwrap_err();
+    assert!(refused.to_string().starts_with("@lyre:example.org kept its encryption identity"), "{refused}");
+    assert_eq!(world.requests("/keys/device_signing/upload").await, uploads);
+    assert_eq!(world.requests("/logout").await, 1);
 }
