@@ -204,10 +204,6 @@ describe Lyre::Config do
       assert_equal([4, 6], [episodes.idle_hours, episodes.carry_messages])
     end
 
-    it "loads the disabled extensions" do
-      assert_equal(["skills"], load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).disabled_extensions)
-    end
-
     it "builds the calendar server with resolved headers and tool rules" do
       config = load_fixture("valid", env: {"CALENDAR_KEY" => "secret123"})
 
@@ -240,12 +236,8 @@ describe Lyre::Config do
       assert_equal(["anthropic/claude-sonnet-4-5", "low", 1], [config.model, config.reasoning, config.servers.size])
     end
 
-    it "loads the persona and the skills" do
-      profile.write_settings("model" => "mock/model")
-      profile.write_skill("greet")
-      instructions = Lyre::Config.load(Lyre::Profile.new(profile.path), env: {}).instructions
-
-      assert_equal(["Be kind.", ["greet"]], [instructions.persona, instructions.skills.list_skills.map(&:name)])
+    it "loads the extensions that are not disabled" do
+      assert_equal(%w[persona mcp], load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).extensions.keys)
     end
 
     it "computes a fingerprint as a SHA-256 hex digest" do
@@ -297,6 +289,13 @@ describe Lyre::Config do
       settings = {"model" => "mock/model", "extensions" => {"disabled" => ["mcp"]}}
 
       assert_equal(fingerprint_with(settings), fingerprint_with(settings.to_a.reverse.to_h))
+    end
+
+    it "keeps the fingerprint of a profile without extensions, because owners compare it across versions" do
+      assert_equal(
+        "7706d4cfd92d45a65245a6be8f1887fd204bdf7b192ef5bde2a57752c3921fd6",
+        fingerprint_with({"model" => "mock/model", "extensions" => {"disabled" => %w[mcp persona skills]}})
+      )
     end
 
     it "changes the fingerprint with a setting" do

@@ -8,9 +8,12 @@ class Lyre::Config
   Channel = Data.define(:name, :homeserver, :user, :allowed, :store_key)
   Episodes = Data.define(:idle_hours, :carry_messages)
   Provider = Data.define(:name, :url, :key, :options)
-  Written = Data.define(:settings, :sources, :instructions, :fingerprint)
+  Written = Data.define(:settings, :sources, :extensions, :fingerprint)
   CheckResult = Data.define(:problems, :variables, :notes)
 
+  # @type var no_skills: Hash[String, Array[String]]
+  no_skills = {}
+  WITHOUT_EXTENSIONS = {"persona" => nil, "skills" => no_skills}.freeze
   DEFAULT_MAX_STEPS = 50
   DEFAULT_IDLE_HOURS = 4
   DEFAULT_CARRY_MESSAGES = 6
@@ -28,35 +31,23 @@ class Lyre::Config
     problems += provider_problems
     raise Lyre::Invalid, problems if problems.any?
 
-    new(
-      model: settings.fetch("model"),
-      reasoning: settings["reasoning"],
-      max_steps: settings.fetch("max_steps", DEFAULT_MAX_STEPS),
-      episodes: episodes(settings),
-      disabled_extensions: disabled_extensions(settings),
-      servers: servers,
-      channels: channels(settings),
-      providers: providers,
-      instructions: written.instructions,
-      fingerprint: written.fingerprint,
-      env: env
-    )
+    new(written:, servers:, providers:, env:)
   end
 
   def self.read(profile)
-    merged, instructions, problems = validate(profile)
+    merged, extensions, problems = validate(profile)
     raise Lyre::Invalid, problems if problems.any?
 
     Written.new(
       settings: merged.settings,
       sources: merged.sources,
-      instructions: instructions,
-      fingerprint: fingerprint_of(merged.settings, instructions)
+      extensions: extensions,
+      fingerprint: fingerprint_of(merged.settings, extensions)
     )
   end
 
   def self.check(profile)
-    merged, _instructions, problems = validate(profile)
+    merged, _extensions, problems = validate(profile)
     return CheckResult.new(problems: problems, variables: [], notes: []) if problems.any?
 
     CheckResult.new(
@@ -66,58 +57,44 @@ class Lyre::Config
     )
   end
 
-  # @dynamic model, reasoning, max_steps, episodes, disabled_extensions
-  # @dynamic servers, channels, providers, instructions, fingerprint, env
-  attr_reader(
-    :model,
-    :reasoning,
-    :max_steps,
-    :episodes,
-    :disabled_extensions,
-    :servers,
-    :channels,
-    :providers,
-    :instructions,
-    :fingerprint,
-    :env
-  )
+  # @dynamic servers, providers, env
+  attr_reader :servers, :providers, :env
 
-  def initialize(
-    model:,
-    reasoning:,
-    max_steps:,
-    episodes:,
-    disabled_extensions:,
-    servers:,
-    channels:,
-    providers:,
-    instructions:,
-    fingerprint:,
-    env:
-  )
-    @model = model
-    @reasoning = reasoning
-    @max_steps = max_steps
-    @episodes = episodes
-    @disabled_extensions = disabled_extensions
+  def initialize(written:, servers:, providers:, env:)
+    @written = written
     @servers = servers
-    @channels = channels
     @providers = providers
-    @instructions = instructions
-    @fingerprint = fingerprint
     @env = env
     freeze
   end
 
+  def model = @written.settings.fetch("model")
+
+  def reasoning = @written.settings["reasoning"]
+
+  def max_steps = @written.settings.fetch("max_steps", DEFAULT_MAX_STEPS)
+
+  def episodes
+    episodes = @written.settings["episodes"] || {}
+    Episodes.new(
+      idle_hours: episodes.fetch("idle_hours", DEFAULT_IDLE_HOURS),
+      carry_messages: episodes.fetch("carry_messages", DEFAULT_CARRY_MESSAGES)
+    )
+  end
+
+  def channels = Lyre::Config.channels(@written.settings)
+
+  def extensions = @written.extensions
+
+  def fingerprint = @written.fingerprint
+
   def self.validate(profile)
     merged, problems = validate_settings(profile)
-    return [merged, Lyre::Instructions::NONE, problems] if problems.any?
+    return [merged, {}, problems] if problems.any?
 
-    instructions, instruction_problems = Lyre::Instructions.load(
-      profile,
-      disabled: disabled_extensions(merged.settings)
-    )
-    [merged, instructions, instruction_problems]
+    disabled = merged.settings.dig("extensions", "disabled") || []
+    extensions, extension_problems = Lyre::Extensions.load(profile, disabled:)
+    [merged, extensions, extension_problems]
   end
 
   private_class_method :validate
@@ -151,20 +128,6 @@ class Lyre::Config
 
   private_class_method :read_settings
 
-  def self.episodes(settings)
-    episodes = settings["episodes"] || {}
-    Episodes.new(
-      idle_hours: episodes.fetch("idle_hours", DEFAULT_IDLE_HOURS),
-      carry_messages: episodes.fetch("carry_messages", DEFAULT_CARRY_MESSAGES)
-    )
-  end
-
-  private_class_method :episodes
-
-  def self.disabled_extensions(settings) = settings.dig("extensions", "disabled") || []
-
-  private_class_method :disabled_extensions
-
   def self.channels(settings)
     (settings["channels"] || {}).map do |name, channel|
       Channel.new(
@@ -176,8 +139,6 @@ class Lyre::Config
       )
     end
   end
-
-  private_class_method :channels
 
   def self.resolve_servers(settings, env)
     results = (settings.dig("mcp", "servers") || {}).map { |name, server| resolve_server(name, server, env) }
@@ -278,8 +239,8 @@ class Lyre::Config
 
   private_class_method :provider_keys
 
-  def self.fingerprint_of(settings, instructions)
-    contents = {"settings" => settings, "persona" => instructions.persona, "skills" => instructions.skills.texts}
+  def self.fingerprint_of(settings, extensions)
+    contents = extensions.values.map(&:contents).reduce({"settings" => settings, **WITHOUT_EXTENSIONS}, :merge)
     Digest::SHA256.hexdigest(JSON.generate(canonicalize(contents)))
   end
 

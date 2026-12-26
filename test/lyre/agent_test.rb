@@ -149,6 +149,13 @@ describe Lyre::Agent do
       assert_includes(text_sent, "Be terse.")
     end
 
+    it "leaves out a disabled extension" do
+      write_settings("extensions" => {"disabled" => ["persona"]})
+      profile.write("AGENTS.md", "Be terse.")
+
+      refute_includes(text_sent, "Be terse.")
+    end
+
     it "gives the agent its skills" do
       write_settings
       profile.write_skill("weekly-plan", description: "Plans a week")
