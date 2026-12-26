@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
+require "uri"
+
 module Lyre::Config::Secrets
   extend self
 
-  CREDENTIAL_HEADER = /\A(?:proxy-)?authorization\z|\Acookie\z|key|token|secret/i
-  CREDENTIAL_PARAMETER = /key|token|secret/i
+  CREDENTIAL_NAME = /
+    auth(?!or)|authori[sz]|cookie|credential|key|pass|pwd|secret|session|signature|(?<![a-z])sig(?![a-z])|token
+  /ix
   PLACEHOLDER = /\$\{([^}]*)\}/
   SEPARATORS = /[ :;,"]*/
   WITHOUT_LITERAL_SECRET = /
@@ -53,7 +56,14 @@ module Lyre::Config::Secrets
 
   def credential_parameter?(url)
     query = url[/\?([^#]*)/, 1].to_s
-    query.split("&").any? { |parameter| parameter[/\A[^=]*/].to_s.match?(CREDENTIAL_PARAMETER) }
+    query.split("&").any? { |parameter| credential_parameter_name?(parameter[/\A[^=]*/].to_s) }
+  end
+
+  def credential_parameter_name?(encoded)
+    name = URI.decode_www_form_component(encoded)
+    !name.valid_encoding? || name.match?(CREDENTIAL_NAME)
+  rescue ArgumentError
+    true
   end
 
   def auth_problems(auth)
@@ -74,7 +84,7 @@ module Lyre::Config::Secrets
   end
 
   def header_problem(name, value, auth)
-    return USE_A_VARIABLE if name.match?(CREDENTIAL_HEADER) && !value.match?(WITHOUT_LITERAL_SECRET)
+    return USE_A_VARIABLE if name.match?(CREDENTIAL_NAME) && !value.match?(WITHOUT_LITERAL_SECRET)
     return unless placeholders(value).any? { |field| Array(auth[field]).empty? }
 
     "has a placeholder for which \"auth\" names no environment variable"
