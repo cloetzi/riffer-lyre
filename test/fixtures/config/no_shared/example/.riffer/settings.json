@@ -1,6 +1,7 @@
 {
   "model": "anthropic/claude-sonnet-4-5",
   "reasoning": "low",
+  "max_steps": 20,
   "mcp": {
     "servers": {
       "mail": {
