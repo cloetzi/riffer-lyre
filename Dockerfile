@@ -17,6 +17,11 @@ COPY Gemfile Gemfile.lock riffer-lyre.gemspec ./
 COPY lib/lyre/version.rb lib/lyre/
 RUN bundle install && rm -r "$(gem env gemdir)/cache" /usr/local/lib/libruby-static.a
 
+FROM rust:1.100.1-trixie@sha256:d8efef4176c256ac3b3a94cb964ce570e37906df5a818b4e8a0993a886b5932f AS sidecar
+
+COPY sidecar /sidecar
+RUN cargo build --release --locked --manifest-path /sidecar/Cargo.toml
+
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 
 ENV LANG=C.UTF-8 BUNDLE_FROZEN=1 BUNDLE_WITHOUT=development:test
@@ -25,6 +30,7 @@ RUN apt-get update \
   && rm -r /var/lib/apt/lists/* \
   && install --directory --mode=700 --owner=10001 --group=10001 /state
 COPY --from=gems /usr/local /usr/local
+COPY --from=sidecar /sidecar/target/release/lyre-matrix /usr/local/bin/
 COPY . /app
 USER 10001:10001
 ENTRYPOINT ["/app/exe/lyre"]

@@ -5,3 +5,5 @@
 !exe
 !lib
 !riffer-lyre.gemspec
+!sidecar
+sidecar/target
