@@ -25,6 +25,12 @@ describe Lyre::Mcp::ToolResult do
       assert_equal("one", respond(["text", text("one")]).content)
     end
 
+    [false, true].each do |failed|
+      it "replaces invalid UTF-8 in a text when isError is #{failed}" do
+        assert_equal([failed, "x\uFFFDy"], outcome(respond([text("x\xFFy")], isError: failed)))
+      end
+    end
+
     it "keeps a text of exactly the limit" do
       assert_equal("abcde", respond([text("abcde")], max_result: 5).content)
     end
