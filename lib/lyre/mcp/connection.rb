@@ -31,9 +31,6 @@ class Lyre::Mcp::Connection
   def reconnect
     fresh = Lyre::Mcp::Connection.new(url: @url, timeout: @timeout, headers: @headers, secrets: @secrets)
     fresh.connect
-    # The mcp gem sends the Mcp-Param headers that a tool asks for only on a connection that has listed the tools:
-    # https://github.com/modelcontextprotocol/ruby-sdk/blob/v1.15.0/lib/mcp/client/http.rb#L950
-    fresh.tools if fresh.modern?
     fresh
   end
 

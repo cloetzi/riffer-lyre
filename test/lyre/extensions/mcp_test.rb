@@ -23,15 +23,15 @@ describe Lyre::Extensions::Mcp do
 
   def connect(servers)
     connections = servers.transform_values { |server| Lyre::Mcp::Connection.new(url: server.url, timeout: 5) }
-    Lyre::Mcp::Server.connect_all(connections, clock: -> { 0.0 }).first
+    Lyre::Mcp::Server.connect_all(connections, clock: -> { 0.0 })
   end
 
   def settings(name, allow: [], ask: [], timeout: 5, max_result: 100)
     Lyre::Config::Server.new(name:, url: "http://unused", headers: {}, secrets: [], allow:, ask:, timeout:, max_result:)
   end
 
-  def tools_of(extension)
-    registrar = extension.trial({})
+  def tools_of(offer)
+    registrar = offer.extension.trial({})
 
     assert_instance_of(Riffer::Rig::Registrar, registrar)
     registrar.tools
@@ -43,9 +43,17 @@ describe Lyre::Extensions::Mcp do
 
   def offer(*tools, allow: ["*"])
     connection = Lyre::Mcp::Connection.new(url: "http://unused", timeout: 5)
-    server = Lyre::Mcp::Server.new(name: "notes", connection:, tools:, clock: -> { 0.0 })
-    extension, notices = Lyre::Extensions::Mcp.call([server], [settings("notes", allow:)])
-    [tools_of(extension).keys, notices]
+    server = Lyre::Mcp::Server.new(name: "notes", connection:, listing: listing(*tools), clock: -> { 0.0 })
+    offer = Lyre::Extensions::Mcp.call([server], [settings("notes", allow:)])
+    [tools_of(offer).keys, offer.left_out]
+  end
+
+  def listing(*tools, problem: nil) = Lyre::Mcp::Server::Listing.new(tools:, problem:)
+
+  def definitions(*tools, allow: ["*"])
+    connection = Lyre::Mcp::Connection.new(url: "http://unused", timeout: 5)
+    server = Lyre::Mcp::Server.new(name: "notes", connection:, listing: listing(*tools), clock: -> { 0.0 })
+    Lyre::Extensions::Mcp.call([server], [settings("notes", allow:)]).definitions
   end
 
   def notice(name, reason) = "MCP tool #{name} of server \"notes\" was left out: #{reason}"
@@ -113,29 +121,57 @@ describe Lyre::Extensions::Mcp do
 
     it "leaves out tools of different servers that share a name" do
       servers = connect({"a" => run_server("b__c", "d"), "a__b" => run_server("c")})
-      extension, notices = Lyre::Extensions::Mcp.call(
+      offer = Lyre::Extensions::Mcp.call(
         servers,
         [settings("a", allow: ["*"]), settings("a__b", allow: ["*"])]
       )
 
-      assert_equal([["a__d"], 2], [tools_of(extension).keys, notices.length])
+      assert_equal([["a__d"], 2], [tools_of(offer).keys, offer.left_out.length])
+    end
+
+    it "tells the problem of each server that is down" do
+      connection = Lyre::Mcp::Connection.new(url: "http://unused", timeout: 5)
+      listings = {"notes" => listing(problem: "It is down."), "calendar" => listing}
+      servers = listings.map do |name, listing|
+        Lyre::Mcp::Server.new(name:, connection:, listing:, clock: -> { 0.0 })
+      end
+
+      offer = Lyre::Extensions::Mcp.call(servers, [settings("notes"), settings("calendar")])
+
+      assert_equal({"notes" => "It is down."}, offer.down)
+    end
+
+    it "gives equal definitions for the same tools in another order" do
+      assert_equal(definitions(tool("read"), tool("write")), definitions(tool("write"), tool("read")))
+    end
+
+    it "gives equal definitions when only a tool that no rule allows is added" do
+      allow = ["read"]
+
+      assert_equal(definitions(tool("read"), allow:), definitions(tool("read"), tool("delete"), allow:))
+    end
+
+    {description: "Reads", input_schema: {"type" => "object", "required" => ["id"]}}.each do |part, value|
+      it "gives other definitions when the #{part} of a tool changes" do
+        refute_equal(definitions(tool("read")), definitions(tool("read", part => value)))
+      end
     end
 
     it "names the extension mcp" do
-      assert_equal("mcp", Lyre::Extensions::Mcp.call([], []).first.name)
+      assert_equal("mcp", Lyre::Extensions::Mcp.call([], []).extension.name)
     end
 
     it "leaves out a hidden tool, also when its name would clash" do
       servers = connect({"notes" => run_server("say.hello", "say_hello", "delete")})
-      extension, notices = Lyre::Extensions::Mcp.call(servers, [settings("notes", allow: ["say.hello"])])
+      offer = Lyre::Extensions::Mcp.call(servers, [settings("notes", allow: ["say.hello"])])
 
-      assert_equal([["notes__say_hello"], []], [tools_of(extension).keys, notices])
+      assert_equal([["notes__say_hello"], []], [tools_of(offer).keys, offer.left_out])
     end
 
     it "answers a call to a tool that asks with an error, without calling the server" do
       server = run_server("delete")
-      extension, = Lyre::Extensions::Mcp.call(connect({"notes" => server}), [settings("notes", ask: ["delete"])])
-      response = tools_of(extension)
+      offer = Lyre::Extensions::Mcp.call(connect({"notes" => server}), [settings("notes", ask: ["delete"])])
+      response = tools_of(offer)
         .fetch("notes__delete")
         .new
         .call_with_validation(context: Riffer::Agent::Context.new)
@@ -148,13 +184,13 @@ describe Lyre::Extensions::Mcp do
 
     it "calls an allowed tool on its own server" do
       servers = {"notes" => run_server("read"), "calendar" => run_server("read")}
-      extension, = Lyre::Extensions::Mcp.call(
+      offer = Lyre::Extensions::Mcp.call(
         connect(servers),
         servers.keys.map { |name|
           settings(name, allow: ["read"])
         }
       )
-      response = tools_of(extension)
+      response = tools_of(offer)
         .fetch("calendar__read")
         .new
         .call_with_validation(context: Riffer::Agent::Context.new)
@@ -165,7 +201,7 @@ describe Lyre::Extensions::Mcp do
     it "applies the time and size limits of the tool's own server" do
       servers = connect({"notes" => run_server("read"), "calendar" => run_server("read")})
       limits = [settings("calendar", allow: ["read"], timeout: 2, max_result: 4), settings("notes", allow: ["read"])]
-      tool = tools_of(Lyre::Extensions::Mcp.call(servers, limits).first).fetch("calendar__read")
+      tool = tools_of(Lyre::Extensions::Mcp.call(servers, limits)).fetch("calendar__read")
       response = tool.new.call_with_validation(context: Riffer::Agent::Context.new)
 
       assert_equal([2.0, "read\n[Cut 4 of 8 characters]"], [tool.timeout, response.content])

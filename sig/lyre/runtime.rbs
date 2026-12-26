@@ -12,6 +12,14 @@ module Lyre::Runtime
     ?snapshot: Hash[Symbol, untyped]?
   ) -> Riffer::Rig::Runtime
 
+  def self.rebuild: (
+    Riffer::Rig::Runtime runtime,
+    Lyre::Config config,
+    extensions: Array[Riffer::Rig::Extension]
+  ) -> void
+
+  def self.enabled: (Array[Riffer::Rig::Extension] extensions, Lyre::Config config) -> Array[Riffer::Rig::Extension]
+
   def self.endpoint_problems: (Hash[String, String] env) -> Array[String]
 
   def self.model_options: (String model) -> Hash[Symbol, Hash[Symbol, Symbol]]
