@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "stringio"
+require "support/chat_endpoint"
 require "support/profile_folder"
 require "support/scripted_provider"
 
@@ -11,6 +12,7 @@ describe Lyre::CLI::Ask do
   before { ScriptedProvider.answer_with({content: "Hello."}) }
 
   after do
+    Riffer::Providers::Repository.unregister("local")
     ScriptedProvider.unregister
     profile.remove
   end
@@ -18,6 +20,11 @@ describe Lyre::CLI::Ask do
   def write_settings(servers: {})
     servers = servers.transform_values { |server| {"insecure_http" => true, **server} }
     profile.write_settings({"model" => "scripted/model", "mcp" => {"servers" => servers}})
+  end
+
+  def write_provider(url)
+    providers = {"local" => {"url" => url, "insecure_http" => true}}
+    profile.write_settings({"model" => "local/qwen", "providers" => providers})
   end
 
   def ask
@@ -82,6 +89,23 @@ describe Lyre::CLI::Ask do
       ScriptedProvider.fail_after("", Faraday::ConnectionFailed.new("no route to host"))
 
       assert_equal([1, "", "#{fingerprint}the model failed: no route to host\n"], ask)
+    end
+
+    it "prints why the profile's own provider refused the request and returns 1" do
+      endpoint = ChatEndpoint.new(ChatEndpoint.failure(404, "no model\nqwen"))
+      write_provider(endpoint.url)
+      url = "#{endpoint.url}/chat/completions"
+
+      assert_equal([1, "", "#{fingerprint}the model failed: status=404 url=#{url}: no model qwen\n"], ask)
+    ensure
+      endpoint.stop
+    end
+
+    it "names the address of a provider that could not be reached and returns 1" do
+      write_provider("http://127.0.0.1:9/v1")
+      failure = "the model failed: Connection error. url=http://127.0.0.1:9/v1/chat/completions\n"
+
+      assert_equal([1, "", "#{fingerprint}#{failure}"], ask)
     end
 
     it "returns 130 when Ctrl-C comes before the question is asked" do

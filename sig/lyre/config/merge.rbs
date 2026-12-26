@@ -5,6 +5,8 @@ end
 module Lyre::Config::Merge
   type json = Hash[String, json] | Array[json] | String | Integer | Float | bool | nil
 
+  TAKEN_WHOLE: Array[Array[String]]
+
   class Result < Data
     attr_reader settings: Hash[String, json]
     attr_reader sources: Hash[String, String]

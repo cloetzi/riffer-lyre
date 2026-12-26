@@ -57,6 +57,19 @@ describe Lyre::Config::Merge do
       )
     end
 
+    it "replaces a provider defined in both files as a whole" do
+      result = merge(
+        {"providers" => {"local" => {"url" => "https://a.example", "key" => ["KEY"]}}},
+        {"providers" => {"local" => {"url" => "https://b.example"}}}
+      )
+
+      assert_merged(
+        {"providers" => {"local" => {"url" => "https://b.example"}}},
+        {"providers.local.url" => profile_path},
+        result
+      )
+    end
+
     it "keeps the servers that only one file defines" do
       result = merge(
         {"mcp" => {"servers" => {"calendar" => {"timeout" => 1}}}},

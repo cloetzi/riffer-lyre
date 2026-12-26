@@ -3,7 +3,7 @@ module Lyre::Config::Report
 end
 
 module Lyre::Config::Report
-  AUTH_ENTRY: Regexp
+  VARIABLES_ENTRY: Regexp
 
   def lines: (Lyre::Config::Written written, env: Hash[String, String]) -> Array[String]
 

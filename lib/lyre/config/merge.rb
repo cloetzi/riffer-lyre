@@ -3,6 +3,8 @@
 module Lyre::Config::Merge
   extend self
 
+  TAKEN_WHOLE = [%w[mcp servers], %w[providers]].freeze
+
   Result = Data.define(:settings, :sources)
 
   def call(shared:, shared_path:, profile:, profile_path:)
@@ -25,7 +27,7 @@ module Lyre::Config::Merge
 
   def merge(shared, profile, parents = [])
     shared.merge(profile) do |key, shared_value, profile_value|
-      if shared_value.is_a?(Hash) && profile_value.is_a?(Hash) && parents != %w[mcp servers]
+      if shared_value.is_a?(Hash) && profile_value.is_a?(Hash) && !TAKEN_WHOLE.include?(parents)
         merge(shared_value, profile_value, [*parents, key])
       else
         profile_value
