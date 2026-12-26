@@ -1,4 +1,6 @@
 class Lyre::Profile
+  PERSONA: String
+  SKILLS: String
   SETTINGS: String
   SHARED: String
 
@@ -9,7 +11,11 @@ class Lyre::Profile
 
   def persona_path: () -> String
 
+  def persona_label: () -> String
+
   def skills_dir: () -> String
+
+  def skills_label: () -> String
 
   def settings_path: () -> String
 

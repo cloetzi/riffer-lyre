@@ -34,10 +34,14 @@ module Lyre::Config::Schema
   PLAIN_HTTP_SCHEME: Regexp
   REASONING_LEVELS: Array[String]
 
+  EXTENSIONS: Array[String]
+
   STRING_ARRAY_CHECK: ^(json) -> String?
   BOOLEAN_CHECK: ^(json) -> String?
   POSITIVE_NUMBER_CHECK: ^(json) -> String?
   POSITIVE_INTEGER_CHECK: ^(json) -> String?
+  EXTENSIONS_CHECK: ^(json) -> String?
+
   MODEL_CHECK: ^(json) -> String?
   REASONING_CHECK: ^(json) -> String?
   URL_CHECK: ^(json) -> String?

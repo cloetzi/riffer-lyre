@@ -18,10 +18,10 @@ describe Lyre::CLI do
     File.join(fixtures, name, "example")
   end
 
-  def mock_profile
+  def mock_profile(settings = {})
     folder = ProfileFolder.new
     folders << folder
-    folder.write_settings("model" => "mock/model")
+    folder.write_settings("model" => "mock/model", **settings)
     folder.path
   end
 
@@ -91,6 +91,14 @@ describe Lyre::CLI do
       profile = fixture("valid")
 
       assert_equal([0, "#{profile} is valid\n", ""], start("check", profile, env: {"CALENDAR_KEY" => "hunter2"}))
+    end
+
+    it "notes a model provider's key in a server's auth and returns 0" do
+      server = {"url" => "https://a.example", "auth" => {"key" => ["ANTHROPIC_API_KEY"]}}
+      profile = mock_profile("mcp" => {"servers" => {"calendar" => server}})
+      note = Lyre::Config.check(Lyre::Profile.new(profile)).notes.fetch(0)
+
+      assert_equal([0, "note: #{note}\n#{profile} is valid\n", ""], start("check", profile))
     end
 
     it "prints usage and returns 2 when config gets no folder" do

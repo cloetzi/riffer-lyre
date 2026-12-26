@@ -6,7 +6,7 @@ module Lyre::Runtime
   SETTING_VARIABLES = %w[RIFFER_MODEL RIFFER_REASONING].freeze
 
   def self.build(config, cwd:, extensions:, host:, env:, snapshot: nil)
-    problems = endpoint_problems(env) + disabled_problems(config, extensions)
+    problems = endpoint_problems(env)
     raise Lyre::Invalid, problems if problems.any?
 
     rig_env = Riffer::Rig::Env.new(env.except(*SETTING_VARIABLES))
@@ -44,14 +44,6 @@ module Lyre::Runtime
 
   private_class_method :endpoint_problems
 
-  def self.disabled_problems(config, extensions)
-    (config.disabled_extensions - extensions.map(&:name)).map do |name|
-      "#{config.sources.fetch("extensions.disabled")}: \"extensions.disabled\" names an unknown extension \"#{name}\""
-    end
-  end
-
-  private_class_method :disabled_problems
-
   def self.model_options(model)
     model.start_with?("anthropic/") ? {cache_control: {type: :ephemeral}} : {}
   end
@@ -60,8 +52,6 @@ module Lyre::Runtime
 
   def self.install_credentials(model, rig_env)
     provider = model.split("/").fetch(0)
-    return ["unknown model provider \"#{provider}\""] unless Riffer::Providers::Repository.find(provider)
-
     outcome = Riffer::Rig::Credentials.install(
       provider,
       host: Riffer::Rig::Hosts::Null.new,

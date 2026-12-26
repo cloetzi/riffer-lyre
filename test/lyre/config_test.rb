@@ -37,6 +37,8 @@ describe Lyre::Config do
     )
   end
 
+  def check_profile = Lyre::Config.check(Lyre::Profile.new(profile.path))
+
   def holds_a_secret(path, key)
     "#{path}: \"mcp.servers.calendar.#{key}\" holds a secret; name an environment variable in \"auth\" instead"
   end
@@ -134,7 +136,7 @@ describe Lyre::Config do
     end
 
     it "loads the disabled extensions" do
-      assert_equal(["web_search"], load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).disabled_extensions)
+      assert_equal(["skills"], load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).disabled_extensions)
     end
 
     it "builds the calendar server with resolved headers and tool rules" do
@@ -220,26 +222,6 @@ describe Lyre::Config do
   end
 
   describe ".check" do
-    it "returns no problems for a valid profile" do
-      assert_empty(Lyre::Config.check(fixture("valid")).problems)
-    end
-
-    it "returns the referenced variables for a valid profile" do
-      assert_equal(["CALENDAR_KEY"], Lyre::Config.check(fixture("valid")).variables)
-    end
-
-    it "returns the variables a url uses" do
-      assert_equal(%w[NOTES_TEAM NOTES_KEY], Lyre::Config.check(fixture("url_placeholders")).variables)
-    end
-
-    it "returns no variables when nothing uses placeholders" do
-      assert_empty(Lyre::Config.check(fixture("no_shared")).variables)
-    end
-
-    it "returns the referenced variables even when they are unset" do
-      assert_equal(%w[CALENDAR_KEY ORG_ID], Lyre::Config.check(fixture("missing_variables")).variables)
-    end
-
     it "returns the problem when the profile file is missing" do
       assert_equal(
         ["example/.riffer/settings.json: file is missing"],
@@ -261,7 +243,7 @@ describe Lyre::Config do
         File.binwrite(settings, "{\"model\": \"a/\xFF\"}")
 
         assert_equal(
-          ["example/.riffer/settings.json: invalid JSON"],
+          ["example/.riffer/settings.json: is not UTF-8 text"],
           Lyre::Config.check(Lyre::Profile.new(File.join(dir, "example"))).problems
         )
       end
@@ -271,7 +253,7 @@ describe Lyre::Config do
       Dir.mktmpdir do |dir|
         settings = File.join(dir, "é", ".riffer", "settings.json")
         FileUtils.mkdir_p(File.dirname(settings))
-        File.write(settings, "{\"model\": \"a/b\", \"clé\": 1}")
+        File.write(settings, "{\"model\": \"mock/model\", \"clé\": 1}")
 
         assert_equal(
           ["é/.riffer/settings.json: unknown key \"clé\""],
@@ -296,7 +278,7 @@ describe Lyre::Config do
 
     {".riffer" => "example/.riffer", "../_shared" => "_shared"}.each do |folder, label|
       it "returns the problem when #{label}/settings.json is a folder" do
-        profile.write_settings("model" => "a/b")
+        profile.write_settings("model" => "mock/model")
         FileUtils.rm_f(File.join(profile.path, folder, "settings.json"))
         FileUtils.mkdir_p(File.join(profile.path, folder, "settings.json"))
 
@@ -318,8 +300,88 @@ describe Lyre::Config do
       )
     end
 
+    it "returns the problem when AGENTS.md is missing" do
+      profile.write_settings("model" => "mock/model")
+      profile.delete("AGENTS.md")
+
+      assert_equal(["example/AGENTS.md: file is missing"], check_profile.problems)
+    end
+
+    it "returns the problems of AGENTS.md and the skills together" do
+      profile.write_settings("model" => "mock/model")
+      profile.delete("AGENTS.md")
+      profile.write_skill("weekly", name: "weekly-plan")
+
+      assert_equal(
+        [
+          "example/AGENTS.md: file is missing",
+          "example/skills: Skill directory 'weekly' does not match name 'weekly-plan'"
+        ],
+        check_profile.problems
+      )
+    end
+
     it "returns no variables when there are problems" do
       assert_empty(Lyre::Config.check(fixture("multiple_problems")).variables)
+    end
+
+    it "returns no problems for a valid profile" do
+      assert_empty(Lyre::Config.check(fixture("valid")).problems)
+    end
+
+    it "returns the referenced variables for a valid profile" do
+      assert_equal(["CALENDAR_KEY"], Lyre::Config.check(fixture("valid")).variables)
+    end
+
+    it "returns the variables a url uses" do
+      assert_equal(%w[NOTES_TEAM NOTES_KEY], Lyre::Config.check(fixture("url_placeholders")).variables)
+    end
+
+    it "returns no variables when nothing uses placeholders" do
+      assert_empty(Lyre::Config.check(fixture("no_shared")).variables)
+    end
+
+    it "returns the referenced variables even when they are unset" do
+      assert_equal(%w[CALENDAR_KEY ORG_ID], Lyre::Config.check(fixture("missing_variables")).variables)
+    end
+
+    it "accepts a missing AGENTS.md when the persona extension is disabled" do
+      profile.write_settings("model" => "mock/model", "extensions" => {"disabled" => ["persona"]})
+      profile.delete("AGENTS.md")
+
+      assert_empty(check_profile.problems)
+    end
+
+    it "accepts a broken skill when the skills extension is disabled" do
+      profile.write_settings("model" => "mock/model", "extensions" => {"disabled" => ["skills"]})
+      profile.write_skill("weekly", name: "weekly-plan")
+
+      assert_empty(check_profile.problems)
+    end
+
+    it "returns no notes for a valid profile" do
+      assert_empty(Lyre::Config.check(fixture("valid")).notes)
+    end
+
+    it "returns a note for each model provider's key that a server's auth lists" do
+      profile.write_settings(
+        "model" => "mock/model",
+        "mcp" => {
+          "servers" => {
+            "calendar" => {
+              "url" => "https://calendar.example/mcp",
+              "auth" => {"key" => %w[CALENDAR_KEY ANTHROPIC_API_KEY], "other" => ["OPENROUTER_API_KEY"]}
+            }
+          }
+        }
+      )
+
+      assert_equal(
+        %w[ANTHROPIC_API_KEY OPENROUTER_API_KEY].map { |key|
+          "\"auth\" of server \"calendar\" lists #{key}, so the server can get the key of a model provider"
+        },
+        check_profile.notes
+      )
     end
   end
 end
