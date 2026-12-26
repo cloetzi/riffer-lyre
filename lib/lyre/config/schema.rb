@@ -37,6 +37,7 @@ module Lyre::Config::Schema
   REASONING_LEVELS = %w[off low medium high xhigh max].freeze
 
   EXTENSIONS = %w[mcp persona skills].freeze
+  RESERVED_OPTIONS = %w[model messages tools stream stream_options].freeze
 
   STRING_ARRAY_CHECK = lambda do |value|
     value.is_a?(Array) && value.all?(String) ? nil : "must be an array of strings"
@@ -44,6 +45,13 @@ module Lyre::Config::Schema
 
   KEY_CHECK = lambda do |value|
     value == [] ? "must name at least one environment variable" : STRING_ARRAY_CHECK.call(value)
+  end
+
+  OPTIONS_CHECK = lambda do |value|
+    next "must be an object" unless value.is_a?(Hash)
+
+    reserved = value.keys & RESERVED_OPTIONS
+    "may not set what Lyre sends itself: #{reserved.map(&:inspect).join(", ")}" if reserved.any?
   end
 
   BOOLEAN_CHECK = -> (value) { [true, false].include?(value) ? nil : "must be a boolean" }
@@ -138,7 +146,8 @@ module Lyre::Config::Schema
           children: {
             "url" => Leaf.new(check: URL_CHECK, required: true),
             "insecure_http" => Leaf.new(check: BOOLEAN_CHECK),
-            "key" => Leaf.new(check: KEY_CHECK)
+            "key" => Leaf.new(check: KEY_CHECK),
+            "options" => Leaf.new(check: OPTIONS_CHECK)
           },
           cross_check: HTTP_CHECK
         ),

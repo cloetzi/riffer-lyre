@@ -7,7 +7,7 @@ class Lyre::Config
   Server = Data.define(:name, :url, :headers, :secrets, :allow, :ask, :timeout, :max_result)
   Channel = Data.define(:name, :allowed)
   Episodes = Data.define(:idle_hours, :carry_messages)
-  Provider = Data.define(:name, :url, :key)
+  Provider = Data.define(:name, :url, :key, :options)
   Written = Data.define(:settings, :sources, :instructions, :fingerprint)
   CheckResult = Data.define(:problems, :variables, :notes)
 
@@ -201,7 +201,13 @@ class Lyre::Config
     results = (settings["providers"] || {}).map do |name, provider|
       names = provider["key"]
       key, problems = Lyre::Config::Secrets.resolve_key(provider: name, names: names, env: env) if names
-      [Provider.new(name: name, url: provider.fetch("url"), key: key), problems || []]
+      resolved = Provider.new(
+        name: name,
+        url: provider.fetch("url"),
+        key: key,
+        options: provider["options"] || {}
+      )
+      [resolved, problems || []]
     end
 
     [results.map(&:first), results.flat_map(&:last)]

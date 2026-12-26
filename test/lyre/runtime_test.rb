@@ -123,14 +123,15 @@ describe Lyre::Runtime do
 
     it "runs a turn with a tool call through a provider of the profile" do
       endpoint = ChatEndpoint.new(ChatEndpoint.tool_call("clock"), ChatEndpoint.text("Noon."))
-      providers = {"local" => {"url" => endpoint.url, "insecure_http" => true}}
+      local = {"url" => endpoint.url, "insecure_http" => true, "options" => {"top_k" => 20}}
+      providers = {"local" => local}
       write_settings("model" => "local/qwen", "reasoning" => "low", "providers" => providers)
       answer = build(env: {}, extensions: [clock]).ask("Hello?").content
       bodies = endpoint.requests.map(&:body)
 
       assert_equal(
-        ["Noon.", %w[low low], {"role" => "tool", "tool_call_id" => "call_1", "content" => "12:00"}],
-        [answer, bodies.map { |body| body["reasoning_effort"] }, bodies.last.fetch("messages").last]
+        ["Noon.", [["low", 20], ["low", 20]], {"role" => "tool", "tool_call_id" => "call_1", "content" => "12:00"}],
+        [answer, bodies.map { |body| body.values_at("reasoning_effort", "top_k") }, bodies.last.fetch("messages").last]
       )
     ensure
       endpoint.stop

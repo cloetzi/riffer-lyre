@@ -205,6 +205,22 @@ describe Lyre::Config::Schema do
       )
     end
 
+    it "reports provider options that are not an object" do
+      assert_equal(
+        ["#{path}: \"providers.local.options\" must be an object"],
+        check_provider({"url" => "https://a.example", "options" => ["top_k"]}, "url", "options")
+      )
+    end
+
+    it "reports provider options that Lyre sends itself" do
+      options = {"stream" => false, "top_k" => 20, "model" => "other"}
+
+      assert_equal(
+        ["#{path}: \"providers.local.options\" may not set what Lyre sends itself: \"stream\", \"model\""],
+        check_provider({"url" => "https://a.example", "options" => options}, "url", "options")
+      )
+    end
+
     it "reports a plain http url of a provider without insecure_http" do
       assert_equal(
         ["#{path}: \"providers.local.url\" must use \"https://\" or set \"insecure_http\": true"],
@@ -226,8 +242,13 @@ describe Lyre::Config::Schema do
       )
     end
 
-    it "accepts a provider with a plain http url, insecure_http and a key" do
-      provider = {"url" => "http://a.example/v1", "insecure_http" => true, "key" => ["LOCAL_KEY"]}
+    it "accepts a provider with a plain http url, insecure_http, a key and options" do
+      provider = {
+        "url" => "http://a.example/v1",
+        "insecure_http" => true,
+        "key" => ["LOCAL_KEY"],
+        "options" => {"top_k" => 20}
+      }
 
       assert_empty(check_provider(provider, *provider.keys))
     end
