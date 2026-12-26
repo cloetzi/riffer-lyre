@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     name: ${{ matrix.name }}
 
     strategy:
@@ -43,7 +43,7 @@ jobs:
       - run: ${{ matrix.run }}
 
   sidecar:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     name: sidecar
 
     steps:
@@ -59,7 +59,7 @@ jobs:
       - run: bin/sidecar
 
   image:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     name: image
 
     steps:
