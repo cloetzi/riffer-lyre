@@ -3,18 +3,21 @@
 class FakeChannel
   WAIT_SECONDS = 10
 
-  attr_reader :events
+  attr_reader :events, :ids, :position
 
-  def initialize(name: "matrix", problem: nil)
-    @name = name
+  def initialize(problem: nil)
     @problem = problem
     @events = []
+    @ids = []
     @started = Queue.new
     @sent = Queue.new
+    @said = 0
   end
 
-  def start(broken:, &on_message)
+  def start(position:, broken:, moved:, &on_message)
+    @position = position
     @broken = broken
+    @moved = moved
     @events << :start
     raise Lyre::Invalid, [@problem] if @problem
 
@@ -26,15 +29,16 @@ class FakeChannel
 
   def wait_until_started = @started.pop(timeout: WAIT_SECONDS)
 
-  def say(text, room: "!home", sender: "@owner:example.org")
-    @on_message.call(
-      Lyre::Channel::Message.new(channel: @name, room:, sender:, text:, id: "$1", sent_at: Time.at(0))
-    )
+  def say(text, room: "!home", sender: "@owner:example.org", id: "$#{@said += 1}", sent_at: Time.now)
+    @on_message.call(Lyre::Channel::Message.new(channel: "matrix", room:, sender:, text:, id:, sent_at:))
   end
 
-  def send_text(room, text)
+  def move_to(position) = @moved.call(position)
+
+  def send_text(room, text, id:)
     raise IOError, "closed" if @events.include?(:close)
 
+    @ids << id
     @sent << [room, text]
   end
 

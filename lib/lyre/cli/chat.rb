@@ -30,24 +30,24 @@ module Lyre::CLI::Chat
   private
 
   def converse(conversation, input, output, err)
-    actor = Lyre::Actor.new(conversation, output:, log: -> (line) { err.puts(line) })
+    actor = Lyre::Actor.new(conversation, log: -> (line) { err.puts(line) })
     begin
-      ended = until_left(actor) { post_lines(actor, input) }
-      until_left(actor) { actor.finish } if ended
+      ended = until_left(actor, output) { post_lines(actor, input, output) }
+      until_left(actor, output) { actor.finish } if ended
     ensure
       actor.close
     end
   end
 
-  def until_left(actor)
+  def until_left(actor, output)
     yield
     true
   rescue Interrupt
-    retry if actor.stop
+    retry if actor.stop(output)
     false
   end
 
-  def post_lines(actor, input)
-    input.each_line(chomp: true) { |line| actor.post(line) unless line.scrub.strip.empty? }
+  def post_lines(actor, input, output)
+    input.each_line(chomp: true) { |line| actor.post(line, output) unless line.scrub.strip.empty? }
   end
 end

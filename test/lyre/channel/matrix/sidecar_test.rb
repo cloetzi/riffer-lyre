@@ -63,7 +63,8 @@ describe Lyre::Channel::Matrix::Sidecar do
             "homeserver" => "https://matrix.example.org",
             "user" => "@lyre:example.org",
             "allowed" => ["@owner:example.org"],
-            "store_key" => "store key"
+            "store_key" => "store key",
+            "position" => nil
           }
         ],
         events_of("head -n 1")

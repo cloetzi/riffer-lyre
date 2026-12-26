@@ -7,7 +7,9 @@ class Lyre::Channel::Matrix
   end
 
   def self.open(settings, folder:, env:, log:)
-    new(settings.name, log:) { Lyre::Channel::Matrix::Sidecar.start("serve", settings, folder:, env:) }
+    new(settings.name, log:) { |position|
+      Lyre::Channel::Matrix::Sidecar.start("serve", settings, folder:, env:, position:)
+    }
   end
 
   def initialize(name, log:, &start_sidecar)
@@ -22,17 +24,19 @@ class Lyre::Channel::Matrix
     @ended = nil
   end
 
-  def start(broken:, &on_message)
-    sidecar = @start_sidecar.call
+  def start(position:, broken:, moved:, &on_message)
+    sidecar = @start_sidecar.call(position)
     @sidecar = sidecar
     connected = Thread::Queue.new
-    @reader = Thread.new { read(sidecar, connected, broken, on_message) }
+    @reader = Thread.new { read(sidecar, connected, broken, moved, on_message) }
     problem = connected.pop
     raise Lyre::Invalid, [problem] if problem
   end
 
-  def send_text(room, text)
-    Lyre::Channel::Matrix::Parts.split(text).each { |part| send_part(room, part) }
+  def send_text(room, text, id:)
+    Lyre::Channel::Matrix::Parts.split(text).each_with_index { |part, number|
+      send_part(room, part, "#{id}-#{number}")
+    }
   end
 
   def show_typing(room, active)
@@ -41,7 +45,6 @@ class Lyre::Channel::Matrix
 
   def stop
     @mutex.synchronize { @receiving = false }
-    write({"command" => "stop"})
   end
 
   def close
@@ -54,7 +57,7 @@ class Lyre::Channel::Matrix
 
   def write(command) = @sidecar&.write(command)
 
-  def send_part(room, text)
+  def send_part(room, text, transaction)
     answer = Thread::Queue.new
     request = @mutex.synchronize do
       raise NotSent, @ended if @ended
@@ -64,12 +67,12 @@ class Lyre::Channel::Matrix
       @requests
     end
 
-    write({"command" => "send", "request" => request, "room" => room, "text" => text})
+    write({"command" => "send", "request" => request, "room" => room, "text" => text, "transaction" => transaction})
     problem = answer.pop
     raise NotSent, problem if problem
   end
 
-  def read(sidecar, connected, broken, on_message)
+  def read(sidecar, connected, broken, moved, on_message)
     problem = ENDED
     sidecar.each_event do |event|
       case event.fetch("event")
@@ -77,6 +80,8 @@ class Lyre::Channel::Matrix
         connected << nil
       when "message"
         receive(event, on_message)
+      when "position"
+        @mutex.synchronize { moved.call(event.fetch("position")) if @receiving }
       when "sent", "not_sent"
         take_request(event.fetch("request")) << event["problem"]
       when "note"

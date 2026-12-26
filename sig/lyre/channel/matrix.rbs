@@ -6,7 +6,7 @@ class Lyre::Channel::Matrix
 
   @name: String
   @log: ^(String) -> void
-  @start_sidecar: ^() -> Lyre::Channel::Matrix::Sidecar
+  @start_sidecar: ^(String? position) -> Lyre::Channel::Matrix::Sidecar
   @sidecar: Lyre::Channel::Matrix::Sidecar?
   @reader: Thread?
   @mutex: Thread::Mutex
@@ -23,11 +23,15 @@ class Lyre::Channel::Matrix
     log: ^(String) -> void
   ) -> Lyre::Channel::Matrix
 
-  def initialize: (String name, log: ^(String) -> void) { () -> Lyre::Channel::Matrix::Sidecar } -> void
+  def initialize: (String name, log: ^(String) -> void) { (String? position) -> Lyre::Channel::Matrix::Sidecar } -> void
 
-  def start: (broken: ^(String problem) -> void) { (Lyre::Channel::Message) -> void } -> void
+  def start: (
+    position: String?,
+    broken: ^(String problem) -> void,
+    moved: ^(String position) -> void
+  ) { (Lyre::Channel::Message) -> void } -> void
 
-  def send_text: (String room, String text) -> void
+  def send_text: (String room, String text, id: String) -> void
 
   def show_typing: (String room, bool active) -> void
 
@@ -39,12 +43,13 @@ class Lyre::Channel::Matrix
 
   def write: (Hash[String, String | Integer | bool | Array[String]] command) -> void
 
-  def send_part: (String room, String text) -> void
+  def send_part: (String room, String text, String transaction) -> void
 
   def read: (
     Lyre::Channel::Matrix::Sidecar sidecar,
     Thread::Queue[String?] connected,
     ^(String problem) -> void broken,
+    ^(String position) -> void moved,
     ^(Lyre::Channel::Message) -> void on_message
   ) -> void
 

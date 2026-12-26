@@ -8,12 +8,17 @@ describe Lyre::Channel::Matrix do
   let(:sidecar) { FakeSidecar.new({"event" => "ready"}) }
   let(:log) { [] }
   let(:broken) { Queue.new }
+  let(:moved) { Queue.new }
   let(:received) { Queue.new }
   let(:channel) { Lyre::Channel::Matrix.new("matrix", log: log.method(:<<)) { sidecar } }
 
   after { channel.close }
 
-  def start = channel.start(broken: -> (problem) { broken << problem }) { |message| received << message }
+  def start(position: nil)
+    channel.start(position:, broken: broken.method(:<<).to_proc, moved: moved.method(:<<).to_proc) do |message|
+      received << message
+    end
+  end
 
   def answer_sends(problem = nil)
     sidecar.on_write do |command|
@@ -42,7 +47,7 @@ describe Lyre::Channel::Matrix do
       assert_raises_with_message(
         Lyre::Invalid,
         "channel \"matrix\" is missing environment variables: LYRE_MATRIX_KEY"
-      ) { opened.start(broken: broken.method(:<<)) { nil } }
+      ) { opened.start(position: nil, broken: broken.method(:<<), moved: moved.method(:<<)) { nil } }
     end
   end
 
@@ -52,7 +57,7 @@ describe Lyre::Channel::Matrix do
       channel = Lyre::Channel::Matrix.new("matrix", log: log.method(:<<)) { failing }
 
       assert_raises_with_message(Lyre::Invalid, "channel matrix: no answer") do
-        channel.start(broken: broken.method(:<<)) { nil }
+        channel.start(position: nil, broken: broken.method(:<<), moved: moved.method(:<<)) { nil }
       end
     end
 
@@ -71,6 +76,26 @@ describe Lyre::Channel::Matrix do
         ),
         received.pop(timeout: 5)
       )
+    end
+
+    it "passes on the position that was reached" do
+      start
+      sidecar.report({"event" => "position", "position" => "s1"})
+
+      assert_equal("s1", moved.pop(timeout: 5))
+    end
+
+    it "starts the program at the given position" do
+      positions = []
+      channel = Lyre::Channel::Matrix.new("matrix", log: log.method(:<<)) do |position|
+        positions << position
+        sidecar
+      end
+
+      channel.start(position: "s1", broken: broken.method(:<<), moved: moved.method(:<<)) { nil }
+      channel.close
+
+      assert_equal(["s1"], positions)
     end
 
     it "logs a note" do
@@ -105,14 +130,14 @@ describe Lyre::Channel::Matrix do
       assert_raises_with_message(
         Lyre::Channel::Matrix::NotSent,
         "channel matrix: the Matrix program ended by itself"
-      ) { channel.send_text("!home", "Hello") }
+      ) { channel.send_text("!home", "Hello", id: "$1-0") }
     end
 
     it "raises when the program ends before it has answered" do
       start
       sidecar.on_write { sidecar.finish }
 
-      assert_raises(Lyre::Channel::Matrix::NotSent) { channel.send_text("!home", "Hello") }
+      assert_raises(Lyre::Channel::Matrix::NotSent) { channel.send_text("!home", "Hello", id: "$1-0") }
     end
 
     it "raises why the text was not sent" do
@@ -120,7 +145,7 @@ describe Lyre::Channel::Matrix do
       answer_sends("no such room")
 
       assert_raises_with_message(Lyre::Channel::Matrix::NotSent, "no such room") {
-        channel.send_text("!home", "Hello")
+        channel.send_text("!home", "Hello", id: "$1-0")
       }
     end
 
@@ -128,12 +153,12 @@ describe Lyre::Channel::Matrix do
       start
       answer_sends
       text = "#{"a" * 5000}\n#{"b" * 5000}"
-      channel.send_text("!home", text)
+      channel.send_text("!home", text, id: "$1-0")
       sent = Array.new(sidecar.written.size) { sidecar.written.pop }
 
       assert_equal(
-        [[1, "!home", "#{"a" * 5000}\n"], [2, "!home", "b" * 5000]],
-        sent.map { |command| command.values_at("request", "room", "text") }
+        [[1, "!home", "#{"a" * 5000}\n", "$1-0-0"], [2, "!home", "b" * 5000, "$1-0-1"]],
+        sent.map { |command| command.values_at("request", "room", "text", "transaction") }
       )
     end
   end
@@ -148,21 +173,15 @@ describe Lyre::Channel::Matrix do
   end
 
   describe "#stop" do
-    it "tells the program, so that later messages stay on the homeserver" do
-      start
-      channel.stop
-
-      assert_equal({"command" => "stop"}, sidecar.written.pop(timeout: 5))
-    end
-
-    it "keeps later messages out, but still sends" do
+    it "keeps later messages and positions out, so that they come again, but still sends" do
       start
       channel.stop
       sidecar.report(incoming("Too late"))
+      sidecar.report({"event" => "position", "position" => "s1"})
       answer_sends
-      channel.send_text("!home", "Bye")
+      channel.send_text("!home", "Bye", id: "$1-0")
 
-      assert_empty(received)
+      assert_equal([0, 0], [received.size, moved.size])
     end
   end
 
@@ -170,7 +189,7 @@ describe Lyre::Channel::Matrix do
     it "does nothing when the program did not start" do
       channel = Lyre::Channel::Matrix.new("matrix", log: log.method(:<<)) { raise Lyre::Invalid, ["no key"] }
       begin
-        channel.start(broken: broken.method(:<<)) { nil }
+        channel.start(position: nil, broken: broken.method(:<<), moved: moved.method(:<<)) { nil }
       rescue Lyre::Invalid
         nil
       end

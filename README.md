@@ -247,9 +247,17 @@ This is the long-running process that connects the channels under `channels` in 
 
 Each room is a conversation of its own, saved in the state folder and continued after a restart. Rooms are answered at the same time, the messages of one room in turn. In a room, "stop" ends the running answer and "retry" repeats a message whose answer failed.
 
+A restart loses no message, whether it was planned or a crash:
+
+- Messages that were waiting, or arrived in the meantime, are answered if they are at most 15 minutes old. For older ones Lyre sends one note that says how many it skipped.
+- An answer that was cut off doesn't run again by itself, because its tools may have done part of the work. Lyre says that it was interrupted, and "retry" runs it again.
+- An answer that may not have arrived is sent again. The homeserver shows it only once.
+
+For this, Lyre notes each message in the state folder, in `runtime/journals/`, until it is done.
+
 Lyre doesn't start with a problem in the profile, a profile it could write to (unless you pass `--dev`), a channel that can't connect, or a state folder that another Lyre uses. It opens no port. When the homeserver goes away later, Lyre keeps trying to reach it. When the Matrix program ends or the homeserver signs Lyre out, Lyre closes and returns 1, so run it under something that starts it again, such as Docker or systemd.
 
-On TERM or Ctrl-C it takes no more messages and gives running answers 20 seconds to finish. It drops the messages that were still waiting and says so in the room. Give it 35 seconds before you kill it: Docker waits only 10 by default.
+On TERM or Ctrl-C it takes no more messages and gives running answers 20 seconds to finish. The messages that were still waiting, and an answer that took longer, are dealt with after the next start, as above. Give it 35 seconds before you kill it: Docker waits only 10 by default.
 
 After each turn, one line of JSON goes to the standard output. It never holds the text of a message, a tool's arguments, a sender or a secret:
 

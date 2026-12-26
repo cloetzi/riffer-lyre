@@ -12,14 +12,16 @@ describe Lyre::Actor do
   let(:begun) { Queue.new }
   let(:go_on) { Queue.new }
 
+  before { ScriptedProvider.answer_with }
+
   after do
     ScriptedProvider.unregister
     folder.remove
   end
 
-  def with_actor(folder: self.folder(), output: self.output(), **)
+  def with_actor(folder: self.folder(), **)
     folder.open do |conversation|
-      actor = Lyre::Actor.new(conversation, output:, log: -> (line) { log << line }, **)
+      actor = Lyre::Actor.new(conversation, log: -> (line) { log << line }, **)
       begin
         yield(actor)
       ensure
@@ -74,16 +76,16 @@ describe Lyre::Actor do
       ScriptedProvider.answer_with({content: "Hello."})
       actor = with_actor(&:itself)
 
-      assert_raises_with_message(ClosedQueueError, "the conversation is closed") { actor.post("Hello?") }
+      assert_raises_with_message(ClosedQueueError, "the conversation is closed") { actor.post("Hello?", output) }
     end
 
     it "answers messages that arrive during a turn in order, as later turns" do
       answer_when_told_to_go_on("One.", "Two.", "Three.")
       with_actor do |actor|
-        actor.post("First")
+        actor.post("First", output)
         wait_until_begun
-        actor.post("Second")
-        actor.post("Third")
+        actor.post("Second", output)
+        actor.post("Third", output)
         3.times { go_on << true }
         output.take(3)
       end
@@ -94,7 +96,7 @@ describe Lyre::Actor do
     it "takes a message with bytes that are not valid text" do
       ScriptedProvider.answer_with({content: "Hello."})
       with_actor do |actor|
-        actor.post("caf\xE9")
+        actor.post("caf\xE9", output)
         output.take(1)
       end
 
@@ -105,9 +107,9 @@ describe Lyre::Actor do
       it "stops the model's answer on #{word.inspect} without passing it on" do
         answer_when_told_to_go_on("One.")
         lines = with_actor do |actor|
-          actor.post("First")
+          actor.post("First", output)
           wait_until_begun
-          actor.post(word)
+          actor.post(word, output)
           output.take(2)
         end
 
@@ -124,9 +126,9 @@ describe Lyre::Actor do
       slow = ConversationFolder.new(mcp_url: server.url)
       ScriptedProvider.answer_with({tool_calls: [{name: "server__wait", arguments: {}}]}, {content: "Too late."})
       lines = with_actor(folder: slow) do |actor|
-        actor.post("Wait")
+        actor.post("Wait", output)
         events.pop(timeout: RecordedOutput::WAIT_SECONDS)
-        actor.post("stop")
+        actor.post("stop", output)
         output.take(1)
       end
 
@@ -140,10 +142,10 @@ describe Lyre::Actor do
     it "tells no failure of a turn that was stopped" do
       ScriptedProvider.answer_with({content: "One."})
       broken = blocked_output { raise IOError, "gone" }
-      lines = with_actor(output: broken) do |actor|
-        actor.post("First")
+      lines = with_actor do |actor|
+        actor.post("First", broken)
         wait_until_begun
-        actor.post("stop")
+        actor.post("stop", broken)
         go_on << true
         broken.take(2)
       end
@@ -154,33 +156,36 @@ describe Lyre::Actor do
     it "drops the waiting messages on stop and says how many" do
       answer_when_told_to_go_on("One.")
       lines = with_actor do |actor|
-        actor.post("First")
+        actor.post("First", output)
         wait_until_begun
-        actor.post("Second")
-        actor.post("stop")
-        actor.post("Third")
-        actor.post("stop")
+        actor.post("Second", output)
+        actor.post("stop", output)
+        actor.post("Third", output)
+        actor.post("stop", output)
         output.take(2)
       end
 
-      assert_equal([[:text, "Let me see."], [:notice, "Stopped. 2 waiting messages were dropped."]], lines)
+      assert_equal(
+        [[[:text, "Let me see."], [:notice, "Stopped. 2 waiting messages were dropped."]], 5],
+        [lines, output.finished]
+      )
     end
 
     it "ignores stop when nothing is running" do
       ScriptedProvider.answer_with({content: "Hello."})
       lines = with_actor do |actor|
-        actor.post("stop")
-        actor.post("Don't stop")
+        actor.post("stop", output)
+        actor.post("Don't stop", output)
         output.take(1)
       end
 
-      assert_equal([[[:text, "Hello."]], ["Don't stop", "Hello."]], [lines, folder.said])
+      assert_equal([[[:answer, "Hello."]], ["Don't stop", "Hello."]], [lines, folder.said])
     end
 
     it "says in one line that a turn failed and logs only the error's class" do
       ScriptedProvider.fail_after("", Riffer::Error.new("overloaded:\n  First"))
       lines = with_actor do |actor|
-        actor.post("First")
+        actor.post("First", output)
         output.take(2)
       end
 
@@ -196,29 +201,41 @@ describe Lyre::Actor do
     it "repeats the failed message on retry" do
       fail_once(Riffer::Error.new("overloaded"), "One.")
       lines = with_actor do |actor|
-        actor.post("First")
-        actor.post("Retry!")
+        actor.post("First", output)
+        actor.post("Retry!", output)
         output.take(2)
       end
 
-      assert_equal([[:text, "One."], %w[First First One.]], [lines.last, folder.said])
+      assert_equal([[:answer, "One."], %w[First First One.]], [lines.last, folder.said])
     end
 
     it "passes retry on to the model when the last turn did not fail" do
       ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
       with_actor do |actor|
-        actor.post("First")
-        actor.post("retry")
+        actor.post("First", output)
+        actor.post("retry", output)
         output.take(2)
       end
 
       assert_equal(%w[First One. retry Two.], folder.said)
     end
 
+    it "repeats the failed message also when another one was answered since, but only once" do
+      fail_once(Riffer::Error.new("overloaded"), "Two.")
+      with_actor do |actor|
+        actor.post("First", output)
+        actor.post("Second", output)
+        2.times { actor.post("retry", output) }
+        output.take(6)
+      end
+
+      assert_equal(%w[First Second First retry], output.prompts)
+    end
+
     it "says why an answer is not complete" do
       ScriptedProvider.answer_with({content: "It is", finish_reason: :length})
       lines = with_actor do |actor|
-        actor.post("First")
+        actor.post("First", output)
         output.take(2)
       end
 
@@ -229,7 +246,7 @@ describe Lyre::Actor do
       ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
       broken = RecordedOutput.new
       failures = 2
-      %i[text notice].each do |name|
+      %i[text last_notice].each do |name|
         broken.define_singleton_method(name) do |line|
           failures -= 1
           raise IOError, line if failures >= 0
@@ -238,20 +255,20 @@ describe Lyre::Actor do
         end
       end
 
-      lines = with_actor(output: broken) do |actor|
-        actor.post("First")
-        actor.post("Second")
+      lines = with_actor do |actor|
+        actor.post("First", broken)
+        actor.post("Second", broken)
         broken.take(2)
       end
 
-      assert_equal([[:text, "Two."], ["conversation room: IOError"] * 2], [lines.last, log])
+      assert_equal([[:answer, "Two."], ["conversation room: IOError"] * 2], [lines.last, log])
     end
 
     it "continues the conversation after a restart in the middle of it" do
       ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
       %w[First Second].each do |message|
         with_actor do |actor|
-          actor.post(message)
+          actor.post(message, output)
           output.take(1)
         end
       end
@@ -262,11 +279,11 @@ describe Lyre::Actor do
     it "closes when idle and comes back with the next message" do
       provider = ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
       states = folder.open do |conversation|
-        actor = Lyre::Actor.new(conversation, output:, log:, idle_seconds: 0.01)
-        actor.post("First")
+        actor = Lyre::Actor.new(conversation, log:, idle_seconds: 0.01)
+        actor.post("First", output)
         output.take(1)
         sleep(0.01) while conversation.open?
-        actor.post("Second")
+        actor.post("Second", output)
         output.take(1)
         actor.close
         ConversationFolder.texts(provider.calls.last.fetch(:messages))
@@ -276,20 +293,62 @@ describe Lyre::Actor do
     end
   end
 
+  describe "#tell" do
+    it "writes the line and finishes its message" do
+      with_actor do |actor|
+        actor.tell("I was away.", output)
+        output.take(1)
+      end
+
+      assert_equal(1, output.finished)
+    end
+  end
+
+  describe "#resume" do
+    it "leaves a message unfinished whose texts can't be sent" do
+      broken = RecordedOutput.new
+      broken.define_singleton_method(:send_again) { raise IOError, "gone" }
+      with_actor { |actor| actor.resume("First", broken) }
+
+      assert_equal([0, ["conversation room: IOError"]], [broken.finished, log])
+    end
+
+    it "only sends an answer again that was complete" do
+      answered = RecordedOutput.new(answered: true)
+      with_actor { |actor| actor.resume("First", answered) }
+
+      assert_equal([[[:again]], 1], [answered.rest, answered.finished])
+    end
+
+    it "says that a turn was interrupted and runs it again on retry" do
+      ScriptedProvider.answer_with({content: "One."})
+      lines = with_actor do |actor|
+        actor.resume("First", output)
+        actor.post("retry", output)
+        output.take(3)
+      end
+
+      assert_equal(
+        [[[:again], [:notice, Lyre::Actor::INTERRUPTED], [:answer, "One."]], ["First"]],
+        [lines, output.prompts]
+      )
+    end
+  end
+
   describe "#stop" do
     it "says that there is nothing to stop" do
       ScriptedProvider.answer_with({content: "One."})
 
-      assert_equal([false, []], [with_actor(&:stop), output.rest])
+      assert_equal([false, []], [with_actor { |actor| actor.stop(output) }, output.rest])
     end
 
     it "stops the turn and drops the waiting messages, and says so once" do
       answer_when_told_to_go_on("One.")
       stopped = with_actor do |actor|
-        actor.post("First")
+        actor.post("First", output)
         wait_until_begun
-        actor.post("Second")
-        Array.new(2) { actor.stop }.tap { output.take(1) }
+        actor.post("Second", output)
+        Array.new(2) { actor.stop(output) }.tap { output.take(1) }
       end
 
       assert_equal([[true, false], [[:notice, "Stopped. 1 waiting message was dropped."]]], [stopped, output.rest])
@@ -300,12 +359,12 @@ describe Lyre::Actor do
     it "answers the waiting messages" do
       ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
       with_actor do |actor|
-        actor.post("First")
-        actor.post("Second")
+        actor.post("First", output)
+        actor.post("Second", output)
         actor.finish
       end
 
-      assert_equal([%w[First One. Second Two.], [[:text, "One."], [:text, "Two."]]], [folder.said, output.rest])
+      assert_equal([%w[First One. Second Two.], [[:answer, "One."], [:answer, "Two."]]], [folder.said, output.rest])
     end
 
     it "takes no more messages" do
@@ -314,46 +373,43 @@ describe Lyre::Actor do
       assert_raises_with_message(ClosedQueueError, "the conversation is closed") do
         with_actor do |actor|
           actor.finish
-          actor.post("First")
+          actor.post("First", output)
         end
       end
     end
   end
 
   describe "#close" do
-    it "waits for the running turn and drops the waiting messages" do
+    it "waits for the running turn and leaves the waiting messages unfinished" do
       answer_when_told_to_go_on("One.")
       with_actor do |actor|
-        actor.post("First")
+        actor.post("First", output)
         wait_until_begun
-        actor.post("Second")
+        actor.post("Second", output)
         closing = Thread.new { actor.close }
         sleep(0.01) until closing.stop?
         go_on << true
         closing.join
       end
 
-      assert_equal(
-        [[:text, "Let me see. One."], [:notice, "Closing. 1 waiting message was dropped."]],
-        output.rest
-      )
+      assert_equal([[[:answer, "Let me see. One."]], 1], [output.rest, output.finished])
     end
 
-    it "cancels a turn that takes too long, without a notice" do
+    it "cancels a turn that takes too long and leaves its message unfinished" do
       answer_when_told_to_go_on("One.")
       with_actor(close_seconds: 0.2) do |actor|
-        actor.post("First")
+        actor.post("First", output)
         wait_until_begun
       end
 
-      assert_equal([[:text, "Let me see."]], output.rest)
+      assert_equal([[[:text, "Let me see."]], 0], [output.rest, output.finished])
     end
 
     it "gives up on a turn that can't be cancelled" do
       ScriptedProvider.answer_with({content: "One."})
       stuck = blocked_output
-      with_actor(output: stuck, close_seconds: 0.2, cancel_seconds: 0.2) do |actor|
-        actor.post("First")
+      with_actor(close_seconds: 0.2, cancel_seconds: 0.2) do |actor|
+        actor.post("First", stuck)
         wait_until_begun
       end
 

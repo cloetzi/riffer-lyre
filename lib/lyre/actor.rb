@@ -1,24 +1,27 @@
 # frozen_string_literal: true
 
 class Lyre::Actor
-  Dropped = Data.define(:reason, :lost)
+  Message = Data.define(:text, :output)
+  Notice = Data.define(:line, :output)
+  Interrupted = Data.define(:prompt, :output)
+  Stopped = Data.define(:lost, :output)
 
   STOP = /\A[^[:alnum:]]*stop[^[:alnum:]]*\z/i
   RETRY = /\A[^[:alnum:]]*retry[^[:alnum:]]*\z/i
   IDLE_SECONDS = 30 * 60
   CLOSE_SECONDS = 5
   CANCEL_SECONDS = 5
+  INTERRUPTED = "I was interrupted before this answer was finished, and tools may have done part of the work. " \
+    "Send \"retry\" to run it again."
 
   def initialize(
     conversation,
-    output:,
     log:,
     idle_seconds: IDLE_SECONDS,
     close_seconds: CLOSE_SECONDS,
     cancel_seconds: CANCEL_SECONDS
   )
     @conversation = conversation
-    @output = output
     @log = log
     @idle_seconds = idle_seconds
     @close_seconds = close_seconds
@@ -29,28 +32,25 @@ class Lyre::Actor
     @running = false
     @stopped = false
     @closing = false
+    @cut = false
     @worker = Thread.new { work }
   end
 
-  def post(text)
+  def post(text, output)
     message = text.scrub
-    @mutex.synchronize do
-      raise ClosedQueueError, "the conversation is closed" if @closing
+    return add(Message.new(text: message, output:)) unless message.match?(STOP)
 
-      if message.match?(STOP)
-        drop_all if stoppable?
-      else
-        @waiting << message
-      end
-
-      @arrived.signal
-    end
+    output.done unless stop(output)
   end
 
-  def stop
+  def tell(line, output) = add(Notice.new(line:, output:))
+
+  def resume(prompt, output) = add(Interrupted.new(prompt:, output:))
+
+  def stop(output)
     @mutex.synchronize do
       stopping = stoppable?
-      drop_all if stopping
+      drop_all(output) if stopping
       @arrived.signal
       stopping
     end
@@ -68,27 +68,40 @@ class Lyre::Actor
   def close
     @mutex.synchronize do
       @closing = true
-      @waiting = [dropped("Closing.")].reject { |entry| entry.lost.zero? }
+      @waiting = @waiting.grep_v(Message)
       @arrived.signal
     end
 
     return if @worker.join(@close_seconds)
 
-    @mutex.synchronize { cancel_turn }
+    @mutex.synchronize do
+      @cut = true
+      cancel_turn
+    end
+
     @worker.kill.join(@cancel_seconds) unless @worker.join(@cancel_seconds)
   end
 
   private
 
-  def stoppable? = @waiting.any?(String) || (@running && !@stopped)
+  def add(entry)
+    @mutex.synchronize do
+      raise ClosedQueueError, "the conversation is closed" if @closing
 
-  def drop_all
-    @waiting = [dropped("Stopped.")]
-    cancel_turn
+      @waiting << entry
+      @arrived.signal
+    end
   end
 
-  def dropped(reason)
-    Dropped.new(reason:, lost: @waiting.sum { |entry| entry.is_a?(Dropped) ? entry.lost : 1 })
+  def stoppable? = @waiting.any?(Message) || (@running && !@stopped)
+
+  def drop_all(output)
+    messages = @waiting.grep(Message)
+    stops = @waiting.flat_map { |entry| entry.is_a?(Stopped) ? [entry] : [] }
+    (messages + stops).each { |entry| entry.output.done }
+    lost = stops.sum(messages.size, &:lost)
+    @waiting = [*@waiting.grep_v(Message).grep_v(Stopped), Stopped.new(lost:, output:)]
+    cancel_turn
   end
 
   def cancel_turn
@@ -98,7 +111,16 @@ class Lyre::Actor
 
   def work
     while (entry = take)
-      entry.is_a?(Dropped) ? tell_dropped(entry) : answer(entry)
+      case entry
+      when Message
+        answer(entry)
+      when Interrupted
+        recover_interrupted(entry)
+      when Stopped
+        finish_with(stopped_line(entry.lost), entry.output)
+      else
+        finish_with(entry.line, entry.output)
+      end
     end
 
   ensure
@@ -111,7 +133,7 @@ class Lyre::Actor
       @stopped = false
       wait_for_entry
       entry = @waiting.shift
-      @running = entry.is_a?(String)
+      @running = entry.is_a?(Message)
       entry
     end
   end
@@ -123,38 +145,66 @@ class Lyre::Actor
     end
   end
 
-  def answer(text)
-    failed = @failed
-    message = failed && text.match?(RETRY) ? failed : text
-    @failed = nil
+  def answer(message)
+    output = message.output
+    prompt = prompt_of(message.text)
     # @type var stop_reason: Symbol?
     stop_reason = nil
     error = failure_of {
-      @output.during_turn { stop_reason = @conversation.turn(message, @output, stopped: -> { @stopped }) }
+      output.during_turn(prompt) { stop_reason = @conversation.turn(prompt, output, stopped: -> { @stopped }) }
     }
     if error
-      recover(error, message)
+      recover(error, prompt, output)
     elsif !%i[completed cancelled].include?(stop_reason)
-      tell("The answer is not complete: #{stop_reason}")
+      write_last("The answer is not complete: #{stop_reason}", output)
     end
+
+    finish_output(output) unless @cut
   end
 
-  def recover(error, message)
+  def prompt_of(text)
+    failed = @failed
+    return text unless failed && text.match?(RETRY)
+
+    @failed = nil
+    failed
+  end
+
+  def recover(error, prompt, output)
     @conversation.close
     return if @stopped
 
-    @failed = message
-    tell("The answer failed: #{Lyre::ModelFailure.message(error)} (send \"retry\" to try again)")
+    @failed = prompt
+    write_last("The answer failed: #{Lyre::ModelFailure.message(error)} (send \"retry\" to try again)", output)
   end
 
-  def tell_dropped(dropped)
-    lost = dropped.lost
+  def recover_interrupted(entry)
+    output = entry.output
+    return if failure_of { output.send_again }
+    return finish_output(output) if output.answered?
+
+    @failed = entry.prompt
+    finish_with(INTERRUPTED, output)
+  end
+
+  def stopped_line(lost)
+    return "Stopped." if lost.zero?
+
     count = lost == 1 ? "1 waiting message was dropped." : "#{lost} waiting messages were dropped."
-    tell(lost.zero? ? dropped.reason : "#{dropped.reason} #{count}")
+    "Stopped. #{count}"
   end
 
-  def tell(line)
-    failure_of { @output.notice(line) }
+  def finish_with(line, output)
+    write_last(line, output)
+    finish_output(output)
+  end
+
+  def write_last(line, output)
+    failure_of { output.last_notice(line) }
+  end
+
+  def finish_output(output)
+    failure_of { output.done }
   end
 
   def failure_of

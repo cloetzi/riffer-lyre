@@ -1,7 +1,11 @@
 module Lyre::Channel
   interface _Channel
-    def start: (broken: ^(String problem) -> void) { (Message) -> void } -> void
-    def send_text: (String room, String text) -> void
+    def start: (
+      position: String?,
+      broken: ^(String problem) -> void,
+      moved: ^(String position) -> void
+    ) { (Message) -> void } -> void
+    def send_text: (String room, String text, id: String) -> void
     def show_typing: (String room, bool active) -> void
     def stop: () -> void
     def close: () -> void

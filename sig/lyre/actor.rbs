@@ -2,49 +2,85 @@ class Lyre::Actor
   interface _Output
     include Lyre::Turn::_Output
 
-    def during_turn: () { () -> Symbol? } -> Symbol?
+    def during_turn: (String prompt) { () -> Symbol? } -> Symbol?
+    def last_notice: (String line) -> void
+    def done: () -> void
   end
 
-  class Dropped < Data
-    attr_reader reason: String
+  interface _ResumableOutput
+    include _Output
+
+    def send_again: () -> void
+    def answered?: () -> bool
+  end
+
+  class Message < Data
+    attr_reader text: String
+    attr_reader output: _Output
+
+    def self.new: (text: String, output: _Output) -> instance
+  end
+
+  class Notice < Data
+    attr_reader line: String
+    attr_reader output: _Output
+
+    def self.new: (line: String, output: _Output) -> instance
+  end
+
+  class Interrupted < Data
+    attr_reader prompt: String?
+    attr_reader output: _ResumableOutput
+
+    def self.new: (prompt: String?, output: _ResumableOutput) -> instance
+  end
+
+  class Stopped < Data
     attr_reader lost: Integer
+    attr_reader output: _Output
 
-    def self.new: (reason: String, lost: Integer) -> instance
+    def self.new: (lost: Integer, output: _Output) -> instance
   end
+
+  type entry = Message | Notice | Interrupted | Stopped
 
   STOP: Regexp
   RETRY: Regexp
   IDLE_SECONDS: Integer
   CLOSE_SECONDS: Integer
   CANCEL_SECONDS: Integer
+  INTERRUPTED: String
 
   @conversation: Lyre::Conversation
-  @output: _Output
   @log: ^(String) -> void
   @idle_seconds: Integer | Float
   @close_seconds: Integer | Float
   @cancel_seconds: Integer | Float
   @mutex: Thread::Mutex
   @arrived: Thread::ConditionVariable
-  @waiting: Array[String | Dropped]
+  @waiting: Array[entry]
   @running: bool
   @stopped: bool
   @closing: bool
+  @cut: bool
   @failed: String?
   @worker: Thread
 
   def initialize: (
     Lyre::Conversation conversation,
-    output: _Output,
     log: ^(String) -> void,
     ?idle_seconds: Integer | Float,
     ?close_seconds: Integer | Float,
     ?cancel_seconds: Integer | Float
   ) -> void
 
-  def post: (String text) -> void
+  def post: (String text, _Output output) -> void
 
-  def stop: () -> bool
+  def tell: (String line, _Output output) -> void
+
+  def resume: (String? prompt, _ResumableOutput output) -> void
+
+  def stop: (_Output output) -> bool
 
   def finish: () -> void
 
@@ -52,27 +88,35 @@ class Lyre::Actor
 
   private
 
+  def add: (entry entry) -> void
+
   def stoppable?: () -> bool
 
-  def drop_all: () -> void
-
-  def dropped: (String reason) -> Dropped
+  def drop_all: (_Output output) -> void
 
   def cancel_turn: () -> void
 
   def work: () -> void
 
-  def take: () -> (String | Dropped | nil)
+  def take: () -> entry?
 
   def wait_for_entry: () -> void
 
-  def answer: (String text) -> void
+  def answer: (Message message) -> void
 
-  def recover: (StandardError error, String message) -> void
+  def prompt_of: (String text) -> String
 
-  def tell_dropped: (Dropped dropped) -> void
+  def recover: (StandardError error, String prompt, _Output output) -> void
 
-  def tell: (String line) -> void
+  def recover_interrupted: (Interrupted entry) -> void
+
+  def stopped_line: (Integer lost) -> String
+
+  def finish_with: (String line, _Output output) -> void
+
+  def write_last: (String line, _Output output) -> void
+
+  def finish_output: (_Output output) -> void
 
   def failure_of: () { () -> void } -> StandardError?
 end

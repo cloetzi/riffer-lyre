@@ -7,7 +7,7 @@ class Lyre::CLI::Terminal
     @line_open = false
   end
 
-  def during_turn = yield
+  def during_turn(_prompt) = yield
 
   def text(piece)
     @out.write(piece)
@@ -23,4 +23,10 @@ class Lyre::CLI::Terminal
   def notice(line)
     @err.puts(line)
   end
+
+  def end_answer = end_text
+
+  def last_notice(line) = notice(line)
+
+  def done = nil
 end

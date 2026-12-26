@@ -9,7 +9,7 @@ class Lyre::Channel::Matrix::Sidecar
   CLOSE_SECONDS = 5
   OWNER_ONLY = 0o077
 
-  def self.start(mode, settings, folder:, env:, program: PROGRAM)
+  def self.start(mode, settings, folder:, env:, position: nil, program: PROGRAM)
     store_key, problems = Lyre::Config::Secrets.resolve_key("channel", settings.name, names: settings.store_key, env:)
     raise Lyre::Invalid, problems unless store_key
 
@@ -21,7 +21,8 @@ class Lyre::Channel::Matrix::Sidecar
         "homeserver" => settings.homeserver,
         "user" => settings.user,
         "allowed" => settings.allowed,
-        "store_key" => store_key
+        "store_key" => store_key,
+        "position" => position
       }
     )
     sidecar

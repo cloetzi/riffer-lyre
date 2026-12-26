@@ -1,6 +1,6 @@
 use std::{collections::BTreeSet, path::PathBuf};
 
-use matrix_sdk::ruma::{OwnedRoomId, OwnedUserId};
+use matrix_sdk::ruma::{OwnedRoomId, OwnedTransactionId, OwnedUserId};
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 
@@ -20,6 +20,7 @@ pub struct Settings {
     pub user: OwnedUserId,
     pub allowed: BTreeSet<OwnedUserId>,
     pub store_key: String,
+    pub position: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -27,9 +28,8 @@ pub struct Settings {
 pub enum Command {
     Password { password: String },
     Compared { same: bool },
-    Send { request: u64, room: OwnedRoomId, text: String },
+    Send { request: u64, room: OwnedRoomId, text: String, transaction: OwnedTransactionId },
     Typing { room: OwnedRoomId, active: bool },
-    Stop,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -50,6 +50,7 @@ pub enum Event {
     Done,
     Ready,
     Message { room: OwnedRoomId, sender: OwnedUserId, id: String, sent_at_ms: u64, text: String },
+    Position { position: String },
     Sent { request: u64 },
     NotSent { request: u64, problem: String },
     Note { text: String },

@@ -51,6 +51,36 @@ describe Lyre::CLI::Serve do
     running.value
   end
 
+  def kill_when
+    journal = File.join(state_dir, "runtime/journals/matrix.jsonl")
+    process = fork do
+      channel = FakeChannel.new
+      yield(channel)
+      Thread.new do
+        channel.wait_until_started
+        channel.say("Hello?", id: "$1")
+      end
+
+      call(channel:)
+    end
+
+    Process.wait(process)
+    File.exist?(journal) ? File.readlines(journal).map { |line| JSON.parse(line).fetch("type") } : []
+  end
+
+  def sent_after_restart(count = 1)
+    ScriptedProvider.answer_with({content: "Hello."})
+    sent = []
+    serve do
+      channel.say("Hello?", id: "$1")
+      channel.move_to("s1")
+      yield(channel) if block_given?
+      sent = channel.take(count)
+    end
+
+    sent + channel.rest
+  end
+
   def answer_when_told_to_go_on(answer)
     begun = Queue.new
     go_on = Queue.new
@@ -192,6 +222,40 @@ describe Lyre::CLI::Serve do
           [status, channel.rest, channel.events - %i[typing typed]]
         )
       end
+    end
+
+    it "answers a message after a restart that it had not noted when it was killed" do
+      noted = kill_when do |channel|
+        channel.define_singleton_method(:say) { |*, **| Process.kill("KILL", Process.pid) }
+      end
+
+      assert_equal([[], [["!home", "Hello."]]], [noted, sent_after_restart])
+    end
+
+    it "says after a restart that it was killed during a turn, and runs it again on retry" do
+      noted = kill_when do
+        provider = Riffer::Providers::Mock.new
+        provider.define_singleton_method(:execute_stream) { |*| Process.kill("KILL", Process.pid) }
+        ScriptedProvider.register { provider }
+      end
+
+      sent = sent_after_restart(2) { |channel| channel.say("retry", id: "$retry") }
+
+      assert_equal(
+        [%w[received started], [["!home", Lyre::Actor::INTERRUPTED], ["!home", "Hello."]]],
+        [noted, sent]
+      )
+    end
+
+    it "sends the answer again with the same id when it was killed before it knew that it was sent" do
+      noted = kill_when do |channel|
+        channel.define_singleton_method(:send_text) { |*, **| Process.kill("KILL", Process.pid) }
+      end
+
+      assert_equal(
+        [%w[received started text], [["!home", "Hello."]], ["$1-0"]],
+        [noted, sent_after_restart, channel.ids]
+      )
     end
 
     it "puts back the previous signal handlers" do

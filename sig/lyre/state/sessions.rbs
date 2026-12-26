@@ -2,8 +2,6 @@ class Lyre::State::Sessions
   class Unwritable < StandardError
   end
 
-  PRIVATE: Integer
-
   @dir: String
 
   def initialize: (String dir) -> void
@@ -22,13 +20,7 @@ class Lyre::State::Sessions
 
   def path_of: (String id) -> String
 
-  def line_of: (String id, Lyre::State::Entries::entry entry) -> String
-
-  def broken_end?: (File file) -> bool
-
   def entries: (String path) -> Enumerator::Lazy[Lyre::State::Entries::entry, void]
-
-  def entry_of: (String line, Time updated) -> Lyre::State::Entries::entry?
 
   def paths: () -> Array[String]
 

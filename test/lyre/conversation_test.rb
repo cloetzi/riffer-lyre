@@ -268,9 +268,11 @@ describe Lyre::Conversation do
   describe "#turn with a callback" do
     def reports_of
       now = 0
-      output.define_singleton_method(:end_text) do
-        now += 2.5
-        super()
+      %i[end_text end_answer].each do |name|
+        output.define_singleton_method(name) do
+          now += 2.5
+          super()
+        end
       end
 
       reports = []
@@ -365,11 +367,11 @@ describe Lyre::Conversation do
         [
           [:notice, "It is down."],
           [:notice, "A tool was left out."],
-          [:text, "Hello."],
-          [:text, "Hello."],
+          [:answer, "Hello."],
+          [:answer, "Hello."],
           back,
-          [:text, "Hello."],
-          [:text, "Hello."]
+          [:answer, "Hello."],
+          [:answer, "Hello."]
         ],
         lines
       )
