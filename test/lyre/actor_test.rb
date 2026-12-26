@@ -276,6 +276,50 @@ describe Lyre::Actor do
     end
   end
 
+  describe "#stop" do
+    it "says that there is nothing to stop" do
+      ScriptedProvider.answer_with({content: "One."})
+
+      assert_equal([false, []], [with_actor(&:stop), output.rest])
+    end
+
+    it "stops the turn and drops the waiting messages, and says so once" do
+      answer_when_told_to_go_on("One.")
+      stopped = with_actor do |actor|
+        actor.post("First")
+        wait_until_begun
+        actor.post("Second")
+        Array.new(2) { actor.stop }.tap { output.take(1) }
+      end
+
+      assert_equal([[true, false], [[:notice, "Stopped. 1 waiting message was dropped."]]], [stopped, output.rest])
+    end
+  end
+
+  describe "#finish" do
+    it "answers the waiting messages" do
+      ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
+      with_actor do |actor|
+        actor.post("First")
+        actor.post("Second")
+        actor.finish
+      end
+
+      assert_equal([%w[First One. Second Two.], [[:text, "One."], [:text, "Two."]]], [folder.said, output.rest])
+    end
+
+    it "takes no more messages" do
+      ScriptedProvider.answer_with({content: "One."})
+
+      assert_raises_with_message(ClosedQueueError, "the conversation is closed") do
+        with_actor do |actor|
+          actor.finish
+          actor.post("First")
+        end
+      end
+    end
+  end
+
   describe "#close" do
     it "waits for the running turn and drops the waiting messages" do
       answer_when_told_to_go_on("One.")

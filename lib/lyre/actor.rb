@@ -28,9 +28,32 @@ class Lyre::Actor
     @mutex.synchronize do
       raise ClosedQueueError, "the conversation is closed" if @closing
 
-      message.match?(STOP) ? stop : @waiting << message
+      if message.match?(STOP)
+        drop_all if stoppable?
+      else
+        @waiting << message
+      end
+
       @arrived.signal
     end
+  end
+
+  def stop
+    @mutex.synchronize do
+      stopping = stoppable?
+      drop_all if stopping
+      @arrived.signal
+      stopping
+    end
+  end
+
+  def finish
+    @mutex.synchronize do
+      @closing = true
+      @arrived.signal
+    end
+
+    @worker.join
   end
 
   def close
@@ -48,9 +71,9 @@ class Lyre::Actor
 
   private
 
-  def stop
-    return unless @running || @waiting.any?
+  def stoppable? = @waiting.any?(String) || (@running && !@stopped)
 
+  def drop_all
     @waiting = [dropped("Stopped.")]
     cancel_turn
   end

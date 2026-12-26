@@ -7,9 +7,10 @@ module Lyre::CLI
     Usage: lyre check PROFILE_DIR
            lyre config PROFILE_DIR
            lyre ask [--dev] PROFILE_DIR QUESTION
+           lyre chat [--dev] --state DIR PROFILE_DIR
   TEXT
 
-  def start(arguments, out:, err:, env:)
+  def start(arguments, input:, out:, err:, env:)
     command, *rest = arguments
     case command
     when nil
@@ -20,6 +21,8 @@ module Lyre::CLI
       config(rest, out:, err:, env:)
     when "ask"
       ask(rest, out:, err:, env:)
+    when "chat"
+      chat(rest, input:, out:, err:, env:)
     else
       refuse("unknown command #{command.inspect}", err)
     end
@@ -63,6 +66,25 @@ module Lyre::CLI
 
     profile = Lyre::Profile.new(positional.fetch(0))
     Lyre::CLI::Ask.call(profile, positional.fetch(1), dev: flags.any?, out:, err:, env:)
+  end
+
+  def chat(arguments, input:, out:, err:, env:)
+    flags, valued = arguments.partition { |argument| argument == "--dev" }
+    state_dir, positional = take_state_dir(valued)
+    return refuse("chat needs --state and a folder", err) unless state_dir
+
+    misuse = folder_misuse("chat", positional)
+    return refuse(misuse, err) if misuse
+
+    profile = Lyre::Profile.new(positional.fetch(0))
+    Lyre::CLI::Chat.call(profile, state_dir, dev: flags.any?, input:, out:, err:, env:)
+  end
+
+  def take_state_dir(arguments)
+    option = arguments.index("--state")
+    return [nil, arguments] unless option
+
+    [arguments[option + 1], arguments.take(option) + arguments.drop(option + 2)]
   end
 
   def folder_misuse(command, arguments)
