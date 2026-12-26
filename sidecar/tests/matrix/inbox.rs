@@ -6,6 +6,7 @@ use matrix_sdk::ruma::{
     event_id,
     events::room::message::{ImageMessageEventContent, MessageType, ReplacementMetadata, RoomMessageEventContent},
     owned_event_id, owned_mxc_uri,
+    serde::Raw,
 };
 use matrix_sdk_test::event_factory::EventFactory;
 
@@ -73,6 +74,21 @@ async fn passes_on_a_message_once_its_key_arrives() {
     world.deliver_keys().await;
     world.receive_nothing().await;
     assert_eq!((world.messages(), world.inbox.settled()), (vec!["early".to_owned()], true));
+}
+
+#[tokio::test]
+async fn says_once_that_it_cannot_read_what_was_written_before_it_signed_in() {
+    let mut world = World::new().await;
+    world.room().await;
+    let mut old = Vec::new();
+    for id in [event_id!("$1"), event_id!("$2")] {
+        let sent = world.write(&world.owner, text("old"), id).await;
+        let mut event = sent.deserialize_as::<serde_json::Value>().unwrap();
+        event["origin_server_ts"] = 1000.into();
+        old.push(Raw::new(&event).unwrap().cast_unchecked());
+    }
+    world.receive(old).await;
+    assert_eq!((world.messages().len(), world.answers().await, world.inbox.settled()), (0, 3, true));
 }
 
 #[tokio::test]

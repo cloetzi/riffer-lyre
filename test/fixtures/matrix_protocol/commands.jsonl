@@ -1,6 +1,7 @@
 {"mode":"login","folder":"/state/runtime/matrix","homeserver":"https://matrix.example.org","user":"@lyre:example.org","allowed":["@owner:example.org"],"store_key":"store key","position":null}
 {"mode":"serve","folder":"/state/runtime/matrix","homeserver":"https://matrix.example.org","user":"@lyre:example.org","allowed":["@owner:example.org"],"store_key":"store key","position":"s1"}
 {"command":"password","password":"sesame"}
+{"command":"new_identity","wanted":true}
 {"command":"compared","same":true}
 {"command":"send","request":1,"room":"!home:example.org","text":"Hello","transaction":"$1-0-0"}
 {"command":"typing","room":"!home:example.org","active":true}

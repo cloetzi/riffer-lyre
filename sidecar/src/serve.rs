@@ -32,6 +32,8 @@ const TYPING_AGAIN: Duration = Duration::from_millis(3500);
 
 const NOT_TEXT: &str = "I can only read text so far, no photos, voice messages or files.";
 const KEY_MISSING: &str = "I couldn't decrypt a message of yours. Please send it again.";
+const TOO_OLD: &str = "I have signed in anew and can't read what you wrote here before that. \
+     If something in it is still open, please write it again.";
 const UNTRUSTED: &str = "I ignored a message here, because I can't be sure that you wrote it. \
      If it was you, verify the device you wrote it on in its security settings.";
 
@@ -84,7 +86,9 @@ async fn obey(client: &Client, allowed: &BTreeSet<OwnedUserId>, mut commands: Co
                 });
             }
             Command::Typing { room, active } => typing.show(client, room, active),
-            Command::Password { .. } | Command::Compared { .. } => bail!("a command belongs to \"lyre login\""),
+            Command::Password { .. } | Command::NewIdentity { .. } | Command::Compared { .. } => {
+                bail!("a command belongs to \"lyre login\"")
+            }
         }
     }
     std::future::pending().await
@@ -237,6 +241,7 @@ impl Inbox {
                 self.late.push(Late { room: room.clone(), event: event.clone(), since });
             }
             Reading::KeyMissing => self.tell_once(room, event, KEY_MISSING)?,
+            Reading::TooOld => self.tell_first(room, event, TOO_OLD),
             Reading::Untrusted => self.tell_once(room, event, UNTRUSTED)?,
         }
         Ok(())
@@ -244,10 +249,14 @@ impl Inbox {
 
     fn tell_once(&mut self, room: &Room, event: &TimelineEvent, text: &'static str) -> Result<()> {
         self.events.send(Event::Note { text: "ignored a message that Lyre could not decrypt or trust".into() })?;
+        self.tell_first(room, event, text);
+        Ok(())
+    }
+
+    fn tell_first(&mut self, room: &Room, event: &TimelineEvent, text: &'static str) {
         if self.told.insert(room.room_id().to_owned()) {
             self.tell(room, event, text);
         }
-        Ok(())
     }
 
     fn tell(&self, room: &Room, event: &TimelineEvent, text: &'static str) {

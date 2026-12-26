@@ -40,5 +40,9 @@ class Lyre::CLI::Login
 
   def ask_to_verify: (String user) -> void
 
+  def new_identity?: (String user) -> bool
+
   def same?: (Array[Hash[String, String]] emoji) -> bool
+
+  def yes?: (String question) -> bool
 end

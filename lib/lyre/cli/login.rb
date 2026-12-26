@@ -65,6 +65,8 @@ class Lyre::CLI::Login
     case event.fetch("event")
     when "password_needed"
       @sidecar.write({"command" => "password", "password" => ask_password})
+    when "identity_lost"
+      @sidecar.write({"command" => "new_identity", "wanted" => new_identity?(event.fetch("user"))})
     when "signed_in"
       @out.puts("Signed in as #{event.fetch("user")}.")
     when "verification_needed"
@@ -88,6 +90,19 @@ class Lyre::CLI::Login
     line.to_s.chomp
   end
 
+  def new_identity?(user)
+    @out.puts(
+      "#{user} already has an encryption identity, and its keys are not in the state folder.",
+      "That is expected only after the state folder was lost, or restored without its keys.",
+      "If another Lyre still uses this account, answer no, because it would stop working.",
+      "With a new identity Lyre can use the account again:",
+      "- Your chat app will warn you that the identity of #{user} changed. Accept that now, and never otherwise.",
+      "- You compare emoji once more.",
+      "- Lyre stays in its rooms, but can't read the messages from before."
+    )
+    yes?("Make a new identity?")
+  end
+
   def ask_to_verify(user)
     @out.puts(
       "In your chat app, as #{user}: start an encrypted chat with #{@channel.user},",
@@ -98,7 +113,11 @@ class Lyre::CLI::Login
   def same?(emoji)
     shown = emoji.map { |one| "#{one.fetch("symbol")} #{one.fetch("name")}" }
     @out.puts(shown.join("  "))
-    @out.print("Does your app show the same emoji in the same order? [y/N] ")
+    yes?("Does your app show the same emoji in the same order?")
+  end
+
+  def yes?(question)
+    @out.print("#{question} [y/N] ")
     @out.flush
     @input.gets.to_s.strip.match?(/\Ay(?:es)?\z/i)
   end

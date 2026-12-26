@@ -1,4 +1,5 @@
 {"event":"password_needed"}
+{"event":"identity_lost","user":"@lyre:example.org"}
 {"event":"signed_in","user":"@lyre:example.org"}
 {"event":"verification_needed","user":"@owner:example.org"}
 {"event":"compare","user":"@owner:example.org","emoji":[{"symbol":"🐶","name":"Dog"},{"symbol":"🔑","name":"Key"}]}

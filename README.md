@@ -316,7 +316,9 @@ lyre login --state /state profiles/example
 
 This asks for the password of Lyre's account, which it doesn't save. Then it waits until you verify Lyre from your own app: start an encrypted chat with Lyre's account, open its profile there and choose to verify it. Both sides show a row of emoji. Compare them and answer on both sides. From then on Lyre knows your encryption identity, and not even the homeserver can pretend to be you. Each user in `allowed` has to do this. Run the command again when you add a user, or when one of them has reset their encryption identity.
 
-The homeserver must accept a password sign-in. Lyre keeps the sign-in and its keys in the state folder, in `runtime/matrix/`. When that is lost, restore it, or use a new account: Lyre doesn't replace the encryption identity of an account.
+The homeserver must accept a password sign-in. Lyre keeps the sign-in and its keys in the state folder, in `runtime/matrix/`.
+
+When that folder is lost, run `lyre login` again. It finds that the account has an encryption identity whose keys are gone, says what a new one means and asks. With "yes" it makes a new identity, and you compare emoji again. Your app first warns you that the identity of Lyre's account changed, and Element lets you withdraw the old verification. Accept that only now: at any other time someone else may have done it. Lyre stays in its rooms and their conversations go on, but it can't read the messages from before, and says so once. With "no" nothing changes. `lyre serve` never makes a new identity.
 
 | Exit status | Meaning                                                                                 |
 | ----------- | --------------------------------------------------------------------------------------- |

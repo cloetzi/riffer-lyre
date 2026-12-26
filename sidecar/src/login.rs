@@ -30,7 +30,12 @@ pub async fn run(settings: Settings, mut commands: Commands, events: Events) -> 
     if !account::restore(&client, &settings).await? {
         events.send(Event::PasswordNeeded)?;
         let Some(Command::Password { password }) = commands.recv().await else { bail!("no password arrived") };
-        account::sign_in(&client, &settings, &password).await?;
+        account::sign_in(&client, &settings, &password, async || {
+            events.send(Event::IdentityLost { user: settings.user.clone() })?;
+            let Some(Command::NewIdentity { wanted }) = commands.recv().await else { bail!("no answer arrived") };
+            Ok(wanted)
+        })
+        .await?;
     }
     events.send(Event::SignedIn { user: settings.user.clone() })?;
 

@@ -92,6 +92,18 @@ describe Lyre::CLI::Login do
       assert_equal("sesame unseen", @sidecar.written.pop.fetch("password"))
     end
 
+    {"y\n" => true, "\n" => false}.each do |answer, wanted|
+      it "explains a new identity, and takes #{answer.inspect} as #{wanted ? "yes" : "no"}" do
+        lost = {"event" => "identity_lost", "user" => "@lyre:example.org"}
+        login(lost, {"event" => "done"}, input: StringIO.new(answer))
+
+        assert_equal(
+          [{"command" => "new_identity", "wanted" => wanted}, true],
+          [@sidecar.written.pop, out.string.include?("will warn you that the identity of @lyre:example.org changed")]
+        )
+      end
+    end
+
     {"y\n" => true, "yes\n" => true, "n\n" => false, "\n" => false, "" => false}.each do |answer, same|
       it "takes #{answer.inspect} as #{same ? "the same" : "different"} emoji" do
         emoji = [{"symbol" => "🐶", "name" => "Dog"}, {"symbol" => "🔑", "name" => "Key"}]

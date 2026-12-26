@@ -5,6 +5,7 @@ use matrix_sdk::{
     Client, ClientBuilder,
     authentication::matrix::MatrixSession,
     config::RequestConfig,
+    encryption::CrossSigningResetAuthType,
     ruma::{OwnedUserId, UserId, api::client::uiaa},
 };
 use matrix_sdk_crypto::{CollectStrategy, DecryptionSettings, TrustRequirement};
@@ -55,7 +56,12 @@ pub async fn restore(client: &Client, settings: &Settings) -> Result<bool> {
     Ok(true)
 }
 
-pub async fn sign_in(client: &Client, settings: &Settings, password: &str) -> Result<()> {
+pub async fn sign_in(
+    client: &Client,
+    settings: &Settings,
+    password: &str,
+    ask_for_new_identity: impl AsyncFnOnce() -> Result<bool>,
+) -> Result<()> {
     client
         .matrix_auth()
         .login_username(&settings.user, password)
@@ -68,7 +74,7 @@ pub async fn sign_in(client: &Client, settings: &Settings, password: &str) -> Re
     if session.meta.user_id != settings.user {
         bail!("the homeserver signed in {}, not {}", session.meta.user_id, settings.user);
     }
-    create_identity(client, &settings.user, password).await?;
+    create_identity(client, &settings.user, password, ask_for_new_identity).await?;
     write(client, SESSION, &session).await
 }
 
@@ -81,13 +87,17 @@ async fn device_id(client: &Client) -> Result<String> {
     Ok(id)
 }
 
-async fn create_identity(client: &Client, user: &UserId, password: &str) -> Result<()> {
+pub async fn create_identity(
+    client: &Client,
+    user: &UserId,
+    password: &str,
+    ask_for_new_identity: impl AsyncFnOnce() -> Result<bool>,
+) -> Result<()> {
     let encryption = client.encryption();
     if let Err(error) = encryption.bootstrap_cross_signing_if_needed(None).await {
         let challenge =
             error.as_uiaa_response().ok_or_else(|| anyhow!("creating the encryption identity failed: {error}"))?;
-        let id = uiaa::UserIdentifier::Matrix(uiaa::MatrixUserIdentifier::new(user.to_string()));
-        let mut answer = uiaa::Password::new(id, password.to_owned());
+        let mut answer = uiaa::Password::new(identifier(user), password.to_owned());
         answer.session = challenge.session.clone();
         encryption
             .bootstrap_cross_signing(Some(uiaa::AuthData::Password(answer)))
@@ -97,11 +107,29 @@ async fn create_identity(client: &Client, user: &UserId, password: &str) -> Resu
     if encryption.cross_signing_status().await.is_some_and(|status| status.is_complete()) {
         return Ok(());
     }
+    if ask_for_new_identity().await? {
+        return replace_identity(client, user, password).await.context("making a new encryption identity failed");
+    }
     let _ = client.matrix_auth().logout().await;
     bail!(
-        "{user} already has an encryption identity that this state folder has no keys for; \
+        "{user} kept its encryption identity, and this state folder has no keys for it; \
          restore the state folder it was made in, or use a new account and an empty runtime/matrix folder"
     )
+}
+
+async fn replace_identity(client: &Client, user: &UserId, password: &str) -> Result<()> {
+    let Some(reset) = client.encryption().reset_cross_signing().await? else { return Ok(()) };
+    match reset.auth_type() {
+        CrossSigningResetAuthType::Uiaa(challenge) => {
+            reset.auth(challenge.as_password_auth_data(identifier(user), password.to_owned())).await?;
+            Ok(())
+        }
+        CrossSigningResetAuthType::OAuth(_) => bail!("the homeserver does not accept the password for it"),
+    }
+}
+
+fn identifier(user: &UserId) -> uiaa::UserIdentifier {
+    uiaa::UserIdentifier::Matrix(uiaa::MatrixUserIdentifier::new(user.to_string()))
 }
 
 pub async fn unverified(client: &Client, users: impl IntoIterator<Item = &OwnedUserId>) -> Result<Vec<OwnedUserId>> {

@@ -17,6 +17,7 @@ pub enum Reading {
     Verification { sender: OwnedUserId, id: OwnedEventId },
     NotText,
     KeyMissing,
+    TooOld,
     Untrusted,
 }
 
@@ -28,13 +29,22 @@ pub async fn read(client: &Client, event: &TimelineEvent) -> Reading {
             if verified(client, &decrypted.encryption_info).await { content(message) } else { Reading::Untrusted }
         }
         (TimelineEventKind::UnableToDecrypt { utd_info, .. }, _) if utd_info.reason.is_missing_room_key() => {
-            Reading::KeyMissing
+            if before_sign_in(client, event).await {
+                Reading::TooOld
+            } else {
+                Reading::KeyMissing
+            }
         }
         (TimelineEventKind::UnableToDecrypt { .. }, _) | (TimelineEventKind::PlainText { .. }, Some(_)) => {
             Reading::Untrusted
         }
         (_, None) => Reading::Nothing,
     }
+}
+
+async fn before_sign_in(client: &Client, event: &TimelineEvent) -> bool {
+    let device = client.encryption().get_own_device().await.ok().flatten();
+    device.zip(event.timestamp()).is_some_and(|(device, sent_at)| sent_at < device.first_time_seen_ts())
 }
 
 fn message(event: &TimelineEvent) -> Option<OriginalSyncRoomMessageEvent> {
