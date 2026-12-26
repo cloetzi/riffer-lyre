@@ -12,6 +12,23 @@ describe Lyre::Daemon::RoomOutput do
     output.end_text
   end
 
+  describe "#during_turn" do
+    it "shows typing until the turn ends, however it ends" do
+      seen = []
+      begin
+        output.during_turn do
+          seen = channel.events.dup
+          raise IOError
+        end
+
+      rescue IOError
+        nil
+      end
+
+      assert_equal([[:typing], %i[typing typed]], [seen, channel.events])
+    end
+  end
+
   describe "#end_text" do
     it "sends nothing for a blank text" do
       write("", " \n")

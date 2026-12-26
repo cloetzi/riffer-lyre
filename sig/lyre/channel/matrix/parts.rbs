@@ -1,0 +1,19 @@
+module Lyre::Channel::Matrix::Parts
+  extend ::Lyre::Channel::Matrix::Parts
+end
+
+module Lyre::Channel::Matrix::Parts
+  MAX_BYTES: Integer
+  PIECE: Regexp
+  FENCE: Regexp
+
+  def split: (String text) -> Array[String]
+
+  private
+
+  def pieces: (String line) -> Array[String]
+
+  def close: (String part, String? fence) -> String
+
+  def fence_after: (String piece, String? fence) -> String?
+end

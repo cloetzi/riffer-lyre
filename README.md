@@ -2,7 +2,7 @@
 
 A personal chat agent in Ruby, built on [riffer](https://github.com/janeapp/riffer) and [riffer-rig](https://github.com/bottrall/riffer-rig).
 
-The design is still being worked out. So far you can check a profile, see where its settings come from, ask the profile one question and chat with it in the terminal, but not yet in a chat app.
+The design is still being worked out. So far you can check a profile, see where its settings come from, ask the profile one question, and chat with it in the terminal or in Matrix.
 
 ## The profile folder
 
@@ -26,7 +26,7 @@ Each entry under `mcp.servers` is a server whose tools the agent may use. The ag
 "auth": { "key": ["NOTES_KEY"] }
 ```
 
-A variable can also come from a file, as Compose and Kubernetes provide secrets: set `NOTES_KEY_FILE` to the path of a file that holds the value of `NOTES_KEY`. This works for every variable that `auth` or a provider's `key` names, and for the keys of the providers that Lyre knows, such as `ANTHROPIC_API_KEY_FILE`. A line break at the end of the file is removed. Lyre refuses to start when both variables are set, or when the file is missing or empty.
+A variable can also come from a file, as Compose and Kubernetes provide secrets: set `NOTES_KEY_FILE` to the path of a file that holds the value of `NOTES_KEY`. This works for every variable that `auth`, a provider's `key` or a channel's `store_key` names, and for the keys of the providers that Lyre knows, such as `ANTHROPIC_API_KEY_FILE`. A line break at the end of the file is removed. Lyre refuses to start when both variables are set, or when the file is missing or empty.
 
 A secret in a URL is percent-encoded. A placeholder anywhere else in a URL is refused, so the environment can't decide where data goes. When a server fails, Lyre puts `[secret]` in place of these values in the message it prints and gives the model. The servers in the example don't exist, so replace their URLs with your own.
 
@@ -72,7 +72,7 @@ Conversations only go where the settings say. Lyre refuses to start when a varia
 "episodes": { "idle_hours": 4, "carry_messages": 6 }
 ```
 
-Five commands work on a profile. From a checkout of this repository, run them as `exe/lyre`:
+Six commands work on a profile. From a checkout of this repository, run them as `exe/lyre`:
 
 | Command       | What it does                                            |
 | ------------- | ------------------------------------------------------- |
@@ -80,6 +80,7 @@ Five commands work on a profile. From a checkout of this repository, run them as
 | `lyre config` | Shows every setting and the file it comes from          |
 | `lyre ask`    | Asks the profile one question and prints the answer     |
 | `lyre chat`   | Holds a conversation in the terminal and remembers it   |
+| `lyre login`  | Signs in to Matrix once, before the first `lyre serve`  |
 | `lyre serve`  | Connects chat apps to conversations, as a daemon        |
 
 ## Check a profile
@@ -100,7 +101,7 @@ The command needs no network and no secrets, so it can run in CI on every pull r
 
 | Exit status | Meaning                                                                                                                                                                                                                                   |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0           | The profile is valid. A note on the standard output names each environment variable that a header, a URL or a provider's `key` uses but that is unset, and each `auth` entry that would let an MCP server get the key of a model provider, such as `ANTHROPIC_API_KEY`, and each channel on which nobody is allowed to write |
+| 0           | The profile is valid. A note on the standard output names each environment variable that a header, a URL, a provider's `key` or a channel's `store_key` uses but that is unset, and each `auth` entry that would let an MCP server get the key of a model provider, such as `ANTHROPIC_API_KEY`, and each channel on which nobody is allowed to write |
 | 1           | The profile has problems, one per line on the error output                                                                                                                                                                                |
 | 2           | The command was used wrongly, or the folder does not exist                                                                                                                                                                                |
 
@@ -126,7 +127,7 @@ reasoning                                   "medium"                            
 fingerprint                                 a6ec440108a1d52f39fd111fdec12796b5cd656f93ecf87f54deb040c89ce2d4
 ```
 
-Header values and URLs print as written in the file. `lyre check` refuses a value written into a header or URL parameter whose name suggests a secret, such as `Authorization` or `password`, but it can't tell a secret in the path of a URL from a normal path, so never write one there: use a placeholder. For each `auth` entry and each provider's `key` the line names the variable Lyre would use, or says that no variable is set, but never prints a variable's value. A profile with problems gets the same messages and exit status as with `lyre check`, and unset variables don't stop the command.
+Header values and URLs print as written in the file. `lyre check` refuses a value written into a header or URL parameter whose name suggests a secret, such as `Authorization` or `password`, but it can't tell a secret in the path of a URL from a normal path, so never write one there: use a placeholder. For each `auth` entry, each provider's `key` and each channel's `store_key` the line names the variable Lyre would use, or says that no variable is set, but never prints a variable's value. A profile with problems gets the same messages and exit status as with `lyre check`, and unset variables don't stop the command.
 
 ## Ask a question
 
@@ -179,23 +180,74 @@ The profile and the environment work as with `lyre ask`, and so does `--dev`. A 
 | 2           | The command was used wrongly, or the profile folder does not exist                          |
 | 130         | Ctrl-C ended Lyre before the chat started, or while it was leaving                          |
 
+## Chat in Matrix
+
+Lyre has a Matrix account of its own, which you write to from any Matrix app that can encrypt, such as Element. The settings say where it is and who may write to it:
+
+```json
+"channels": {
+  "matrix": {
+    "homeserver": "https://matrix.example.org",
+    "user": "@lyre:example.org",
+    "allowed": ["@owner:example.org"],
+    "store_key": ["LYRE_MATRIX_KEY"]
+  }
+}
+```
+
+| Setting         | Meaning                                                                                                              |
+| --------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `homeserver`    | The address of the homeserver of Lyre's account                                                                      |
+| `insecure_http` | Must be `true` for an `http://` address, because the password and the sign-in are then sent unencrypted              |
+| `user`          | Lyre's account. Use a new one, because Lyre creates the account's encryption identity                                |
+| `allowed`       | Who may write to Lyre. An empty or missing list allows nobody                                                        |
+| `store_key`     | The environment variables that can hold the key that encrypts the saved sign-in and encryption keys. Use a long random value, such as from `openssl rand -hex 32`, and keep it: without it the store can't be opened |
+
+### Install the Matrix program
+
+A small Rust program does the encryption, with the [Matrix Rust SDK](https://github.com/matrix-org/matrix-rust-sdk). Lyre starts it and looks for `lyre-matrix` on `PATH`. Building it needs [rustup](https://rustup.rs), a C compiler and CMake:
+
+```sh
+cargo build --release --locked --manifest-path sidecar/Cargo.toml
+cp sidecar/target/release/lyre-matrix ~/.local/bin/
+```
+
+### Sign in once
+
+```sh
+lyre login --state /state profiles/example
+```
+
+This asks for the password of Lyre's account, which it doesn't save. Then it waits until you verify Lyre from your own app: start an encrypted chat with Lyre's account, open its profile there and choose to verify it. Both sides show a row of emoji. Compare them and answer on both sides. From then on Lyre knows your encryption identity, and not even the homeserver can pretend to be you. Each user in `allowed` has to do this. Run the command again when you add a user, or when one of them has reset their encryption identity.
+
+The homeserver must accept a password sign-in. Lyre keeps the sign-in and its keys in the state folder, in `runtime/matrix/`. When that is lost, restore it, or use a new account: Lyre doesn't replace the encryption identity of an account.
+
+| Exit status | Meaning                                                                                 |
+| ----------- | --------------------------------------------------------------------------------------- |
+| 0           | Lyre is signed in, and everyone in `allowed` is verified                                |
+| 1           | The settings, the state folder or the sign-in has a problem, printed on the error output |
+| 2           | The command was used wrongly, or the profile folder does not exist                      |
+| 130         | Ctrl-C ended it                                                                         |
+
+### What Lyre does in a room
+
+- It joins a room only when someone in `allowed` invites it.
+- It stays only in encrypted rooms where everyone is in `allowed`. It leaves every other room and says why, because others could read the answers.
+- It reads a message only when it came from a device that its verified owner has signed. It ignores everything else, and says so once in the room. If you wrote such a message yourself, verify that device in your app.
+- It shows that it is typing while it works on an answer, and splits a long answer into several messages.
+- It reads text. To a photo, a voice message or a file it answers that it can't read them yet. It ignores edits and reactions.
+
 ## Run as a daemon
 
 ```sh
 lyre serve --state /state profiles/example
 ```
 
-This is the long-running process that connects chat channels to conversations. **No channel is built in yet**, so for now the command refuses every profile. [Matrix](https://github.com/cloetzi/riffer-lyre/issues/69) will be the first.
-
-`channels` in the settings names each channel and who may write there. Lyre ignores everyone else, and an empty or missing list allows nobody:
-
-```json
-"channels": { "matrix": { "allowed": ["@owner:example.org"] } }
-```
+This is the long-running process that connects the channels under `channels` in the settings to conversations. [Matrix](#chat-in-matrix) is the only one so far, and needs `lyre login` first.
 
 Each room is a conversation of its own, saved in the state folder and continued after a restart. Rooms are answered at the same time, the messages of one room in turn. In a room, "stop" ends the running answer and "retry" repeats a message whose answer failed.
 
-Lyre doesn't start with a problem in the profile, a profile it could write to (unless you pass `--dev`), a channel that can't connect, or a state folder that another Lyre uses. It opens no port.
+Lyre doesn't start with a problem in the profile, a profile it could write to (unless you pass `--dev`), a channel that can't connect, or a state folder that another Lyre uses. It opens no port. When the homeserver goes away later, Lyre keeps trying to reach it. When the Matrix program ends or the homeserver signs Lyre out, Lyre closes and returns 1, so run it under something that starts it again, such as Docker or systemd.
 
 On TERM or Ctrl-C it takes no more messages and gives running answers 20 seconds to finish. It drops the messages that were still waiting and says so in the room. Give it 35 seconds before you kill it: Docker waits only 10 by default.
 
@@ -210,13 +262,13 @@ After each turn, one line of JSON goes to the standard output. It never holds th
 | Exit status | Meaning                                                    |
 | ----------- | ---------------------------------------------------------- |
 | 0           | Lyre was told to stop and closed                           |
-| 1           | Lyre could not start, for the reasons on the error output  |
+| 1           | Lyre could not start, or a channel broke down, for the reason on the error output |
 | 2           | The command was used wrongly, or the folder does not exist |
 | 130         | Ctrl-C ended Lyre before it had started                    |
 
 ## Run in a container
 
-[`compose.yaml`](compose.yaml) is an example that runs `lyre serve` locked down. Lyre is a normal user there, without any capabilities, and can write only to the state volume and a small `/tmp`. The profiles are mounted read-only, no port is open, and memory and processes are limited. There is no published image yet, so Compose builds it from this checkout. The state is in a volume, which `docker compose down` keeps and `docker compose down --volumes` deletes.
+[`compose.yaml`](compose.yaml) is an example that runs `lyre serve` locked down. Lyre is a normal user there, without any capabilities, and can write only to the state volume and a small `/tmp`. The profiles are mounted read-only, no port is open, and memory and processes are limited. There is no published image yet, so Compose builds it from this checkout. It doesn't contain the [Matrix program](#install-the-matrix-program) yet. The state is in a volume, which `docker compose down` keeps and `docker compose down --volumes` deletes.
 
 1. Put your profile in `profiles/`, next to `_shared`, and its name in `command` in `compose.yaml`.
 2. Write each key that the profile needs into a file of its own:
@@ -244,7 +296,7 @@ docker compose run --rm lyre chat --state /state /profiles/example
 
 ## Development
 
-You need the Ruby in `.ruby-version`. Then, on a fresh checkout:
+You need the Ruby in `.ruby-version`, and [rustup](https://rustup.rs) for the Matrix program in `sidecar/`. Then, on a fresh checkout:
 
 ```sh
 bin/setup

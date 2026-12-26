@@ -7,6 +7,8 @@ class Lyre::CLI::Terminal
     @line_open = false
   end
 
+  def during_turn = yield
+
   def text(piece)
     @out.write(piece)
     @out.flush

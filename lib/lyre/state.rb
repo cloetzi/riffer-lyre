@@ -30,8 +30,15 @@ class Lyre::State
   attr_reader :sessions
 
   def initialize(path)
-    folders = ["", "runtime", "runtime/sessions"].map { |name| Lyre::State::Folder.create(File.join(path, name)) }
-    @sessions = Lyre::State::Sessions.new(folders.fetch(-1))
+    Lyre::State::Folder.create(path)
+    @runtime = Lyre::State::Folder.create(File.join(path, "runtime"))
+    @sessions = Lyre::State::Sessions.new(runtime_folder("sessions"))
     freeze
   end
+
+  def channel_folder(name) = runtime_folder(name)
+
+  private
+
+  def runtime_folder(name) = Lyre::State::Folder.create(File.join(@runtime, name))
 end

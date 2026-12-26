@@ -5,7 +5,7 @@ require "json"
 module Lyre::Config::Report
   extend self
 
-  VARIABLES_ENTRY = /\A(?:mcp\.servers\.[^.]+\.auth\.|providers\.[^.]+\.key\z)/
+  VARIABLES_ENTRY = /\A(?:mcp\.servers\.[^.]+\.auth\.|providers\.[^.]+\.key\z|channels\.[^.]+\.store_key\z)/
 
   def lines(written, env:)
     leaves = Lyre::Config::Merge.leaves(written.settings).sort_by(&:first)

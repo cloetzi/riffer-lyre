@@ -239,6 +239,15 @@ describe Lyre::Config::Secrets do
       )
     end
 
+    it "reports the key of a channel's store without repeating it" do
+      channel = {"store_key" => ["hunter2"]}
+
+      assert_equal(
+        ["#{path}: \"channels.matrix.store_key\" must list only environment variable names, such as CALENDAR_KEY"],
+        Lyre::Config::Secrets.check({"channels" => {"matrix" => channel}}, path)
+      )
+    end
+
     it "reports the secrets of a provider without repeating them" do
       provider = {"url" => "https://hunter2@example.com", "key" => ["hunter2"]}
 
@@ -368,7 +377,7 @@ describe Lyre::Config::Secrets do
 
   describe ".resolve_key" do
     def resolve(env)
-      Lyre::Config::Secrets.resolve_key(provider: "local", names: %w[LOCAL_KEY SHARED_KEY], env:)
+      Lyre::Config::Secrets.resolve_key("provider", "local", names: %w[LOCAL_KEY SHARED_KEY], env:)
     end
 
     it "names the provider and every variable when none is set" do

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../sidecar"
+
+if [ "${1-}" = --fix ]; then
+  cargo fmt
+else
+  cargo fmt --check
+fi
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked

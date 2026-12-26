@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/matrix_settings"
 
 describe Lyre::Config::Schema do
   let(:path) { "example/.riffer/settings.json" }
@@ -18,6 +19,11 @@ describe Lyre::Config::Schema do
     settings = {"model" => "mock/model", "mcp" => {"servers" => {name => server}}}
     sources = sources_for("model", *keys.map { |key| "mcp.servers.#{name}.#{key}" })
     check(settings, sources)
+  end
+
+  def check_matrix(changes, *keys)
+    sources = sources_for("model", *keys.map { |key| "channels.matrix.#{key}" })
+    check({"model" => "mock/model", "channels" => {"matrix" => MatrixSettings::WRITTEN.merge(changes)}}, sources)
   end
 
   def check_provider(provider, *keys, name: "local")
@@ -436,6 +442,32 @@ describe Lyre::Config::Schema do
       )
     end
 
+    {
+      "homeserver" => [
+        ["matrix.example.org", "https://a.example/path", "https://key@a.example", "https://${HOST}", 5],
+        "must be the address of a homeserver, such as \"https://matrix.example.org\""
+      ],
+      "user" => [["lyre", "@lyre", 5], "must be a Matrix user, such as \"@name:example.org\""],
+      "allowed" => [
+        ["@owner:example.org", ["@owner"]],
+        "must be an array of Matrix users, such as \"@name:example.org\""
+      ],
+      "store_key" => [[[]], "must name at least one environment variable"]
+    }.each do |key, (values, problem)|
+      it "refuses a wrong #{key} of the matrix channel" do
+        reported = values.map { |value| check_matrix({key => value}, key) }
+
+        assert_equal(values.map { ["#{path}: \"channels.matrix.#{key}\" #{problem}"] }, reported)
+      end
+    end
+
+    it "refuses a plain http homeserver without insecure_http" do
+      assert_equal(
+        ["#{path}: \"channels.matrix.homeserver\" must use \"https://\" or set \"insecure_http\": true"],
+        check_matrix({"homeserver" => "http://a.example"}, "homeserver")
+      )
+    end
+
     it "accepts well-formed settings" do
       settings = {
         "model" => "anthropic/claude-sonnet-4-5",
@@ -443,7 +475,7 @@ describe Lyre::Config::Schema do
         "max_steps" => 20,
         "episodes" => {"idle_hours" => 0.5, "carry_messages" => 0},
         "extensions" => {"disabled" => %w[mcp skills]},
-        "channels" => {"matrix" => {"allowed" => ["@owner:example.org"]}},
+        "channels" => {"matrix" => MatrixSettings::WRITTEN},
         "mcp" => {
           "servers" => {
             "calendar" => {
@@ -466,7 +498,10 @@ describe Lyre::Config::Schema do
         "episodes.idle_hours",
         "episodes.carry_messages",
         "extensions.disabled",
+        "channels.matrix.homeserver",
+        "channels.matrix.user",
         "channels.matrix.allowed",
+        "channels.matrix.store_key",
         "mcp.servers.calendar.url",
         "mcp.servers.calendar.insecure_http",
         "mcp.servers.calendar.auth.key",

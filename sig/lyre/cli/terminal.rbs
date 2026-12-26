@@ -5,6 +5,8 @@ class Lyre::CLI::Terminal
 
   def initialize: (out: IO, err: IO) -> void
 
+  def during_turn: () { () -> Symbol? } -> Symbol?
+
   def text: (String piece) -> void
 
   def end_text: () -> void

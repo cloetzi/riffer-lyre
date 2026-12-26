@@ -5,7 +5,7 @@ require "json"
 
 class Lyre::Config
   Server = Data.define(:name, :url, :headers, :secrets, :allow, :ask, :timeout, :max_result)
-  Channel = Data.define(:name, :allowed)
+  Channel = Data.define(:name, :homeserver, :user, :allowed, :store_key)
   Episodes = Data.define(:idle_hours, :carry_messages)
   Provider = Data.define(:name, :url, :key, :options)
   Written = Data.define(:settings, :sources, :instructions, :fingerprint)
@@ -167,7 +167,13 @@ class Lyre::Config
 
   def self.channels(settings)
     (settings["channels"] || {}).map do |name, channel|
-      Channel.new(name: name, allowed: channel["allowed"] || [])
+      Channel.new(
+        name: name,
+        homeserver: channel.fetch("homeserver"),
+        user: channel.fetch("user"),
+        allowed: channel["allowed"] || [],
+        store_key: channel.fetch("store_key")
+      )
     end
   end
 
@@ -207,7 +213,7 @@ class Lyre::Config
   def self.resolve_providers(settings, env)
     results = (settings["providers"] || {}).map do |name, provider|
       names = provider["key"]
-      key, problems = Lyre::Config::Secrets.resolve_key(provider: name, names: names, env: env) if names
+      key, problems = Lyre::Config::Secrets.resolve_key("provider", name, names: names, env: env) if names
       resolved = Provider.new(
         name: name,
         url: provider.fetch("url"),
@@ -232,7 +238,7 @@ class Lyre::Config
       fields.flat_map { |field| auth.fetch(field, no_variables) }
     end
 
-    (server_variables + key_variables(settings)).uniq
+    (server_variables + key_variables(settings) + channels(settings).flat_map(&:store_key)).uniq
   end
 
   private_class_method :referenced_variables

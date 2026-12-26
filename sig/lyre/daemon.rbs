@@ -2,6 +2,6 @@ module Lyre::Daemon
   def self.run: (
     Array[Lyre::Channel::_Channel] channels,
     Lyre::Daemon::Router router,
-    stopping: Thread::Queue[String]
-  ) -> void
+    stopping: Thread::Queue[String?]
+  ) -> String?
 end

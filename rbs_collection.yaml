@@ -11,3 +11,5 @@ path: .gem_rbs_collection
 gems:
   - name: psych
   - name: securerandom
+  - name: io-console
+  - name: open3

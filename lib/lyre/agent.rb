@@ -45,6 +45,8 @@ class Lyre::Agent
 
   def episodes = @config.episodes
 
+  def env = @config.env
+
   def mcp = Lyre::Extensions::Mcp.call(@servers, @config.servers)
 
   def missing

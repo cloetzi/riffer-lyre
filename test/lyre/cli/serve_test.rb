@@ -4,6 +4,7 @@ require "test_helper"
 require "json"
 require "stringio"
 require "support/fake_channel"
+require "support/matrix_settings"
 require "support/profile_folder"
 require "support/recorded_output"
 require "support/scripted_provider"
@@ -18,7 +19,7 @@ describe Lyre::CLI::Serve do
 
   before do
     ScriptedProvider.answer_with({content: "Hello."})
-    write_settings("matrix" => {"allowed" => ["@owner"]})
+    write_settings("matrix" => MatrixSettings::WRITTEN)
   end
 
   after do
@@ -31,9 +32,15 @@ describe Lyre::CLI::Serve do
     profile.write_settings("model" => "scripted/model", "channels" => channels)
   end
 
-  def call(channels: {"matrix" => channel}, dev: true)
-    env = ScriptedProvider::ENVIRONMENT
-    Lyre::CLI::Serve.call(Lyre::Profile.new(profile.path), state_dir, channels:, dev:, out:, err:, env:)
+  def call(channel: self.channel(), dev: true, env: {})
+    open_channel = lambda do |settings, folder, env, _log|
+      @opened = [settings.user, folder]
+      @env = env
+      channel
+    end
+
+    env = ScriptedProvider::ENVIRONMENT.merge(env)
+    Lyre::CLI::Serve.call(Lyre::Profile.new(profile.path), state_dir, open_channel:, dev:, out:, err:, env:)
   end
 
   def serve(signal: "TERM")
@@ -71,14 +78,8 @@ describe Lyre::CLI::Serve do
       assert_equal([1, "no channel is set under \"channels\", so nobody could write to Lyre\n"], [call, err.string])
     end
 
-    it "refuses a channel that Lyre does not have" do
-      status = call(channels: {})
-
-      assert_equal([1, "channel \"matrix\" is not part of this version of Lyre\n"], [status, err.string])
-    end
-
     it "prints why a channel can't connect and returns 1" do
-      status = call(channels: {"matrix" => FakeChannel.new(problem: "matrix: no answer")})
+      status = call(channel: FakeChannel.new(problem: "matrix: no answer"))
 
       assert_equal([1, "matrix: no answer"], [status, err.string.lines(chomp: true).last])
     end
@@ -87,6 +88,32 @@ describe Lyre::CLI::Serve do
       err.define_singleton_method(:puts) { |*_lines| raise Interrupt }
 
       assert_equal([130, []], [call, channel.events])
+    end
+
+    it "opens a channel with its settings and its own folder in the state folder" do
+      serve { nil }
+      folder = File.join(File.realpath(state_dir), "runtime/matrix")
+
+      assert_equal([["@lyre:example.org", folder], true], [@opened, Dir.exist?(folder)])
+    end
+
+    it "gives a channel the variables that files hold" do
+      path = File.join(state_dir, "matrix_key")
+      File.write(path, "hunter2")
+      call(channel: FakeChannel.new(problem: "matrix: no answer"), env: {"LYRE_MATRIX_KEY_FILE" => path})
+
+      assert_equal("hunter2", @env.fetch("LYRE_MATRIX_KEY"))
+    end
+
+    it "closes and returns 1 when a channel breaks down" do
+      running = Thread.new { call }
+      channel.wait_until_started
+      channel.break_down("matrix: gone")
+
+      assert_equal(
+        [1, "matrix: gone", %i[start stop close]],
+        [running.value, err.string.lines(chomp: true).last, channel.events]
+      )
     end
 
     it "answers two rooms at once, each in its own conversation" do
@@ -160,7 +187,10 @@ describe Lyre::CLI::Serve do
           begun.pop(timeout: FakeChannel::WAIT_SECONDS)
         end
 
-        assert_equal([0, [["!home", "Hello."]], %i[start stop close]], [status, channel.rest, channel.events])
+        assert_equal(
+          [0, [["!home", "Hello."]], %i[start stop close]],
+          [status, channel.rest, channel.events - %i[typing typed]]
+        )
       end
     end
 

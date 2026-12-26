@@ -6,16 +6,22 @@ module Lyre::CLI::Serve
   SIGNALS = %w[TERM INT].freeze
   CLOSE_SECONDS = 20
   CLOCK = -> { Time.now }
+  OPEN_CHANNEL = -> (settings, folder, env, log) { Lyre::Channel::Matrix.open(settings, folder:, env:, log:) }
 
-  def call(profile, state_dir, channels:, dev:, out:, err:, env:)
+  def call(profile, state_dir, open_channel:, dev:, out:, err:, env:)
     Lyre::State.open(state_dir, profile:) do |state|
       Lyre::Agent.open(profile, env:, clock: Lyre::CLI::Ask::CLOCK, allow_writable: dev) do |agent|
-        problems = channel_problems(agent.channels, channels)
-        raise Lyre::Invalid, problems if problems.any?
+        if agent.channels.empty?
+          raise Lyre::Invalid, ["no channel is set under \"channels\", so nobody could write to Lyre"]
+        end
+
+        log = -> (line) { err.puts(line) }
+        channels = agent.channels.to_h do |channel|
+          [channel.name, open_channel.call(channel, state.channel_folder(channel.name), agent.env, log)]
+        end
 
         err.puts("fingerprint #{agent.fingerprint}", agent.missing)
-        used = channels.slice(*agent.channels.map(&:name))
-        turn_logs = used.to_h do |name, _channel|
+        turn_logs = channels.to_h do |name, _channel|
           turn_log = Lyre::Daemon::TurnLog.new(
             out,
             profile: profile.name,
@@ -25,8 +31,9 @@ module Lyre::CLI::Serve
           [name, turn_log]
         end
 
-        router = build_router(agent, state.sessions, used, turn_logs, log: -> (line) { err.puts(line) })
-        until_signalled { |stopping| Lyre::Daemon.run(used.values, router, stopping:) }
+        router = build_router(agent, state.sessions, channels, turn_logs, log:)
+        problem = until_signalled { |stopping| Lyre::Daemon.run(channels.values, router, stopping:) }
+        raise Lyre::Invalid, [problem] if problem
       end
     end
 
@@ -39,12 +46,6 @@ module Lyre::CLI::Serve
   end
 
   private
-
-  def channel_problems(configured, available)
-    return ["no channel is set under \"channels\", so nobody could write to Lyre"] if configured.empty?
-
-    (configured.map(&:name) - available.keys).map { |name| "channel \"#{name}\" is not part of this version of Lyre" }
-  end
 
   def build_router(agent, sessions, channels, turn_logs, log:)
     Lyre::Daemon::Router.new(agent.channels.to_h { |channel| [channel.name, channel.allowed] }, log:) do |name, room|
@@ -62,7 +63,7 @@ module Lyre::CLI::Serve
 
   def until_signalled
     stopping = Thread::Queue.new
-    previous = SIGNALS.to_h { |signal| [signal, Signal.trap(signal) { stopping << signal }] }
+    previous = SIGNALS.to_h { |signal| [signal, Signal.trap(signal) { stopping << nil }] }
     begin
       yield(stopping)
     ensure

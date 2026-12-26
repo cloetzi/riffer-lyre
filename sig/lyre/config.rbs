@@ -23,9 +23,18 @@ class Lyre::Config
 
   class Channel < Data
     attr_reader name: String
+    attr_reader homeserver: String
+    attr_reader user: String
     attr_reader allowed: Array[String]
+    attr_reader store_key: Array[String]
 
-    def self.new: (name: String, allowed: Array[String]) -> instance
+    def self.new: (
+      name: String,
+      homeserver: String,
+      user: String,
+      allowed: Array[String],
+      store_key: Array[String]
+    ) -> instance
   end
 
   class Episodes < Data

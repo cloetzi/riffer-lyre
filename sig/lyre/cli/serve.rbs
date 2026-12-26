@@ -5,12 +5,20 @@ end
 module Lyre::CLI::Serve
   SIGNALS: Array[String]
   CLOSE_SECONDS: Integer
+  type open_channel = ^(
+    Lyre::Config::Channel settings,
+    String folder,
+    Hash[String, String] env,
+    ^(String) -> void log
+  ) -> Lyre::Channel::_Channel
+
+  OPEN_CHANNEL: open_channel
   CLOCK: ^() -> Time
 
   def call: (
     Lyre::Profile profile,
     String state_dir,
-    channels: Hash[String, Lyre::Channel::_Channel],
+    open_channel: open_channel,
     dev: bool,
     out: IO,
     err: IO,
@@ -18,11 +26,6 @@ module Lyre::CLI::Serve
   ) -> Integer
 
   private
-
-  def channel_problems: (
-    Array[Lyre::Config::Channel] configured,
-    Hash[String, Lyre::Channel::_Channel] available
-  ) -> Array[String]
 
   def build_router: (
     Lyre::Agent agent,
@@ -32,5 +35,5 @@ module Lyre::CLI::Serve
     log: ^(String) -> void
   ) -> Lyre::Daemon::Router
 
-  def until_signalled: () { (Thread::Queue[String]) -> void } -> void
+  def until_signalled: () { (Thread::Queue[String?]) -> String? } -> String?
 end

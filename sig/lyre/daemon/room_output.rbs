@@ -5,6 +5,8 @@ class Lyre::Daemon::RoomOutput
 
   def initialize: (Lyre::Channel::_Channel channel, String room) -> void
 
+  def during_turn: () { () -> Symbol? } -> Symbol?
+
   def text: (String piece) -> void
 
   def end_text: () -> void

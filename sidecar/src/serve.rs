@@ -1,0 +1,232 @@
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::atomic::{AtomicBool, Ordering},
+    time::{Duration, Instant},
+};
+
+use anyhow::{Context, Result, bail};
+use matrix_sdk::{
+    Client, Room, RoomState,
+    deserialized_responses::{TimelineEvent, TimelineEventKind},
+    ruma::{OwnedRoomId, OwnedUserId, RoomId, events::room::encrypted::OriginalSyncRoomEncryptedEvent, serde::Raw},
+    sync::SyncResponse,
+};
+use tokio::{task::JoinHandle, time::sleep};
+
+use crate::{
+    account,
+    message::{self, Reading},
+    protocol::{Command, Commands, Event, Events, Settings},
+    room,
+    sync::Sync,
+};
+
+const POSITION: &[u8] = b"lyre.position";
+const CONNECT: Duration = Duration::from_secs(20);
+const WAIT: Duration = Duration::from_secs(30);
+const KEY_WAIT: Duration = Duration::from_secs(120);
+const TYPING_AGAIN: Duration = Duration::from_millis(3500);
+
+const NOT_TEXT: &str = "I can only read text so far, no photos, voice messages or files.";
+const KEY_MISSING: &str = "I couldn't decrypt a message of yours. Please send it again.";
+const UNTRUSTED: &str = "I ignored a message here, because I can't be sure that you wrote it. \
+     If it was you, verify the device you wrote it on in its security settings.";
+
+pub async fn run(settings: Settings, commands: Commands, events: Events) -> Result<()> {
+    let client = account::open(&settings).await?;
+    if !account::restore(&client, &settings).await? {
+        bail!("Lyre is not signed in yet; run \"lyre login\" once");
+    }
+    let mut sync = Sync::new(client.clone(), events.clone(), account::read(&client, POSITION).await?);
+    let first = tokio::time::timeout(CONNECT, async {
+        let unverified =
+            account::unverified(&client, &settings.allowed).await.context("the homeserver does not answer")?;
+        if !unverified.is_empty() {
+            let names: Vec<_> = unverified.iter().map(ToString::to_string).collect();
+            bail!("not verified: {}; run \"lyre login\" to compare emoji", names.join(", "));
+        }
+        sync.next(Duration::ZERO).await
+    });
+    let first = first.await.context("the homeserver does not answer")??;
+    events.send(Event::Ready)?;
+
+    let stop = AtomicBool::new(false);
+    let mut inbox = Inbox::new(client.clone(), settings.allowed.clone(), events.clone());
+    let receive = async {
+        let mut response = first;
+        loop {
+            inbox.take(&response).await?;
+            account::write(&client, POSITION, &response.next_batch).await?;
+            response = sync.next(WAIT).await?;
+            if stop.load(Ordering::Relaxed) {
+                return std::future::pending().await;
+            }
+        }
+    };
+    tokio::select! {
+        ended = receive => ended,
+        ended = obey(&client, &settings.allowed, commands, &events, &stop) => ended,
+    }
+}
+
+async fn obey(
+    client: &Client,
+    allowed: &BTreeSet<OwnedUserId>,
+    mut commands: Commands,
+    events: &Events,
+    stop: &AtomicBool,
+) -> Result<()> {
+    let mut typing = Typing::default();
+    while let Some(command) = commands.recv().await {
+        match command {
+            Command::Send { request, room, text } => {
+                let (client, allowed, events) = (client.clone(), allowed.clone(), events.clone());
+                tokio::spawn(async move {
+                    let _ = events.send(match answer(&client, &allowed, &room, &text).await {
+                        Ok(()) => Event::Sent { request },
+                        Err(error) => Event::NotSent { request, problem: format!("{error:#}") },
+                    });
+                });
+            }
+            Command::Typing { room, active } => typing.show(client, room, active),
+            Command::Stop => stop.store(true, Ordering::Relaxed),
+            Command::Password { .. } | Command::Compared { .. } => bail!("a command belongs to \"lyre login\""),
+        }
+    }
+    std::future::pending().await
+}
+
+pub async fn answer(client: &Client, allowed: &BTreeSet<OwnedUserId>, room: &RoomId, text: &str) -> Result<()> {
+    let room =
+        client.get_room(room).filter(|room| room.state() == RoomState::Joined).context("Lyre is not in the room")?;
+    if let Some(trouble) = room::trouble(&room, allowed).await? {
+        room::leave(&room, &trouble).await?;
+        bail!("Lyre left the room, because {}", trouble.reason());
+    }
+    room::send(&room, text).await
+}
+
+#[derive(Default)]
+struct Typing {
+    shown: BTreeMap<OwnedRoomId, JoinHandle<()>>,
+}
+
+impl Typing {
+    fn show(&mut self, client: &Client, id: OwnedRoomId, active: bool) {
+        if let Some(shown) = self.shown.remove(&id) {
+            shown.abort();
+        }
+        let Some(room) = client.get_room(&id) else { return };
+        if !active {
+            tokio::spawn(async move { room.typing_notice(false).await });
+            return;
+        }
+        let shown = tokio::spawn(async move {
+            loop {
+                let _ = room.typing_notice(true).await;
+                sleep(TYPING_AGAIN).await;
+            }
+        });
+        self.shown.insert(id, shown);
+    }
+}
+
+struct Late {
+    room: Room,
+    event: TimelineEvent,
+    since: Instant,
+}
+
+pub struct Inbox {
+    client: Client,
+    allowed: BTreeSet<OwnedUserId>,
+    events: Events,
+    late: Vec<Late>,
+    told: BTreeSet<OwnedRoomId>,
+}
+
+impl Inbox {
+    pub fn new(client: Client, allowed: BTreeSet<OwnedUserId>, events: Events) -> Self {
+        Self { client, allowed, events, late: Vec::new(), told: BTreeSet::new() }
+    }
+
+    pub async fn take(&mut self, response: &SyncResponse) -> Result<()> {
+        for text in room::answer_invitations(&self.client, &self.allowed).await {
+            self.events.send(Event::Note { text })?;
+        }
+        for late in std::mem::take(&mut self.late) {
+            self.take_late(late).await?;
+        }
+        for (id, update) in &response.rooms.joined {
+            let Some(room) = self.client.get_room(id).filter(|room| room.state() == RoomState::Joined) else {
+                continue;
+            };
+            if self.leaves(&room).await? {
+                continue;
+            }
+            for event in &update.timeline.events {
+                self.take_event(&room, event, Instant::now()).await?;
+            }
+        }
+        Ok(())
+    }
+
+    async fn leaves(&self, room: &Room) -> Result<bool> {
+        let left = match room::trouble(room, &self.allowed).await {
+            Ok(None) => return Ok(false),
+            Ok(Some(trouble)) => {
+                room::leave(room, &trouble).await.map(|()| format!("left a room, because {}", trouble.reason()))
+            }
+            Err(error) => Err(error),
+        };
+        self.events.send(Event::Note { text: left.unwrap_or_else(|error| format!("ignored a room: {error:#}")) })?;
+        Ok(true)
+    }
+
+    async fn take_late(&mut self, late: Late) -> Result<()> {
+        let TimelineEventKind::UnableToDecrypt { event, .. } = &late.event.kind else { return Ok(()) };
+        let encrypted: &Raw<OriginalSyncRoomEncryptedEvent> = event.cast_ref_unchecked();
+        match late.room.decrypt_event(encrypted, None).await {
+            Ok(event) => self.take_event(&late.room, &event, late.since).await,
+            Err(_) => self.take_event(&late.room, &late.event, late.since).await,
+        }
+    }
+
+    async fn take_event(&mut self, room: &Room, event: &TimelineEvent, since: Instant) -> Result<()> {
+        if !event.sender().is_some_and(|sender| self.allowed.contains(&sender)) {
+            return Ok(());
+        }
+        match message::read(&self.client, event).await {
+            Reading::Nothing | Reading::Verification { .. } => {}
+            Reading::Text { sender, id, sent_at_ms, text } => {
+                self.told.remove(room.room_id());
+                let room = room.room_id().to_owned();
+                self.events.send(Event::Message { room, sender, id: id.to_string(), sent_at_ms, text })?;
+            }
+            Reading::NotText => self.tell(room, NOT_TEXT),
+            Reading::KeyMissing if since.elapsed() < KEY_WAIT => {
+                self.late.push(Late { room: room.clone(), event: event.clone(), since });
+            }
+            Reading::KeyMissing => self.tell_once(room, KEY_MISSING)?,
+            Reading::Untrusted => self.tell_once(room, UNTRUSTED)?,
+        }
+        Ok(())
+    }
+
+    fn tell_once(&mut self, room: &Room, text: &'static str) -> Result<()> {
+        self.events.send(Event::Note { text: "ignored a message that Lyre could not decrypt or trust".into() })?;
+        if self.told.insert(room.room_id().to_owned()) {
+            self.tell(room, text);
+        }
+        Ok(())
+    }
+
+    fn tell(&self, room: &Room, text: &'static str) {
+        let (room, events) = (room.clone(), self.events.clone());
+        tokio::spawn(async move {
+            if let Err(error) = room::send(&room, text).await {
+                let _ = events.send(Event::Note { text: format!("a notice was not sent: {error:#}") });
+            }
+        });
+    }
+}

@@ -40,7 +40,13 @@ module Lyre::Config::Secrets
       problems.map { |key, problem| ["providers.#{name}.#{key}", problem] }
     end
 
-    (servers + providers).map { |key, problem| "#{path}: #{key.inspect} #{problem}" }
+    channels = entries(settings, "channels").flat_map do |name, channel|
+      variable_problems("store_key", channel["store_key"]).map do |key, problem|
+        ["channels.#{name}.#{key}", problem]
+      end
+    end
+
+    (servers + providers + channels).map { |key, problem| "#{path}: #{key.inspect} #{problem}" }
   end
 
   def fields(url:, headers:)
@@ -65,9 +71,9 @@ module Lyre::Config::Secrets
     [filled, []]
   end
 
-  def resolve_key(provider:, names:, env:)
+  def resolve_key(kind, name, names:, env:)
     key = first_set(names, env)
-    return [nil, [missing_variables("provider", provider, [names])]] unless key
+    return [nil, [missing_variables(kind, name, [names])]] unless key
 
     [key, []]
   end

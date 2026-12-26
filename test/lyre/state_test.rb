@@ -59,6 +59,12 @@ describe Lyre::State do
       assert_equal([0o700, 0o700, 0o700], modes)
     end
 
+    it "creates a folder for a channel that only its own user can open" do
+      folder = open_state { |state| state.channel_folder("matrix") }
+
+      assert_equal(["#{File.realpath(dir)}/runtime/matrix", 0o700], [folder, File.stat(folder).mode & 0o777])
+    end
+
     it "keeps the sessions of an earlier run" do
       open_state { |state| state.sessions.append("a", SessionHeader.build) }
 

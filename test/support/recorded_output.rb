@@ -8,6 +8,8 @@ class RecordedOutput
     @lines = Queue.new
   end
 
+  def during_turn = yield
+
   def text(piece) = @text << piece
 
   def end_text

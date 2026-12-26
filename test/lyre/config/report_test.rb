@@ -57,6 +57,15 @@ describe Lyre::Config::Report do
       )
     end
 
+    it "says whether the key of a channel's store is set" do
+      settings = {"channels" => {"matrix" => {"store_key" => ["LYRE_MATRIX_KEY"]}}}
+
+      assert_equal(
+        "channels.matrix.store_key  [\"LYRE_MATRIX_KEY\"]  #{file}  LYRE_MATRIX_KEY is set",
+        lines(settings, {"channels.matrix.store_key" => file}, env: {"LYRE_MATRIX_KEY" => "hunter2"}).fetch(0)
+      )
+    end
+
     it "names the variable that names a file for an auth entry" do
       assert_equal(
         "mcp.servers.calendar.auth.key  [\"NEW_KEY\",\"OLD_KEY\"]  #{file}  OLD_KEY_FILE is set",

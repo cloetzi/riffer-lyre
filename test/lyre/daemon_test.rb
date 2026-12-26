@@ -31,15 +31,24 @@ describe Lyre::Daemon do
       running = Thread.new { Lyre::Daemon.run([channel], routes, stopping:) }
       channel.wait_until_started
       channel.say("Hello")
-      stopping << "TERM"
+      stopping << nil
       running.join
 
       assert_equal(["Hello"], received)
     end
 
+    it "returns the problem of a channel that breaks down" do
+      channel = FakeChannel.new
+      running = Thread.new { Lyre::Daemon.run([channel], router(channel.events), stopping:) }
+      channel.wait_until_started
+      channel.break_down("matrix: gone")
+
+      assert_equal("matrix: gone", running.value)
+    end
+
     it "closes a channel only after the router, because running turns still send their answers" do
       channel = FakeChannel.new
-      stopping << "TERM"
+      stopping << nil
       Lyre::Daemon.run([channel], router(channel.events), stopping:)
 
       assert_equal(%i[start stop router_closed close], channel.events)

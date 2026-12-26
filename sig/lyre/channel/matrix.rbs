@@ -1,0 +1,56 @@
+class Lyre::Channel::Matrix
+  ENDED: String
+
+  class NotSent < StandardError
+  end
+
+  @name: String
+  @log: ^(String) -> void
+  @start_sidecar: ^() -> Lyre::Channel::Matrix::Sidecar
+  @sidecar: Lyre::Channel::Matrix::Sidecar?
+  @reader: Thread?
+  @mutex: Thread::Mutex
+  @waiting: Hash[Integer, Thread::Queue[String?]]
+  @requests: Integer
+  @receiving: bool
+  @closing: bool
+  @ended: String?
+
+  def self.open: (
+    Lyre::Config::Channel settings,
+    folder: String,
+    env: Hash[String, String],
+    log: ^(String) -> void
+  ) -> Lyre::Channel::Matrix
+
+  def initialize: (String name, log: ^(String) -> void) { () -> Lyre::Channel::Matrix::Sidecar } -> void
+
+  def start: (broken: ^(String problem) -> void) { (Lyre::Channel::Message) -> void } -> void
+
+  def send_text: (String room, String text) -> void
+
+  def show_typing: (String room, bool active) -> void
+
+  def stop: () -> void
+
+  def close: () -> void
+
+  private
+
+  def write: (Hash[String, String | Integer | bool | Array[String]] command) -> void
+
+  def send_part: (String room, String text) -> void
+
+  def read: (
+    Lyre::Channel::Matrix::Sidecar sidecar,
+    Thread::Queue[String?] connected,
+    ^(String problem) -> void broken,
+    ^(Lyre::Channel::Message) -> void on_message
+  ) -> void
+
+  def receive: (Hash[String, untyped] event, ^(Lyre::Channel::Message) -> void on_message) -> void
+
+  def take_request: (Integer number) -> Thread::Queue[String?]
+
+  def finish: (String problem, Thread::Queue[String?] connected, ^(String problem) -> void broken) -> void
+end

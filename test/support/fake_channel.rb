@@ -13,7 +13,8 @@ class FakeChannel
     @sent = Queue.new
   end
 
-  def start(&on_message)
+  def start(broken:, &on_message)
+    @broken = broken
     @events << :start
     raise Lyre::Invalid, [@problem] if @problem
 
@@ -21,9 +22,11 @@ class FakeChannel
     @started << true
   end
 
+  def break_down(problem) = @broken.call(problem)
+
   def wait_until_started = @started.pop(timeout: WAIT_SECONDS)
 
-  def say(text, room: "!home", sender: "@owner")
+  def say(text, room: "!home", sender: "@owner:example.org")
     @on_message.call(
       Lyre::Channel::Message.new(channel: @name, room:, sender:, text:, id: "$1", sent_at: Time.at(0))
     )
@@ -34,6 +37,8 @@ class FakeChannel
 
     @sent << [room, text]
   end
+
+  def show_typing(_room, active) = @events << (active ? :typing : :typed)
 
   def take(count) = Array.new(count) { @sent.pop(timeout: WAIT_SECONDS) }
 

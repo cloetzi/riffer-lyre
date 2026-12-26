@@ -41,6 +41,10 @@ gems:
   version: '0'
   source:
     type: stdlib
+- name: io-console
+  version: '0'
+  source:
+    type: stdlib
 - name: ipaddr
   version: '0'
   source:
@@ -74,6 +78,10 @@ gems:
   source:
     type: rubygems
 - name: net-protocol
+  version: '0'
+  source:
+    type: stdlib
+- name: open3
   version: '0'
   source:
     type: stdlib
