@@ -8,7 +8,7 @@ Gem::Specification.new do |spec|
   spec.summary = "A personal chat agent built on riffer and riffer-rig."
   spec.homepage = "https://github.com/cloetzi/riffer-lyre"
   spec.license = "MIT"
-  spec.required_ruby_version = ">= 4.1.0.dev"
+  spec.required_ruby_version = ">= 4.1"
   spec.metadata["rubygems_mfa_required"] = "true"
   spec.metadata["source_code_uri"] = spec.homepage
 
