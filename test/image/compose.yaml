@@ -2,9 +2,14 @@ services:
   lyre:
     volumes:
       - ./test/image/profiles:/profiles:ro
+    environment:
+      LYRE_MATRIX_KEY_FILE: /run/secrets/matrix_key
+    secrets: [matrix_key]
 
 secrets:
   anthropic_api_key:
     file: ./test/image/secret
   calendar_key:
+    file: ./test/image/secret
+  matrix_key:
     file: ./test/image/secret

@@ -29,8 +29,8 @@ expect "Lyre does not run as root" "10001 10001" \
 expect "only the state folder and /tmp can be written" $'/state\n/tmp' \
   "$(run "${in_container[@]}" - < test/image/writable_paths.rb)"
 
-expect "Lyre accepts the read-only profile, the state volume and the secret files" \
-  $'no channel is set under "channels", so nobody could write to Lyre\nexit status 1' \
+expect "Lyre starts with a read-only profile and secret files, and the Matrix program with the state volume" \
+  $'fingerprint *\nchannel matrix: Lyre is not signed in yet; run "lyre login" once\nexit status 1' \
   "$(run lyre)"
 
 expect "Lyre refuses a writable profile" \

@@ -268,7 +268,7 @@ After each turn, one line of JSON goes to the standard output. It never holds th
 
 ## Run in a container
 
-[`compose.yaml`](compose.yaml) is an example that runs `lyre serve` locked down. Lyre is a normal user there, without any capabilities, and can write only to the state volume and a small `/tmp`. The profiles are mounted read-only, no port is open, and memory and processes are limited. There is no published image yet, so Compose builds it from this checkout. It doesn't contain the [Matrix program](#install-the-matrix-program) yet. The state is in a volume, which `docker compose down` keeps and `docker compose down --volumes` deletes.
+[`compose.yaml`](compose.yaml) is an example that runs `lyre serve` locked down. Lyre is a normal user there, without any capabilities, and can write only to the state volume and a small `/tmp`. The profiles are mounted read-only, no port is open, and memory and processes are limited. There is no published image yet, so Compose builds it from this checkout. The first build takes about ten minutes, because it compiles Ruby and the Matrix program, which the image includes. The state is in a volume, which `docker compose down` keeps and `docker compose down --volumes` deletes.
 
 1. Put your profile in `profiles/`, next to `_shared`, and its name in `command` in `compose.yaml`.
 2. Write each key that the profile needs into a file of its own:
@@ -281,18 +281,16 @@ After each turn, one line of JSON goes to the standard output. It never holds th
 
    Compose mounts these files with the permissions they have here, and Lyre runs as user 10001, so the files must be readable by everyone. The folder keeps the other users of your machine out.
 3. In `compose.yaml`, list each file under `secrets`, name it in the service's `secrets`, and set the variable that ends in `_FILE`. The example does this for the keys that `profiles/example` needs.
-4. Check the profile, then start Lyre:
+4. Set up a channel in the profile, as in [Chat in Matrix](#chat-in-matrix), and give its `store_key` a file as in steps 2 and 3.
+5. Check the profile, sign in once, then start Lyre:
 
    ```sh
    docker compose run --rm lyre check /profiles/example
+   docker compose run --rm lyre login --state /state /profiles/example
    docker compose up --detach
    ```
 
-`lyre serve` refuses every profile until a channel exists, so for now try the container with a conversation in the terminal. It uses the same state volume:
-
-```sh
-docker compose run --rm lyre chat --state /state /profiles/example
-```
+`docker compose logs` shows what Lyre reports. The other commands work in the container too, but only one Lyre can use the state volume at a time: run `docker compose stop` before `lyre login` or `lyre chat`.
 
 ## Development
 

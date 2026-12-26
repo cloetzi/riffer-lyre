@@ -1,4 +1,12 @@
 {
   "model": "anthropic/claude-sonnet-5-6",
-  "extensions": { "disabled": ["persona"] }
+  "extensions": { "disabled": ["persona"] },
+  "channels": {
+    "matrix": {
+      "homeserver": "https://matrix.example.org",
+      "user": "@lyre:example.org",
+      "allowed": ["@owner:example.org"],
+      "store_key": ["LYRE_MATRIX_KEY"]
+    }
+  }
 }
