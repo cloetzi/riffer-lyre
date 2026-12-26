@@ -59,7 +59,8 @@ describe Lyre::Runtime do
       "HOME" => home,
       "MOCK_API_KEY" => nil,
       "OPENAI_BASE_URL" => nil,
-      "ANTHROPIC_BASE_URL" => nil
+      "ANTHROPIC_BASE_URL" => nil,
+      "AZURE_OPENAI_ENDPOINT" => nil
     }.merge(env)
     script = File.expand_path("../support/ask_in_child.rb", __dir__)
     output, = Open3.capture2e(child_env, RbConfig.ruby, "-Ilib", "-Itest", *ruby_options, script, profile_dir)
@@ -67,8 +68,19 @@ describe Lyre::Runtime do
     assert_equal("#{expected}\n", output)
   end
 
+  describe "ENDPOINT_VARIABLES" do
+    it "names OPENAI_BASE_URL, which the openai gem reads, and every endpoint variable riffer's providers name" do
+      sources = Dir[File.join(Gem.loaded_specs.fetch("riffer").full_gem_path, "lib/riffer/providers/**/*.rb")]
+      names = sources.flat_map { |source|
+        File.read(source).scan(/["']([A-Z0-9_]+_(?:BASE_URL|ENDPOINT|URL|HOST))["']/)
+      }
+
+      assert_equal(["OPENAI_BASE_URL", *names.flatten].uniq.sort, Lyre::Runtime::ENDPOINT_VARIABLES.sort)
+    end
+  end
+
   describe ".build" do
-    %w[OPENAI_BASE_URL ANTHROPIC_BASE_URL].each do |name|
+    %w[OPENAI_BASE_URL ANTHROPIC_BASE_URL AZURE_OPENAI_ENDPOINT].each do |name|
       it "refuses to start when #{name} is set" do
         assert_refused(
           "#{name} is set; unset it, because the environment may not decide where conversations are sent",

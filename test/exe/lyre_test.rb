@@ -14,7 +14,13 @@ describe "exe/lyre" do
     profile.write_settings("model" => "mock/model")
     profile.write("AGENTS.md", "Réponds en français.")
     profile.write_skill("semaine", description: "Prépare la semaine")
-    env = {"LC_ALL" => "C", "MOCK_API_KEY" => "x", "OPENAI_BASE_URL" => nil, "ANTHROPIC_BASE_URL" => nil}
+    env = {
+      "LC_ALL" => "C",
+      "MOCK_API_KEY" => "x",
+      "OPENAI_BASE_URL" => nil,
+      "ANTHROPIC_BASE_URL" => nil,
+      "AZURE_OPENAI_ENDPOINT" => nil
+    }
     exe = File.expand_path("../../exe/lyre", __dir__)
     out, status = Open3.capture2(env, RbConfig.ruby, exe, "ask", "--dev", profile.path, "Où ?", err: File::NULL)
 
