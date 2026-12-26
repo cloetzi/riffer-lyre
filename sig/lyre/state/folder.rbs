@@ -1,0 +1,16 @@
+module Lyre::State::Folder
+  extend ::Lyre::State::Folder
+end
+
+module Lyre::State::Folder
+  PRIVATE: Integer
+  OTHERS: Integer
+
+  def refusal: (String path, profile_dir: String, ?stat: ^(String) -> File::Stat) -> String?
+
+  def create: (String path) -> String
+
+  private
+
+  def inside_settings?: (String path, String profile_dir) -> bool
+end

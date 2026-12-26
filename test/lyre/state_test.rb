@@ -1,0 +1,59 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "fileutils"
+require "support/session_header"
+require "tmpdir"
+
+describe Lyre::State do
+  let(:root) { File.realpath(Dir.mktmpdir) }
+  let(:profile_dir) { FileUtils.mkdir_p(File.join(root, "profiles", "example")).first }
+  let(:dir) { File.join(root, "state") }
+
+  after { FileUtils.remove_entry(root) }
+
+  describe ".open" do
+    def open_state(path = dir) = Lyre::State.open(path, profile_dir:)
+
+    def problem(path)
+      open_state(path)
+      nil
+    rescue Lyre::State::Invalid => e
+      e.message
+    end
+
+    it "refuses a folder that may not hold the state, naming it" do
+      path = File.join(profile_dir, "state")
+
+      assert_raises_with_message(
+        Lyre::State::Invalid,
+        "#{path}: the state folder cannot be inside the profile or _shared, because Lyre may not write to them"
+      ) { open_state(path) }
+    end
+
+    it "creates folders that only its own user can open, whatever the umask" do
+      before = File.umask(0)
+      begin
+        open_state
+      ensure
+        File.umask(before)
+      end
+
+      modes = ["", "runtime", "runtime/sessions"].map { |name| File.stat(File.join(dir, name)).mode & 0o777 }
+
+      assert_equal([0o700, 0o700, 0o700], modes)
+    end
+
+    it "keeps the sessions of an earlier run" do
+      open_state.sessions.append("a", SessionHeader.build)
+
+      assert_equal(["a"], open_state.sessions.list.map(&:id))
+    end
+
+    it "refuses a folder it cannot create" do
+      path = File.join(root, "missing", "state")
+
+      assert_match(/\A#{path}: cannot be the state folder: No such file or directory/, problem(path))
+    end
+  end
+end

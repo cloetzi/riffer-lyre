@@ -8,7 +8,7 @@ module Lyre::Runtime
   ENDPOINT_VARIABLES = %w[OPENAI_BASE_URL ANTHROPIC_BASE_URL].freeze
   SETTING_VARIABLES = %w[RIFFER_MODEL RIFFER_REASONING].freeze
 
-  def self.build(config, profile_dir:, extensions:, host:, env:)
+  def self.build(config, profile_dir:, extensions:, host:, env:, snapshot: nil)
     problems = endpoint_problems(env) + disabled_problems(config, extensions)
     raise Invalid, problems.join("\n") if problems.any?
 
@@ -23,7 +23,8 @@ module Lyre::Runtime
       host: host,
       env: rig_env,
       auth_path: File::NULL,
-      settings_path: File::NULL
+      settings_path: File::NULL,
+      snapshot: snapshot
     )
     refuse_broken_extensions(runtime)
     runtime
