@@ -9,6 +9,10 @@ module Lyre::State::Entries
       dump_header(entry)
     when Lyre::State::Episode
       {type: "episode", **entry.to_h}
+    when Lyre::State::Line
+      {type: "line", source: "lyre", **entry.to_h}
+    when Lyre::State::Withdrawal
+      {type: "withdrawal", **entry.to_h}
     when Riffer::Rig::Stores::MessageEntry
       {type: "message", message: entry.message, recorded_at: entry.recorded_at}
     when Riffer::Rig::Stores::ModelEntry
@@ -33,6 +37,10 @@ module Lyre::State::Entries
         previous: saved.fetch(:previous),
         recorded_at:
       )
+    when "line"
+      Lyre::State::Line.new(text: saved.fetch(:text), recorded_at:)
+    when "withdrawal"
+      Lyre::State::Withdrawal.new(ref: saved.fetch(:ref), recorded_at:)
     when "message"
       Riffer::Rig::Stores::MessageEntry.new(message: saved.fetch(:message), recorded_at:)
     when "model"

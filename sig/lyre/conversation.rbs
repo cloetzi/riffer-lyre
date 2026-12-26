@@ -2,6 +2,7 @@ class Lyre::Conversation
   SECONDS_PER_HOUR: Integer
   TOO_LONG: String
   STILL_TOO_LONG: String
+  BROKEN_OFF: String
 
   @id: String
   @agent: Lyre::Agent
@@ -12,7 +13,8 @@ class Lyre::Conversation
   @stopped: ^() -> bool
   @runtime: Riffer::Rig::Runtime?
   @episode: String?
-  @carried: Array[Riffer::Rig::Stores::MessageEntry]?
+  @prompt: Lyre::Prompt
+  @carried: Array[Lyre::State::Entries::entry]?
   @definitions: Hash[String, Lyre::Extensions::Mcp::definition?]
   @told: Array[String]
   @down: Array[String]
@@ -27,7 +29,9 @@ class Lyre::Conversation
     ?on_turn: ^(Array[Riffer::Messages::Base] messages, Symbol? stop_reason, Float seconds) -> void
   ) -> void
 
-  def turn: (String text, Lyre::Turn::_Output output, stopped: ^() -> bool) -> Symbol?
+  def turn: (Lyre::Prompt prompt, Lyre::Turn::_Output output, stopped: ^() -> bool, ?again: bool) -> Symbol?
+
+  def note: (String line) -> void
 
   def cancel: () -> void
 
@@ -41,15 +45,19 @@ class Lyre::Conversation
 
   def answer: (String text, Lyre::Turn::_Output output) -> Symbol?
 
+  def episode: () -> String?
+
   def prepare_episode: () -> void
+
+  def repeated: (Lyre::Prompt prompt) -> Lyre::Prompt
+
+  def withdraw: (String ref) -> void
 
   def quiet_since?: (Time time) -> bool
 
   def saved: () -> Array[Lyre::State::Entries::entry]
 
-  def messages_in: (Array[Lyre::State::Entries::entry] entries) -> Array[Riffer::Rig::Stores::MessageEntry]
-
-  def next_episode: (Array[Riffer::Rig::Stores::MessageEntry] messages) -> void
+  def next_episode: (Array[Lyre::State::Entries::entry] entries) -> void
 
   def attempt: (String text, Lyre::Turn::_Output output) -> Symbol?
 
@@ -61,7 +69,7 @@ class Lyre::Conversation
 
   def build_runtime: (Lyre::Extensions::Mcp::Offer mcp) -> Riffer::Rig::Runtime
 
-  def start_episode: (Array[Riffer::Rig::Stores::MessageEntry] carried, Lyre::Extensions::Mcp::Offer mcp) -> Riffer::Rig::Runtime
+  def start_episode: (Array[Lyre::State::Entries::entry] entries, Lyre::Extensions::Mcp::Offer mcp) -> Riffer::Rig::Runtime
 
   def runtime_from: (
     String? episode,
