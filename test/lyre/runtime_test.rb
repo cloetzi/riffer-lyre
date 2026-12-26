@@ -201,12 +201,6 @@ describe Lyre::Runtime do
       assert_includes(system_prompt(build(extensions: [extension("persona") { "Be terse." }])), "Be terse.")
     end
 
-    it "leaves out a disabled extension" do
-      write_settings("model" => "mock/model", "extensions" => {"disabled" => ["persona"]})
-
-      refute_includes(system_prompt(build(extensions: [extension("persona") { "Be terse." }])), "Be terse.")
-    end
-
     it "continues a saved conversation" do
       saved = {id: "a", messages: [{role: "user", content: "Hi"}], model: nil, reasoning: nil, skills: []}
       runtime = build(snapshot: saved)
@@ -268,21 +262,6 @@ describe Lyre::Runtime do
       write(File.join(home, ".riffer", "auth.json"), JSON.generate("mock" => {"type" => "api_key", "api_key" => "x"}))
 
       assert_child_answers("model provider \"mock\" has no api_key in the environment", env: {})
-    end
-  end
-
-  describe ".rebuild" do
-    it "takes the new extensions without the disabled ones, and keeps the conversation" do
-      write_settings("model" => "mock/model", "extensions" => {"disabled" => ["persona"]})
-      config = Lyre::Config.load(Lyre::Profile.new(profile_dir), env: mock_key)
-      runtime = build
-      runtime.ask("Hi")
-      extensions = [extension("persona") { "Be terse." }, extension("skills") { "Plan." }]
-      Lyre::Runtime.rebuild(runtime, config, extensions:)
-      runtime.ask("Hello?")
-      said = runtime.agent.session.messages.map(&:content).join("\n")
-
-      assert_equal([true, true, false], ["Hi", "Plan.", "Be terse."].map { |text| said.include?(text) })
     end
   end
 end

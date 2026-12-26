@@ -1,3 +1,5 @@
 module Lyre::Extensions::Persona
+  def self.load: (Lyre::Profile profile) -> [Lyre::Extensions::Loaded, Array[String]]
+
   def self.call: (String? text) -> Riffer::Rig::Extension
 end

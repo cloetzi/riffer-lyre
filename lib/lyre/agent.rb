@@ -17,7 +17,7 @@ class Lyre::Agent
   private_class_method :new
 
   def self.connections(config)
-    return {} if config.disabled_extensions.include?("mcp")
+    return {} unless config.extensions.key?("mcp")
 
     config.servers.to_h do |server|
       connection = Lyre::Mcp::Connection.new(
@@ -59,17 +59,10 @@ class Lyre::Agent
   end
 
   def rebuild_runtime(runtime, mcp:)
-    Lyre::Runtime.rebuild(runtime, @config, extensions: extensions(mcp))
+    runtime.rebuild(extensions: extensions(mcp), settings: {})
   end
 
   private
 
-  def extensions(mcp)
-    instructions = @config.instructions
-    [
-      Lyre::Extensions::Persona.call(instructions.persona),
-      Lyre::Extensions::Skills.call(instructions.skills),
-      mcp.extension
-    ]
-  end
+  def extensions(mcp) = @config.extensions.values.map { |extension| extension.build(mcp) }
 end
