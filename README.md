@@ -236,17 +236,18 @@ The facts are in the state folder, one paragraph each, in `learned/memory/USER.m
 
 With `"memory": "off"`, or with the `memory` extension disabled, Lyre neither reads nor writes these files. `max_chars` is the most that each of them may hold; when one is full, the model has to shorten or remove something first.
 
-Seven commands work on a profile. From a checkout of this repository, run them as `exe/lyre`:
+Eight commands work on a profile. From a checkout of this repository, run them as `exe/lyre`:
 
-| Command       | What it does                                            |
-| ------------- | ------------------------------------------------------- |
-| `lyre check`  | Says whether Lyre can start with the profile            |
-| `lyre config` | Shows every setting and the file it comes from          |
-| `lyre ask`    | Asks the profile one question and prints the answer     |
-| `lyre chat`   | Holds a conversation in the terminal and remembers it   |
-| `lyre login`  | Signs in to Matrix once, before the first `lyre serve`  |
-| `lyre serve`  | Connects chat apps to conversations, as a daemon        |
-| `lyre backup` | Writes the state and the profile to one encrypted file  |
+| Command        | What it does                                           |
+| -------------- | ------------------------------------------------------ |
+| `lyre check`   | Says whether Lyre can start with the profile           |
+| `lyre config`  | Shows every setting and the file it comes from         |
+| `lyre ask`     | Asks the profile one question and prints the answer    |
+| `lyre chat`    | Holds a conversation in the terminal and remembers it  |
+| `lyre login`   | Signs in to Matrix once, before the first `lyre serve` |
+| `lyre serve`   | Connects chat apps to conversations, as a daemon       |
+| `lyre backup`  | Writes the state and the profile to one encrypted file |
+| `lyre restore` | Fills an empty state folder from a backup              |
 
 ## Check a profile
 
@@ -455,7 +456,7 @@ This works while `lyre serve` or `lyre chat` runs. Lyre goes on answering; only 
 - the state folder: every saved chat, the messages that are not answered yet, and what Lyre has learned with its log;
 - the profile and the `_shared` folder next to it. If your profile is in Git, that repository stays the source: these copies show what Lyre ran with.
 
-It holds no secrets, because a profile only names them, and nothing of the Matrix sign-in: after a move, run `lyre login` again. The copies that Lyre keeps before it changes a saved format are left out too.
+It holds no secrets, because a profile only names them, and nothing of the Matrix sign-in: after a restore, run `lyre login` again. The copies that Lyre keeps before it changes a saved format are left out too.
 
 The file is always encrypted, with a key that you choose. Name its variable in the settings, and give it a long random value, such as the output of `openssl rand -hex 32`:
 
@@ -479,6 +480,38 @@ Lyre needs to write to the state folder to make the others wait, so don't mount 
 | 1           | There is no complete backup, for the reason on the error output                     |
 | 2           | The command was used wrongly, or the profile folder does not exist                  |
 | 130         | Ctrl-C ended it                                                                     |
+
+## Restore a backup
+
+```sh
+lyre restore --state /state profiles/example < lyre.backup
+```
+
+With the same version of Lyre, the same profile, the same secrets and a backup, Lyre goes on where it was. The state folder must be empty or missing. Lyre never replaces anything, so move an old one away first. Nothing takes its place before the whole file was read and checked.
+
+A backup of an older Lyre is brought up to date at the next start. One of a newer Lyre is refused.
+
+Then:
+
+1. Never start the old Lyre again. Both would answer the same messages.
+2. If the profile has a Matrix channel, run `lyre login`, because a backup holds nothing of the old sign-in.
+
+Messages that were waiting for an answer at the time of the backup are not answered after a restore, because the old Lyre may have done that. Send again what still matters.
+
+Lyre never writes to the profile. When it isn't the one from the backup, the command names the files that differ and puts the old ones into `before-restore` in the state folder. Copy from there what you want back, and delete that folder when you don't need it.
+
+In the container:
+
+```sh
+docker compose run --rm -T lyre restore --state /state /profiles/example < lyre.backup
+```
+
+| Exit status | Meaning                                                                                                              |
+| ----------- | -------------------------------------------------------------------------------------------------------------------- |
+| 0           | The state folder is restored                                                                                         |
+| 1           | Nothing was restored, for the reason on the error output, such as a wrong key, a damaged file or a folder in use     |
+| 2           | The command was used wrongly, or the profile folder does not exist                                                   |
+| 130         | Ctrl-C ended it, and nothing was restored                                                                            |
 
 ## Run in a container
 

@@ -5,7 +5,15 @@ require "tmpdir"
 module Lyre::CLI::Backup
   extend self
 
-  LEFT_OUT = ["lock", Lyre::State::WriteLock::FILE, "before-*", "runtime/matrix"].freeze
+  STATE = "state"
+  PROFILE = "profile"
+  LEFT_OUT = [
+    Lyre::State::Folder::LOCK,
+    Lyre::State::WriteLock::FILE,
+    Lyre::State::Filling::LOST_AND_FOUND,
+    "before-*",
+    "runtime/matrix"
+  ].freeze
 
   def call(profile, state_dir, out:, err:, env:)
     raise Lyre::Invalid, ["the backup would go to the terminal; send it to a file"] if out.tty?
@@ -14,7 +22,7 @@ module Lyre::CLI::Backup
     key = Lyre::Config.backup_key(written.settings, env)
     Lyre::State.open_beside(state_dir, profile:) do |beside|
       Dir.mktmpdir("lyre-backup") do |copy|
-        copy_state(beside, state_dir, File.join(copy, "state"))
+        copy_state(beside, state_dir, File.join(copy, STATE))
         copy_profile(profile, copy)
         out.binmode
         sealed = Lyre::Backup::Start.write(out, key, state: Lyre::State.version, fingerprint: written.fingerprint)
@@ -43,7 +51,7 @@ module Lyre::CLI::Backup
   end
 
   def copy_profile(profile, copy)
-    copy_until_same(profile.path, File.join(copy, "profile"))
+    copy_until_same(profile.path, File.join(copy, PROFILE))
     copy_until_same(profile.shared_dir, File.join(copy, Lyre::Profile::SHARED))
   end
 

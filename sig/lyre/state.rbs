@@ -11,6 +11,12 @@ class Lyre::State
 
   def self.open: [T] (String dir, profile: Lyre::Profile, ?migrations: Array[Lyre::State::Upgrade::migration]) { (Lyre::State) -> T } -> T
 
+  def self.fill: (String dir, profile: Lyre::Profile) { (String folder) -> void } -> void
+
+  def self.claim_empty: (String dir, Lyre::Profile profile) -> [String, File]
+
+  def self.lock: (String dir, String path) -> File
+
   def self.claim: (String dir, Lyre::Profile profile, Array[Lyre::State::Upgrade::migration] migrations) -> [Lyre::State, File]
 
   def self.open_beside: [T] (String dir, profile: Lyre::Profile, ?migrations: Array[Lyre::State::Upgrade::migration]) { (Lyre::State::Beside) -> T } -> T

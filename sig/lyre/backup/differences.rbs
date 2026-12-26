@@ -1,0 +1,11 @@
+module Lyre::Backup::Differences
+  extend ::Lyre::Backup::Differences
+end
+
+module Lyre::Backup::Differences
+  def between: (String one, String other) -> Array[String]
+
+  private
+
+  def content: (String folder, String name) -> String?
+end
