@@ -41,3 +41,13 @@ jobs:
           bundler-cache: true
       - run: bin/setup
       - run: ${{ matrix.run }}
+
+  image:
+    runs-on: ubuntu-latest
+    name: image
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bin/image

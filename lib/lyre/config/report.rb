@@ -23,8 +23,8 @@ module Lyre::Config::Report
   def variable_note(key, value, env)
     return [] unless key.match?(VARIABLES_ENTRY)
 
-    name = value.find { |candidate| Lyre::Config::Secrets.set?(candidate, env) }
-    [name ? "#{name} is set" : "no variable is set"]
+    variable = value.lazy.filter_map { |name| Lyre::Config::SecretFiles.source(name, env) }.first
+    [variable ? "#{variable} is set" : "no variable is set"]
   end
 
   def align(rows, footer)

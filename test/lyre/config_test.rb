@@ -127,6 +127,12 @@ describe Lyre::Config do
       end
     end
 
+    it "raises Invalid when the file of a variable can't be read" do
+      assert_raises_with_message(Lyre::Invalid, "MAIL_KEY_FILE: file is missing") do
+        Lyre::Config.load(profile_with_providers(server: server_with_key), env: {"MAIL_KEY_FILE" => "/no/such/file"})
+      end
+    end
+
     it "raises Invalid when environment variables are missing" do
       assert_raises_with_message(
         Lyre::Invalid,
@@ -152,6 +158,18 @@ describe Lyre::Config do
       assert_equal(
         [["keyed", "https://a.example/v1", "hunter2", {"top_k" => 20}], ["open", "https://b.example/v1", nil, {}]],
         providers.map { |provider| [provider.name, provider.url, provider.key, provider.options] }
+      )
+    end
+
+    it "takes the keys of servers, listed providers and known providers from files" do
+      profile.write("key", "hunter2\n")
+      names = %w[MAIL_KEY FIRST_KEY ANTHROPIC_API_KEY]
+      env = names.to_h { |name| ["#{name}_FILE", File.join(profile.path, "key")] }
+      config = Lyre::Config.load(profile_with_providers(server: server_with_key), env:)
+
+      assert_equal(
+        [{"Authorization" => "hunter2"}, "hunter2", ["hunter2"] * 3],
+        [config.servers.first.headers, config.providers.first.key, config.env.values_at(*names)]
       )
     end
 

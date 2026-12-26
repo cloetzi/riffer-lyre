@@ -134,6 +134,14 @@ describe Lyre::Agent do
   end
 
   describe "#build_runtime" do
+    it "gives the model provider a key that is in a file" do
+      profile.write("key", "hunter2\n")
+      write_settings("model" => "anthropic/claude-sonnet-5-6")
+      env = {"ANTHROPIC_API_KEY_FILE" => File.join(profile.path, "key")}
+
+      assert_equal("anthropic/claude-sonnet-5-6", open_agent(env:) { |agent| build_runtime(agent).model })
+    end
+
     it "gives the agent its persona" do
       write_settings
       profile.write("AGENTS.md", "Be terse.")

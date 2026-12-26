@@ -93,6 +93,7 @@ class Lyre::Config
   attr_reader providers: Array[Provider]
   attr_reader instructions: Lyre::Instructions::Loaded
   attr_reader fingerprint: String
+  attr_reader env: Hash[String, String]
 
   def initialize: (
     model: String,
@@ -104,7 +105,8 @@ class Lyre::Config
     channels: Array[Channel],
     providers: Array[Provider],
     instructions: Lyre::Instructions::Loaded,
-    fingerprint: String
+    fingerprint: String,
+    env: Hash[String, String]
   ) -> void
 
   def self.validate: (Lyre::Profile profile) -> [Lyre::Config::Merge::Result, Lyre::Instructions::Loaded, Array[String]]

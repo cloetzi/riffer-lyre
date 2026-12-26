@@ -89,6 +89,15 @@ describe Lyre::CLI do
       )
     end
 
+    it "does not note a variable that is set through a file" do
+      profile = fixture("missing_variables")
+
+      assert_equal(
+        [0, "#{profile} is valid\n", ""],
+        start("check", profile, env: {"CALENDAR_KEY_FILE" => "/run/secrets/calendar", "ORG_ID" => "red"})
+      )
+    end
+
     it "prints only that the profile is valid when its variables are set" do
       profile = fixture("valid")
 

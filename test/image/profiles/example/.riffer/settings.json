@@ -1,0 +1,4 @@
+{
+  "model": "anthropic/claude-sonnet-5-6",
+  "extensions": { "disabled": ["persona"] }
+}

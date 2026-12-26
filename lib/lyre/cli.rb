@@ -49,7 +49,7 @@ module Lyre::CLI
       return 1
     end
 
-    unset = result.variables.reject { |name| Lyre::Config::Secrets.set?(name, env) }
+    unset = result.variables.reject { |name| Lyre::Config::SecretFiles.source(name, env) }
     out.puts(unset.map { |name| "note: environment variable #{name} is not set" })
     out.puts(result.notes.map { |note| "note: #{note}" })
     out.puts("#{profile_dir} is valid")
