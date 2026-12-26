@@ -204,7 +204,7 @@ describe Lyre::Extensions::Mcp do
       tool = tools_of(Lyre::Extensions::Mcp.call(servers, limits)).fetch("calendar__read")
       response = tool.new.call_with_validation(context: Riffer::Agent::Context.new)
 
-      assert_equal([2.0, "read\n[Cut 4 of 8 characters]"], [tool.timeout, response.content])
+      assert_equal([2.0, "read"], [tool.timeout, response.content.lines.first.chomp])
     end
   end
 end

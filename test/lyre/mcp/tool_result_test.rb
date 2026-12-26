@@ -12,6 +12,11 @@ describe Lyre::Mcp::ToolResult do
 
   def text(text) = {"type" => "text", "text" => text}
 
+  def cut(shown, length)
+    "[Cut: these are the first #{shown} of #{length} characters. " \
+      "To see the rest, ask for less or for a later part, if the tool allows it.]"
+  end
+
   describe ".to_response" do
     it "is an error when the answer has no content" do
       assert_equal([true, "The server's answer has no content."], outcome(respond(nil)))
@@ -35,10 +40,10 @@ describe Lyre::Mcp::ToolResult do
       assert_equal("abcde", respond([text("abcde")], max_result: 5).content)
     end
 
-    it "cuts a longer text and says how much is missing" do
+    it "cuts a longer text and says how to get the rest" do
       response = respond([text("abcdefgh")], max_result: 5)
 
-      assert_equal("abcde\n[Cut 3 of 8 characters]", response.content)
+      assert_equal("abcde\n#{cut(5, 8)}", response.content)
     end
 
     it "says what it left out" do
@@ -78,7 +83,7 @@ describe Lyre::Mcp::ToolResult do
     it "cuts a long structured result" do
       response = respond([], max_result: 5, structuredContent: {"sum" => 3})
 
-      assert_equal("{\"sum\n[Cut 4 of 9 characters]", response.content)
+      assert_equal("{\"sum\n#{cut(5, 9)}", response.content)
     end
 
     it "says that it left out a structured result that is not an object" do
@@ -102,7 +107,7 @@ describe Lyre::Mcp::ToolResult do
     end
 
     it "cuts a long error too" do
-      assert_equal("abcde\n[Cut 1 of 6 characters]", respond([text("abcdef")], max_result: 5, isError: true).content)
+      assert_equal("abcde\n#{cut(5, 6)}", respond([text("abcdef")], max_result: 5, isError: true).content)
     end
 
     it "is an error when a structured result can't be written as JSON" do

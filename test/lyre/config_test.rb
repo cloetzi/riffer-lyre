@@ -251,7 +251,7 @@ describe Lyre::Config do
     it "builds the mail server from the shared file with its timeout" do
       config = load_fixture("valid", env: {"CALENDAR_KEY" => "secret123"})
 
-      assert_mail_server(config, timeout: 30, max_result: 50_000)
+      assert_mail_server(config, timeout: 30, max_result: 16_000)
     end
 
     it "fills in the placeholders of a url and lists the secrets" do

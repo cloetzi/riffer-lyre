@@ -21,7 +21,7 @@ class Lyre::Config
   DEFAULT_IDLE_HOURS = 4
   DEFAULT_CARRY_MESSAGES = 6
   DEFAULT_TIMEOUT = 60
-  DEFAULT_MAX_RESULT = 50_000
+  DEFAULT_MAX_RESULT = 16_000
 
   def self.load(profile, env:)
     written = read(profile)

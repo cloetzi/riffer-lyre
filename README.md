@@ -112,6 +112,16 @@ A variable can also come from a file, as Compose and Kubernetes provide secrets:
 
 A secret in a URL is percent-encoded. A placeholder anywhere else in a URL is refused, so the environment can't decide where data goes. When a server fails, Lyre puts `[secret]` in place of these values in the message it prints and gives the model. The servers in the example don't exist, so replace their URLs with your own.
 
+A server's `max_result` is the most characters of one tool result that the model gets: 16,000 unless you set it, which is about 4,000 tokens of English text. Lyre cuts a longer result and tells the model how to ask for the rest. Every result stays in the conversation, so three full ones take about 12,000 tokens of the model's context until a new episode starts. Set a lower number for a model with a small context, and a higher one for a server whose results are only useful whole:
+
+```json
+"notes": {
+  "url": "https://notes.example/mcp",
+  "tools": { "allow": ["read_*"] },
+  "max_result": 40000
+}
+```
+
 ### Use a local model or a gateway
 
 A model that runs on your own machine, or behind a gateway, needs an entry under `providers` that says where it is. The endpoint must speak OpenAI's Chat Completions API, as llama.cpp, Ollama, vLLM and most gateways do:
