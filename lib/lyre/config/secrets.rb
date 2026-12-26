@@ -21,7 +21,7 @@ module Lyre::Config::Secrets
 
       auth = hash_at(server, "auth")
       problems = url_problems(server["url"]) + auth_problems(auth) + header_problems(hash_at(server, "headers"), auth)
-      problems.map { |key, problem| "#{path}: \"mcp.servers.#{name}.#{key}\" #{problem}" }
+      problems.map { |key, problem| "#{path}: #{"mcp.servers.#{name}.#{key}".inspect} #{problem}" }
     end
   end
 
