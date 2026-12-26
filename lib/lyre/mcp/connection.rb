@@ -5,10 +5,14 @@ class Lyre::Mcp::Connection
   HTTP_TIMEOUT_MARGIN = 1.1
   REFUSED = %i[bad_request not_found].freeze
 
-  def initialize(url:, timeout:, headers: {})
+  # @dynamic secrets
+  attr_reader :secrets
+
+  def initialize(url:, timeout:, headers: {}, secrets: [])
     @url = url
     @timeout = timeout
     @headers = headers
+    @secrets = secrets
     http_timeout = timeout * HTTP_TIMEOUT_MARGIN
     transport = MCP::Client::HTTP.new(url:, headers:, max_reconnection_wait: http_timeout) do |http|
       http.options.timeout = http_timeout
@@ -25,7 +29,7 @@ class Lyre::Mcp::Connection
   end
 
   def reconnect
-    fresh = Lyre::Mcp::Connection.new(url: @url, timeout: @timeout, headers: @headers)
+    fresh = Lyre::Mcp::Connection.new(url: @url, timeout: @timeout, headers: @headers, secrets: @secrets)
     fresh.connect
     # The mcp gem sends the Mcp-Param headers that a tool asks for only on a connection that has listed the tools:
     # https://github.com/modelcontextprotocol/ruby-sdk/blob/v1.15.0/lib/mcp/client/http.rb#L950

@@ -6,6 +6,7 @@ require "json"
 require "open3"
 require "rbconfig"
 require "support/agreeing_host"
+require "support/scripted_provider"
 require "tmpdir"
 
 describe Lyre::Runtime do
@@ -104,6 +105,28 @@ describe Lyre::Runtime do
       runtime = build
 
       assert_equal(["mock/model", "low"], [runtime.model, runtime.reasoning])
+    end
+
+    it "stops a turn at the step limit of the profile" do
+      write_settings("model" => "scripted/model", "max_steps" => 2)
+      call = {content: "Again.", tool_calls: [{name: "clock", arguments: {}}]}
+      ScriptedProvider.answer_with(call, call, call)
+      response = build(env: ScriptedProvider::ENVIRONMENT).ask("Hello?")
+
+      assert_equal([:max_steps, 2], [response.outcome.reason, response.steps])
+    ensure
+      ScriptedProvider.unregister
+    end
+
+    it "caches the prompts of an anthropic model" do
+      write_settings("model" => "anthropic/model")
+      runtime = build(env: {"ANTHROPIC_API_KEY" => "x"})
+
+      assert_equal({type: :ephemeral}, runtime.agent.config.model_options[:cache_control])
+    end
+
+    it "sends no cache option to another model" do
+      refute_includes(build.agent.config.model_options, :cache_control)
     end
 
     it "ignores a model and reasoning in the environment" do

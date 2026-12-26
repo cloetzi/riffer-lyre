@@ -66,6 +66,7 @@ export PATH="$(rbenv root)/versions/$(cat .ruby-version)/bin:$PATH"
 
 - **Entry point.** `lib/lyre.rb` sets up Zeitwerk (file paths match constant names) and defines `Lyre`. Code uses the compact style (`module Lyre::Some::Thing`). `lib/lyre/version.rb` assigns `Lyre::VERSION` without opening the module (Zeitwerk autoloads it), and the gemspec reads the version out of the file rather than requiring it.
 - **Command.** `exe/lyre` makes UTF-8 the encoding of files and arguments, whatever the locale, and passes the arguments, streams and environment to `Lyre::CLI.start` (`lib/lyre/cli.rb`), which returns the exit status.
+- **Agent.** `Lyre::Agent.open` puts a profile's agent together for a command: it refuses a writable profile, connects the MCP servers once and closes them after its block. `#build_runtime` gives each conversation its own runtime, which the caller closes.
 - **State.** `Lyre::State` is the only code that writes to the state folder, and `Lyre::State::Transcript` saves each message with its time and its source (`owner`, `model`, `tool` or `lyre`).
 - **Profile.** `Lyre::Profile` is the only code that knows where a profile's files are. Other code gets it, or the one path it needs.
 - **Problems.** What the owner has to fix ends the start as one `Lyre::Invalid` with a list of `problems`. Only the functions that a command calls raise it. The ones below return their problems in a list next to the result, never in its place.

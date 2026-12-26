@@ -62,13 +62,7 @@ module Lyre::CLI
     return refuse(misuse, err) if misuse
 
     profile = Lyre::Profile.new(positional.fetch(0))
-    writable = Lyre::Config::ReadOnly.first_writable(profile) if flags.empty?
-    if writable
-      err.puts(Lyre::Config::ReadOnly.problem(writable))
-      return 1
-    end
-
-    Lyre::CLI::Ask.call(profile, positional.fetch(1), out:, err:, env:)
+    Lyre::CLI::Ask.call(profile, positional.fetch(1), dev: flags.any?, out:, err:, env:)
   end
 
   def folder_misuse(command, arguments)

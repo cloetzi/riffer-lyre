@@ -14,6 +14,8 @@ module Lyre::Runtime
 
   def self.endpoint_problems: (Hash[String, String] env) -> Array[String]
 
+  def self.model_options: (String model) -> Hash[Symbol, Hash[Symbol, Symbol]]
+
   def self.install_credentials: (String model, Riffer::Rig::Env rig_env) -> Array[String]
 
   def self.extension_problems: (Riffer::Rig::Runtime runtime) -> Array[String]

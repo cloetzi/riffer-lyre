@@ -9,6 +9,7 @@ class Lyre::Mcp::Server
   @tools: Array[Lyre::Mcp::Connection::_ToolDefinition]
   @clock: ^() -> Float
   @connect_seconds: Integer | Float
+  @secrets: Array[String]
   @lock: Mutex
   @current: Lyre::Mcp::SharedConnection
   @unclosed: Array[Lyre::Mcp::SharedConnection]
@@ -23,9 +24,9 @@ class Lyre::Mcp::Server
 
   def self.start: (String name, Lyre::Mcp::Connection connection, clock: ^() -> Float, connect_seconds: Integer | Float) -> [Lyre::Mcp::Server?, String?]
 
-  def self.try: [T] (Integer | Float seconds) { (Integer | Float) -> T } -> [T?, String?]
+  def self.try: [T] (Integer | Float seconds, Array[String] secrets) { (Integer | Float) -> T } -> [T?, String?]
 
-  def self.reason: (StandardError error) -> String
+  def self.reason: (StandardError error, Array[String] secrets) -> String
 
   def self.one_line: (String text) -> String
 

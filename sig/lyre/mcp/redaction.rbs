@@ -1,0 +1,7 @@
+module Lyre::Mcp::Redaction
+  REPLACEMENT: String
+
+  def self.call: (String text, Array[String] secrets) -> String
+
+  def self.raw_or_percent_encoded: (String secret) -> Regexp
+end
