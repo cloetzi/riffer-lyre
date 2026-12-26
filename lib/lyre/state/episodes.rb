@@ -3,8 +3,8 @@
 class Lyre::State::Episodes
   SECONDS_PER_HOUR = 3600
 
-  # @dynamic conversation
-  attr_reader :conversation
+  # @dynamic conversation, sessions
+  attr_reader :conversation, :sessions
 
   def initialize(conversation, sessions:, settings:, fingerprint:, clock:, closed:)
     @conversation = conversation

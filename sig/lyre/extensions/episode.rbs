@@ -1,0 +1,15 @@
+class Lyre::Extensions::Episode < Data
+  attr_reader id: String
+  attr_reader sessions: Lyre::State::Sessions
+  attr_reader learned: Lyre::State::Learned
+  attr_reader source: ^() -> String
+  attr_reader tell: ^(String line) -> void
+
+  def self.new: (
+    id: String,
+    sessions: Lyre::State::Sessions,
+    learned: Lyre::State::Learned,
+    source: ^() -> String,
+    tell: ^(String line) -> void
+  ) -> instance
+end

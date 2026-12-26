@@ -12,6 +12,7 @@ class Lyre::State::Episodes
   @carried: Array[Lyre::State::Entries::entry]?
 
   attr_reader conversation: String
+  attr_reader sessions: Lyre::State::Sessions
 
   def initialize: (
     String conversation,

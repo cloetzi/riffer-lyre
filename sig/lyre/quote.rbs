@@ -1,0 +1,12 @@
+module Lyre::Quote
+  extend ::Lyre::Quote
+end
+
+module Lyre::Quote
+  SHORTEST: Integer
+  NOT_SAID: Regexp
+
+  def problem: (String quote, Array[Lyre::State::Entries::entry] entries, sources: Array[String]) -> String?
+
+  def plain: (String text) -> String
+end

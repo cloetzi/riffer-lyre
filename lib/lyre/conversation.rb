@@ -8,9 +8,10 @@ class Lyre::Conversation
   BROKEN_OFF = "The answer to this message broke off: \"%s\"\n" \
     "What was already done for it is above. Go on from there and answer it."
 
-  def initialize(agent:, episodes:, clock:, on_turn: -> (_messages, _stop_reason, _seconds) { })
+  def initialize(agent:, episodes:, learned:, clock:, on_turn: -> (_messages, _stop_reason, _seconds) { })
     @agent = agent
     @episodes = episodes
+    @learned = learned
     @clock = clock
     @on_turn = on_turn
     @messages = []
@@ -27,7 +28,8 @@ class Lyre::Conversation
     @joining = joining
     reported do
       end_episode
-      answer(again ? repeated(prompts) : prompts, NotedOutput.new(output) { |line| note(line) })
+      @output = NotedOutput.new(output) { |line| note(line) }
+      answer(again ? repeated(prompts) : prompts, @output)
     end
   end
 
@@ -153,7 +155,7 @@ class Lyre::Conversation
     if runtime.nil?
       runtime = build_runtime(mcp)
     elsif mcp.definitions != @definitions
-      @agent.rebuild_runtime(runtime, mcp:, also: @joins)
+      @agent.rebuild_runtime(runtime, mcp:, episode: offered(runtime.id), also: @joins)
     end
 
     @definitions = mcp.definitions
@@ -188,6 +190,18 @@ class Lyre::Conversation
 
   def runtime_from(episode, entries, mcp)
     snapshot = Lyre::State::Transcript.snapshot(episode, entries)
-    @agent.build_runtime(host: Riffer::Rig::Hosts::Null.new, mcp:, also: @joins, snapshot:)
+    @agent.build_runtime(
+      host: Riffer::Rig::Hosts::Null.new,
+      mcp:,
+      episode: offered(episode.to_s),
+      also: @joins,
+      snapshot:
+    )
+  end
+
+  def offered(id)
+    source = -> { @prompts.fetch(-1).source }
+    tell = -> (line) { @output.notice(line) }
+    Lyre::Extensions::Episode.new(id:, sessions: @episodes.sessions, learned: @learned, source:, tell:)
   end
 end

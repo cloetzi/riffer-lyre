@@ -22,6 +22,7 @@ module Lyre::CLI::Serve
 
         err.puts("fingerprint #{agent.fingerprint}", agent.missing)
         conversations = state.conversations(settings: agent.episodes, fingerprint: agent.fingerprint, clock: CLOCK)
+        learned = state.learned(clock: CLOCK)
         last_runs = state.last_runs
         last_runs.watch(agent.jobs.map(&:name), CLOCK.call)
         quiet_jobs, chat_jobs = agent.jobs.partition(&:quiet)
@@ -39,9 +40,16 @@ module Lyre::CLI::Serve
             clock: CLOCK,
             log:
           ) do |name|
-            Lyre::SideTurn.new(agent, clock: CLOCK, on_turn: turn_logs.fetch(name)) do |room|
-              conversations.episodes(conversation_id(name, room)).carried
-            end
+            Lyre::SideTurn
+              .new(
+                agent,
+                sessions: state.sessions,
+                learned:,
+                clock: CLOCK,
+                on_turn: turn_logs.fetch(name)
+              ) do |room|
+                conversations.episodes(conversation_id(name, room)).carried
+              end
           end
 
         background = Lyre::Background.new(conversations, [quiet], clock: CLOCK, log:)
@@ -51,6 +59,7 @@ module Lyre::CLI::Serve
             Lyre::Conversation.new(
               agent:,
               episodes: conversations.episodes(id),
+              learned:,
               clock: CLOCK,
               on_turn: turn_logs.fetch(name)
             )

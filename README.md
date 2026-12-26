@@ -100,7 +100,7 @@ profiles/
     skills/weekly-plan/SKILL.md    instructions the agent loads when a task calls for them
 ```
 
-`.riffer/settings.json` and `AGENTS.md` are required. A profile that needs no `AGENTS.md` says so with `"extensions": {"disabled": ["persona"]}`; `skills` and `mcp` can be disabled the same way. A setting in the profile wins over the same one in `_shared`, and an MCP server or a provider that both name is taken whole from the profile.
+`.riffer/settings.json` and `AGENTS.md` are required. A profile that needs no `AGENTS.md` says so with `"extensions": {"disabled": ["persona"]}`; `skills`, `mcp` and `memory` can be disabled the same way. A setting in the profile wins over the same one in `_shared`, and an MCP server or a provider that both name is taken whole from the profile.
 
 Each entry under `mcp.servers` is a server whose tools the agent may use. The agent only sees the tools that match a pattern under `tools.allow` or `tools.ask`. Settings never hold a secret: `auth` names the environment variable to read it from, and a `${name}` placeholder in `headers`, in the path of `url` or in the value of one of its parameters says where it goes:
 
@@ -222,6 +222,19 @@ On the day the clocks go forward, a run in the hour that is left out doesn't tak
 ```json
 "episodes": { "idle_hours": 4, "carry_messages": 6 }
 ```
+
+### What Lyre remembers
+
+In `lyre chat` and `lyre serve`, the model can keep a lasting fact for every later conversation, such as "I'm vegetarian, by the way". Lyre tells you about each change in one line of its own, `Noted: …` or `Removed: …`, and the model can't leave that out. A change needs a quote from the same chat, and Lyre checks that it was said there: by you for a fact about you, by you or the model for anything else. A web page or another tool result can't be quoted.
+
+The facts are in the state folder, one paragraph each, in `learned/memory/USER.md` (about you) and `learned/memory/MEMORY.md` (the rest). You can edit both by hand. All rooms share them, and the model gets them at the start of an episode. `learned/log.jsonl` lists every change.
+
+```json
+"learning": { "memory": "auto" },
+"memory": { "max_chars": 4000 }
+```
+
+With `"memory": "off"`, or with the `memory` extension disabled, Lyre neither reads nor writes these files. `max_chars` is the most that each of them may hold; when one is full, the model has to shorten or remove something first.
 
 Six commands work on a profile. From a checkout of this repository, run them as `exe/lyre`:
 

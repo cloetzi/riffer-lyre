@@ -1,0 +1,41 @@
+module Lyre::Memory
+end
+
+module Lyre::Memory::Tool
+  extend ::Lyre::Memory::Tool
+end
+
+module Lyre::Memory::Tool
+  NAME: String
+  DESCRIPTION: String
+  FILES: Hash[String, String]
+  SOURCES: Hash[String, Array[String]]
+  ACTIONS: Array[String]
+  SOURCE: String
+
+  def build: (Lyre::Extensions::Episode episode, max_chars: Integer) -> singleton(Riffer::Tool)
+
+  def call: (
+    Lyre::Extensions::Episode episode,
+    action: String,
+    file: String,
+    quote: String,
+    text: String?,
+    old_text: String?,
+    max_chars: Integer
+  ) -> Riffer::Tools::Response
+
+  def line: (Lyre::State::Learned::Edit edit) -> String
+
+  private
+
+  def missing: (String action, String? text, String? old_text) -> String?
+
+  def quote_problem: (Lyre::Extensions::Episode episode, String file, String quote) -> String?
+
+  def matching: (Array[String] entries, String text) -> Array[String]
+
+  def ambiguous: (String file, Array[String] found) -> String
+
+  def one_line: (String? text) -> String
+end

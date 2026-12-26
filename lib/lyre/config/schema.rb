@@ -36,6 +36,7 @@ module Lyre::Config::Schema
   PLAIN_HTTP_SCHEME = %r{\Ahttp://}i
   HOMESERVER = %r{\Ahttps?://[^/?\#@$\s]+/?\z}i
   MATRIX_USER = /\A@[^:\s]+:\S+\z/
+  LEARNING = %w[auto off].freeze
   REASONING_LEVELS = %w[off low medium high xhigh max].freeze
 
   ROLES = %w[review].freeze
@@ -67,6 +68,10 @@ module Lyre::Config::Schema
 
   COUNT_CHECK = lambda do |value|
     value.is_a?(Integer) && !value.negative? ? nil : "must be a whole number, 0 or more"
+  end
+
+  LEARNING_CHECK = lambda do |value|
+    LEARNING.include?(value) ? nil : "must be one of #{LEARNING.map(&:inspect).join(", ")}"
   end
 
   EXTENSIONS_CHECK = lambda do |value|
@@ -177,6 +182,8 @@ module Lyre::Config::Schema
         ),
         name_check: PROVIDER_NAME_CHECK
       ),
+      "learning" => Branch.new(children: {"memory" => Leaf.new(check: LEARNING_CHECK)}),
+      "memory" => Branch.new(children: {"max_chars" => Leaf.new(check: POSITIVE_INTEGER_CHECK)}),
       "extensions" => Branch.new(children: {"disabled" => Leaf.new(check: EXTENSIONS_CHECK)}),
       "channels" => Branch.new(
         children: {

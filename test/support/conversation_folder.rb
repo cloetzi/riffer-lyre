@@ -7,14 +7,16 @@ require "support/time_stamps"
 require "tmpdir"
 
 class ConversationFolder
-  attr_reader :sessions
+  attr_reader :sessions, :learned
   attr_accessor :now
 
   def initialize(settings = {}, mcp_url: nil, allow: ["*"])
     @now = Time.at(0)
     @profile = ProfileFolder.new
     @dir = Dir.mktmpdir
-    @sessions = Lyre::State::Sessions.new(@dir, Lyre::State::WriteLock.new(@dir))
+    writes = Lyre::State::WriteLock.new(@dir)
+    @sessions = Lyre::State::Sessions.new(FileUtils.mkdir(File.join(@dir, "sessions")).first, writes)
+    @learned = Lyre::State::Learned.new(File.join(@dir, "learned"), writes, clock: -> { @now })
     server = {"url" => mcp_url, "insecure_http" => true, "tools" => {"allow" => allow}}
     servers = mcp_url ? {"server" => server} : {}
     @profile.write("AGENTS.md", "Be terse.")
@@ -26,7 +28,7 @@ class ConversationFolder
   end
 
   def conversation(agent, id: "room")
-    Lyre::Conversation.new(agent:, episodes: episodes_for(agent, id), clock: -> { @now })
+    Lyre::Conversation.new(agent:, episodes: episodes_for(agent, id), learned:, clock: -> { @now })
   end
 
   def episodes_for(agent, id = "room")

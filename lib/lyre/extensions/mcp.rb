@@ -7,8 +7,8 @@ module Lyre::Extensions::Mcp
 
   Offer = Data.define(:extension, :definitions, :down, :left_out)
 
-  def self.load(_profile)
-    [Lyre::Extensions::Loaded.new({}, &:extension), []]
+  def self.load(_profile, _settings)
+    [Lyre::Extensions::Loaded.new({}) { |mcp, _episode| mcp.extension }, []]
   end
 
   def self.call(servers, settings)

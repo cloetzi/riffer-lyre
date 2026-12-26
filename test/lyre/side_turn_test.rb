@@ -20,9 +20,18 @@ describe Lyre::SideTurn do
       end
 
       yield(
-        Lyre::SideTurn.new(agent, clock: -> { folder.now += 1 }, on_turn:) { |room|
-          [SavedMessages.build("owner", "In #{room}")]
-        }
+        Lyre::SideTurn
+          .new(
+            agent,
+            sessions: folder.sessions,
+            learned: folder.learned,
+            clock: lambda {
+              folder.now += 1
+            },
+            on_turn:
+          ) { |room|
+            [SavedMessages.build("owner", "In #{room}")]
+          }
       )
     end
   end
@@ -37,6 +46,14 @@ describe Lyre::SideTurn do
         [[:completed, "Rain at noon."], "In !home\n\nWhat is on today?", []],
         [answer, seen, folder.sessions.list]
       )
+    end
+
+    it "can't learn about the owner" do
+      arguments = {action: "add", file: "USER.md", quote: "In !home", text: "Is at home"}
+      ScriptedProvider.answer_with({tool_calls: [{name: "remember", arguments:}]}, {content: "Rain."})
+      side_turn { |turn| turn.call("!home", "What is on today?") }
+
+      assert_empty(folder.learned.entries("memory/USER.md"))
     end
 
     it "reports the turn, also a failed one" do
