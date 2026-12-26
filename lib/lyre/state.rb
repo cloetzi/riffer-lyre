@@ -38,6 +38,8 @@ class Lyre::State
 
   def channel_folder(name) = runtime_folder(name)
 
+  def journal(channel) = Lyre::State::Journal.new(File.join(runtime_folder("journals"), "#{channel}.jsonl"))
+
   private
 
   def runtime_folder(name) = Lyre::State::Folder.create(File.join(@runtime, name))

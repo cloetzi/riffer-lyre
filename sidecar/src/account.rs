@@ -115,12 +115,12 @@ pub async fn unverified(client: &Client, users: impl IntoIterator<Item = &OwnedU
     Ok(found)
 }
 
-pub async fn read<T: for<'a> Deserialize<'a>>(client: &Client, key: &[u8]) -> Result<Option<T>> {
+async fn read<T: for<'a> Deserialize<'a>>(client: &Client, key: &[u8]) -> Result<Option<T>> {
     let saved = client.state_store().get_custom_value(key).await.context("the Matrix store cannot be read")?;
     saved.map(|value| serde_json::from_slice(&value).context("the Matrix store is damaged")).transpose()
 }
 
-pub async fn write<T: Serialize>(client: &Client, key: &[u8], value: &T) -> Result<()> {
+async fn write<T: Serialize>(client: &Client, key: &[u8], value: &T) -> Result<()> {
     client
         .state_store()
         .set_custom_value_no_read(key, serde_json::to_vec(value)?)

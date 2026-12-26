@@ -16,23 +16,22 @@ module Lyre::CLI::Serve
         end
 
         log = -> (line) { err.puts(line) }
-        channels = agent.channels.to_h do |channel|
-          [channel.name, open_channel.call(channel, state.channel_folder(channel.name), agent.env, log)]
+        channels = agent.channels.to_h do |settings|
+          [settings, open_channel.call(settings, state.channel_folder(settings.name), agent.env, log)]
         end
 
         err.puts("fingerprint #{agent.fingerprint}", agent.missing)
-        turn_logs = channels.to_h do |name, _channel|
+        routers = channels.map do |settings, channel|
           turn_log = Lyre::Daemon::TurnLog.new(
             out,
             profile: profile.name,
             fingerprint: agent.fingerprint,
-            channel: name
+            channel: settings.name
           )
-          [name, turn_log]
+          build_router(agent, state, settings, channel, turn_log, log:)
         end
 
-        router = build_router(agent, state.sessions, channels, turn_logs, log:)
-        problem = until_signalled { |stopping| Lyre::Daemon.run(channels.values, router, stopping:) }
+        problem = until_signalled { |stopping| Lyre::Daemon.run(routers, stopping:) }
         raise Lyre::Invalid, [problem] if problem
       end
     end
@@ -47,17 +46,18 @@ module Lyre::CLI::Serve
 
   private
 
-  def build_router(agent, sessions, channels, turn_logs, log:)
-    Lyre::Daemon::Router.new(agent.channels.to_h { |channel| [channel.name, channel.allowed] }, log:) do |name, room|
+  def build_router(agent, state, settings, channel, turn_log, log:)
+    name = settings.name
+    journal = state.journal(name)
+    Lyre::Daemon::Router.new(channel, journal, allowed: settings.allowed, clock: CLOCK, log:) do |room|
       conversation = Lyre::Conversation.new(
         id: "#{name}:#{room}",
         agent:,
-        sessions:,
+        sessions: state.sessions,
         clock: CLOCK,
-        on_turn: -> (messages, stop_reason, seconds) { turn_logs.fetch(name).write(messages, stop_reason, seconds) }
+        on_turn: -> (messages, stop_reason, seconds) { turn_log.write(messages, stop_reason, seconds) }
       )
-      output = Lyre::Daemon::RoomOutput.new(channels.fetch(name), room)
-      Lyre::Actor.new(conversation, output:, log:, close_seconds: CLOSE_SECONDS)
+      Lyre::Actor.new(conversation, log:, close_seconds: CLOSE_SECONDS)
     end
   end
 

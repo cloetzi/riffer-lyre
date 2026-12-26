@@ -29,9 +29,10 @@ module Lyre::CLI::Serve
 
   def build_router: (
     Lyre::Agent agent,
-    Lyre::State::Sessions sessions,
-    Hash[String, Lyre::Channel::_Channel] channels,
-    Hash[String, Lyre::Daemon::TurnLog] turn_logs,
+    Lyre::State state,
+    Lyre::Config::Channel settings,
+    Lyre::Channel::_Channel channel,
+    Lyre::Daemon::TurnLog turn_log,
     log: ^(String) -> void
   ) -> Lyre::Daemon::Router
 

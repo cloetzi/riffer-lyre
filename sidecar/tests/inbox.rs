@@ -75,10 +75,10 @@ async fn passes_on_a_message_once_its_key_arrives() {
     world.room().await;
     let sent = world.write(&world.owner, text("early"), event_id!("$1")).await;
     world.receive(vec![sent]).await;
-    assert!(world.messages().is_empty());
+    assert_eq!((world.messages().len(), world.inbox.settled()), (0, false));
     world.deliver_keys().await;
     world.receive_nothing().await;
-    assert_eq!(world.messages(), ["early"]);
+    assert_eq!((world.messages(), world.inbox.settled()), (vec!["early".to_owned()], true));
 }
 
 #[tokio::test]
@@ -146,8 +146,9 @@ async fn sends_an_answer_encrypted() {
     world.room().await;
     let (sent, mock) = world.server.mock_room_send().ok_with_capture(event_id!("$1"), lyre_id());
     mock.mount().await;
-    serve::answer(&world.lyre, &allowed(), the_room(), "**hi**").await.unwrap();
+    serve::answer(&world.lyre, &allowed(), the_room(), "**hi**", "t1".into()).await.unwrap();
     let sent = sent.await.unwrap().json().get().to_owned();
+    assert_eq!(world.requests("/send/m.room.encrypted/t1").await, 1);
     assert!(sent.contains("m.room.encrypted") && !sent.contains("**hi**"), "{sent}");
 }
 
@@ -156,7 +157,7 @@ async fn does_not_answer_once_a_third_person_came_in() {
     let world = World::new().await;
     world.members(&world.lyre, &[owner_id(), lyre_id(), stranger_id()], true).await;
     world.server.mock_room_leave().expect_any_access_token().ok(the_room()).mount().await;
-    let refused = serve::answer(&world.lyre, &allowed(), the_room(), "secret").await.unwrap_err();
+    let refused = serve::answer(&world.lyre, &allowed(), the_room(), "secret", "t1".into()).await.unwrap_err();
     assert_eq!(refused.to_string(), "Lyre left the room, because someone in it is not allowed");
     assert_eq!(world.requests("/leave").await, 1);
 }
@@ -165,7 +166,7 @@ async fn does_not_answer_once_a_third_person_came_in() {
 async fn sends_nothing_in_an_unencrypted_room() {
     let world = World::new().await;
     world.members(&world.lyre, &[owner_id(), lyre_id()], false).await;
-    let refused = room::send(&world.lyre.get_room(the_room()).unwrap(), "secret").await.unwrap_err();
+    let refused = room::send(&world.lyre.get_room(the_room()).unwrap(), "secret", "t1".into()).await.unwrap_err();
     assert_eq!(refused.to_string(), "the room is not encrypted");
     assert_eq!(world.answers().await, 0);
 }

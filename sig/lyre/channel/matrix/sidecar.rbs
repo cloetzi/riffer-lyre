@@ -14,12 +14,13 @@ class Lyre::Channel::Matrix::Sidecar
     Lyre::Config::Channel settings,
     folder: String,
     env: Hash[String, String],
+    ?position: String?,
     ?program: String
   ) -> Lyre::Channel::Matrix::Sidecar
 
   def initialize: (String program, Hash[String, String] env) -> void
 
-  def write: (Hash[String, String | Integer | bool | Array[String]] command) -> void
+  def write: (Hash[String, String | Integer | bool | Array[String] | nil] command) -> void
 
   def each_event: () { (Hash[String, untyped] event) -> void } -> void
 

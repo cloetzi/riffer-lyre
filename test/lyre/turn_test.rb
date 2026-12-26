@@ -32,14 +32,28 @@ describe Lyre::Turn do
       )
       turn
 
-      assert_equal([[:text, "Let me look."], [:text, "It is noon."]], output.rest)
+      assert_equal([[:text, "Let me look."], [:answer, "It is noon."]], output.rest)
+    end
+
+    it "ends each of two texts that follow each other" do
+      provider = Riffer::Providers::Mock.new
+      provider.define_singleton_method(:execute_stream) do |_params, events|
+        %w[One. Two.].each do |text|
+          events << Riffer::StreamEvents::TextDelta.new(text) << Riffer::StreamEvents::TextDone.new(text)
+        end
+      end
+
+      ScriptedProvider.register { provider }
+      turn
+
+      assert_equal([[:text, "One."], [:answer, "Two."]], output.rest)
     end
 
     it "ends no text when the model writes none" do
       ScriptedProvider.answer_with({tool_calls: [{name: "clock", arguments: {}}]}, {content: "It is noon."})
       turn
 
-      assert_equal([[:text, "It is noon."]], output.rest)
+      assert_equal([[:answer, "It is noon."]], output.rest)
     end
 
     it "passes on a notice" do

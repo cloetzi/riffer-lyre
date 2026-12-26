@@ -1,0 +1,65 @@
+class Lyre::State::Journal
+  type line = Hash[Symbol, untyped]
+
+  class Text < Data
+    attr_reader text: String
+    attr_reader last: bool
+
+    def self.new: (text: String, last: bool) -> instance
+  end
+
+  class Entry < Data
+    attr_reader message: Lyre::Channel::Message
+    attr_reader prompt: String?
+    attr_reader texts: Array[Text]
+
+    def self.new: (message: Lyre::Channel::Message, prompt: String?, texts: Array[Text]) -> instance
+
+    def with: (?prompt: String, ?texts: Array[Text]) -> instance
+  end
+
+  LONGEST: Integer
+
+  @path: String
+  @longest: Integer
+  @mutex: Thread::Mutex
+  @entries: Hash[String, Entry]
+  @known: Array[String]
+  @length: Integer
+
+  attr_reader position: String?
+
+  def initialize: (String path, ?longest: Integer) -> void
+
+  def entries: () -> Array[Entry]
+
+  def known?: (String id) -> bool
+
+  def receive: (Lyre::Channel::Message message) -> void
+
+  def start: (String id, String prompt) -> void
+
+  def write: (String id, String text, last: bool) -> Integer
+
+  def texts: (String id) -> Array[Text]
+
+  def finish: (String id) -> void
+
+  def move_to: (String position) -> void
+
+  private
+
+  def add: (line line) -> void
+
+  def apply: (line line) -> void
+
+  def add_entry: (line line) -> void
+
+  def change: (line line) { (Entry entry) -> Entry } -> void
+
+  def shorten: () -> void
+
+  def lines_of: (Entry entry) -> Array[line]
+
+  def received: (Lyre::Channel::Message message) -> line
+end

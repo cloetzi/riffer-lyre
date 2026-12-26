@@ -1,0 +1,17 @@
+module Lyre::State::Lines
+  extend ::Lyre::State::Lines
+end
+
+module Lyre::State::Lines
+  PRIVATE: Integer
+
+  def append: (String path, Hash[Symbol, untyped] value, create: bool) -> void
+
+  def read: (String path) -> Enumerator::Lazy[Hash[Symbol, untyped], void]
+
+  private
+
+  def broken_end?: (File file) -> bool
+
+  def parse: (String line) -> Hash[Symbol, untyped]?
+end

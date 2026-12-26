@@ -11,6 +11,8 @@ class Lyre::State
 
   def channel_folder: (String name) -> String
 
+  def journal: (String channel) -> Lyre::State::Journal
+
   private
 
   def runtime_folder: (String name) -> String

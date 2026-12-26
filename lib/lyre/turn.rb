@@ -5,16 +5,25 @@ module Lyre::Turn
     # @type var stop_reason: Symbol?
     stop_reason = nil
     writing = false
+    ended = false
+    end_text = lambda do
+      output.end_text if writing
+      writing = ended = false
+    end
+
     begin
       runtime.prompt(text) do |event|
         case event
         when Riffer::StreamEvents::TextDelta
+          end_text.call if ended
           writing = true
           output.text(event.content)
         when Riffer::StreamEvents::TextDone
-          output.end_text if writing
-          writing = false
+          ended = writing
+        when Riffer::StreamEvents::ToolCallDelta, Riffer::StreamEvents::ToolCallDone
+          end_text.call
         when Riffer::Rig::Events::Notify
+          end_text.call
           output.notice(event.message.to_s)
         when Riffer::Rig::Events::TurnEnd
           stop_reason = event.stop_reason
@@ -22,7 +31,7 @@ module Lyre::Turn
       end
 
     ensure
-      output.end_text if writing
+      stop_reason == :completed && writing ? output.end_answer : end_text.call
     end
 
     stop_reason

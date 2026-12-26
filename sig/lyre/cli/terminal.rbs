@@ -5,11 +5,17 @@ class Lyre::CLI::Terminal
 
   def initialize: (out: IO, err: IO) -> void
 
-  def during_turn: () { () -> Symbol? } -> Symbol?
+  def during_turn: (String prompt) { () -> Symbol? } -> Symbol?
 
   def text: (String piece) -> void
 
   def end_text: () -> void
 
   def notice: (String line) -> void
+
+  def end_answer: () -> void
+
+  def last_notice: (String line) -> void
+
+  def done: () -> void
 end

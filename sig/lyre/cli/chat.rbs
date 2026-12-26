@@ -20,7 +20,7 @@ module Lyre::CLI::Chat
 
   def converse: (Lyre::Conversation conversation, IO input, Lyre::Actor::_Output output, IO err) -> void
 
-  def until_left: (Lyre::Actor actor) { () -> void } -> bool
+  def until_left: (Lyre::Actor actor, Lyre::Actor::_Output output) { () -> void } -> bool
 
-  def post_lines: (Lyre::Actor actor, IO input) -> void
+  def post_lines: (Lyre::Actor actor, IO input, Lyre::Actor::_Output output) -> void
 end

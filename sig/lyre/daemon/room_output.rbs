@@ -1,15 +1,36 @@
 class Lyre::Daemon::RoomOutput
   @channel: Lyre::Channel::_Channel
+  @journal: Lyre::State::Journal
   @room: String
+  @id: String
   @text: String
+  @unsent: bool
 
-  def initialize: (Lyre::Channel::_Channel channel, String room) -> void
+  def initialize: (Lyre::Channel::_Channel channel, Lyre::State::Journal journal, room: String, id: String) -> void
 
-  def during_turn: () { () -> Symbol? } -> Symbol?
+  def during_turn: (String prompt) { () -> Symbol? } -> Symbol?
 
   def text: (String piece) -> void
 
   def end_text: () -> void
 
+  def end_answer: () -> void
+
   def notice: (String line) -> void
+
+  def last_notice: (String line) -> void
+
+  def answered?: () -> bool
+
+  def send_again: () -> void
+
+  def done: () -> void
+
+  private
+
+  def write_text: (last: bool) -> void
+
+  def write: (String text, last: bool) -> void
+
+  def deliver: (Integer number, String text) -> void
 end

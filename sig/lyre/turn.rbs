@@ -2,6 +2,7 @@ module Lyre::Turn
   interface _Output
     def text: (String piece) -> void
     def end_text: () -> void
+    def end_answer: () -> void
     def notice: (String line) -> void
   end
 

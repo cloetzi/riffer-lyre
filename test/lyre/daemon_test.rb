@@ -1,57 +1,54 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "support/fake_channel"
 
 describe Lyre::Daemon do
+  let(:events) { Queue.new }
   let(:stopping) { Queue.new }
 
-  def router(events)
-    Object.new.tap { |router| router.define_singleton_method(:close) { events << :router_closed } }
+  def router(name, problem: nil)
+    router = Object.new
+    recorded = events
+    router.define_singleton_method(:start) do |broken:|
+      recorded << [name, :start]
+      raise Lyre::Invalid, [problem] if problem
+
+      @broken = broken
+    end
+
+    router.define_singleton_method(:break_down) { |line| @broken.call(line) }
+    %i[stop close].each { |step| router.define_singleton_method(step) { recorded << [name, step] } }
+    router
   end
+
+  def recorded = Array.new(events.size) { events.pop }
 
   describe ".run" do
     it "closes everything when a channel can't connect" do
-      channel = FakeChannel.new(problem: "matrix: no answer")
-
       begin
-        Lyre::Daemon.run([channel], router(channel.events), stopping:)
+        Lyre::Daemon.run([router(:matrix, problem: "matrix: no answer")], stopping:)
       rescue Lyre::Invalid => e
-        channel.events << e.message
+        events << e.message
       end
 
-      assert_equal([:start, :stop, :router_closed, :close, "matrix: no answer"], channel.events)
-    end
-
-    it "passes on each message that a channel receives" do
-      channel = FakeChannel.new
-      received = []
-      routes = router(channel.events)
-      routes.define_singleton_method(:receive) { |message| received << message.text }
-      running = Thread.new { Lyre::Daemon.run([channel], routes, stopping:) }
-      channel.wait_until_started
-      channel.say("Hello")
-      stopping << nil
-      running.join
-
-      assert_equal(["Hello"], received)
+      assert_equal([%i[matrix start], %i[matrix stop], %i[matrix close], "matrix: no answer"], recorded)
     end
 
     it "returns the problem of a channel that breaks down" do
-      channel = FakeChannel.new
-      running = Thread.new { Lyre::Daemon.run([channel], router(channel.events), stopping:) }
-      channel.wait_until_started
-      channel.break_down("matrix: gone")
+      matrix = router(:matrix)
+      running = Thread.new { Lyre::Daemon.run([matrix], stopping:) }
+      events.pop(timeout: 10)
+      sleep(0.01) until running.stop?
+      matrix.break_down("matrix: gone")
 
       assert_equal("matrix: gone", running.value)
     end
 
-    it "closes a channel only after the router, because running turns still send their answers" do
-      channel = FakeChannel.new
+    it "stops all channels before it closes one" do
       stopping << nil
-      Lyre::Daemon.run([channel], router(channel.events), stopping:)
+      Lyre::Daemon.run([router(:matrix), router(:signal)], stopping:)
 
-      assert_equal(%i[start stop router_closed close], channel.events)
+      assert_equal(%i[start start stop stop close close], recorded.map(&:last))
     end
   end
 end

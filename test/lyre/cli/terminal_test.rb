@@ -29,9 +29,12 @@ describe Lyre::CLI::Terminal do
     assert_equal("It is noon.\n", out.string)
   end
 
-  it "prints a notice to the error output" do
+  it "prints an answer and notices" do
+    terminal.text("It is noon.")
+    terminal.end_answer
     terminal.notice("no disk")
+    terminal.last_notice("Stopped.")
 
-    assert_equal(["", "no disk\n"], [out.string, err.string])
+    assert_equal(["It is noon.\n", "no disk\nStopped.\n"], [out.string, err.string])
   end
 end
