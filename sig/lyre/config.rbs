@@ -58,6 +58,14 @@ class Lyre::Config
     ) -> instance
   end
 
+  class Model < Data
+    attr_reader role: String
+    attr_reader name: String
+    attr_reader reasoning: String?
+
+    def self.new: (role: String, name: String, reasoning: String?) -> instance
+  end
+
   class Written < Data
     attr_reader settings: Hash[String, untyped]
     attr_reader sources: Hash[String, String]
@@ -81,6 +89,7 @@ class Lyre::Config
   end
 
   WITHOUT_EXTENSIONS: Hash[String, Hash[String, Array[String]]?]
+  CHAT: String
   DEFAULT_MAX_STEPS: Integer
   DEFAULT_IDLE_HOURS: Integer
   DEFAULT_CARRY_MESSAGES: Integer
@@ -106,9 +115,9 @@ class Lyre::Config
     env: Hash[String, String]
   ) -> void
 
-  def model: () -> String
+  def models: () -> Array[Model]
 
-  def reasoning: () -> String?
+  def model: (String role) -> Model
 
   def max_steps: () -> Integer
 

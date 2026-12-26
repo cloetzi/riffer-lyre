@@ -3,8 +3,15 @@ class Lyre::Daemon::TurnLog
   @profile: String
   @fingerprint: String
   @channel: String
+  @model: Lyre::Config::Model
 
-  def initialize: (IO out, profile: String, fingerprint: String, channel: String) -> void
+  def initialize: (
+    IO out,
+    profile: String,
+    fingerprint: String,
+    channel: String,
+    model: Lyre::Config::Model
+  ) -> void
 
   def write: (Array[Riffer::Messages::Base] messages, Symbol? stop_reason, Float seconds) -> void
 

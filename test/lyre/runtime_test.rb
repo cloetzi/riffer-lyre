@@ -6,7 +6,6 @@ require "json"
 require "open3"
 require "rbconfig"
 require "support/agreeing_host"
-require "support/chat_endpoint"
 require "support/scripted_provider"
 require "tmpdir"
 
@@ -35,28 +34,16 @@ describe Lyre::Runtime do
 
   def build(env: mock_key, extensions: [], **)
     config = Lyre::Config.load(Lyre::Profile.new(profile_dir), env:)
-    Lyre::Runtime.build(config, cwd: profile_dir, extensions:, host:, env:, **)
+    max_steps = config.max_steps
+    Lyre::Runtime.build(config.model("chat"), max_steps:, cwd: profile_dir, extensions:, host:, env:, **)
   end
 
   def assert_refused(message, **)
     assert_raises_with_message(Lyre::Invalid, message) { build(**) }
   end
 
-  def questions_when_refused(**)
-    assert_raises(Lyre::Invalid) { build(**) }
-    host.questions
-  end
-
   def extension(name, &)
     Riffer::Rig.extension(name) { |rig| rig.prompt(name.to_sym, &) }
-  end
-
-  def clock
-    tool = Class.new(Riffer::Tool)
-    tool.identifier("clock")
-    tool.description("Tells the time")
-    tool.define_method(:call) { |**| text("12:00") }
-    Riffer::Rig.extension("clock") { |rig| rig.tool(tool) }
   end
 
   def system_prompt(runtime)
@@ -82,72 +69,8 @@ describe Lyre::Runtime do
     assert_equal("#{expected}\n", output)
   end
 
-  describe "ENDPOINT_VARIABLES" do
-    it "names what the openai gem reads and every endpoint variable riffer's providers name" do
-      sources = Dir[File.join(Gem.loaded_specs.fetch("riffer").full_gem_path, "lib/riffer/providers/**/*.rb")]
-      names = sources.flat_map { |source|
-        File.read(source).scan(/["']([A-Z0-9_]+_(?:BASE_URL|ENDPOINT|URL|HOST))["']/)
-      }
-
-      read_by_openai = %w[OPENAI_BASE_URL OPENAI_CUSTOM_HEADERS]
-
-      assert_equal((read_by_openai + names.flatten).uniq.sort, Lyre::Runtime::ENDPOINT_VARIABLES.sort)
-    end
-  end
-
   describe ".build" do
-    %w[OPENAI_BASE_URL ANTHROPIC_BASE_URL AZURE_OPENAI_ENDPOINT OPENAI_CUSTOM_HEADERS].each do |name|
-      it "refuses to start when #{name} is set" do
-        assert_refused(
-          "#{name} is set; unset it, because the environment may not decide where conversations are sent",
-          env: {**mock_key, name => "https://elsewhere.example"}
-        )
-      end
-    end
-
-    it "refuses to start without the provider's key" do
-      assert_refused("model provider \"mock\" has no api_key in the environment", env: {})
-    end
-
-    it "does not ask the host for a missing key" do
-      assert_empty(questions_when_refused(env: {}))
-    end
-
-    it "uses a provider of the profile, without a key in the environment" do
-      write_settings("model" => "local/org/qwen:4b", "providers" => {"local" => {"url" => "https://a.example/v1"}})
-
-      assert_equal("local/org/qwen:4b", build(env: {}).model)
-    ensure
-      Riffer::Providers::Repository.unregister("local")
-    end
-
-    it "runs a turn with a tool call through a provider of the profile" do
-      endpoint = ChatEndpoint.new(ChatEndpoint.tool_call("clock"), ChatEndpoint.text("Noon."))
-      local = {"url" => endpoint.url, "insecure_http" => true, "options" => {"top_k" => 20}}
-      providers = {"local" => local}
-      write_settings("model" => "local/qwen", "reasoning" => "low", "providers" => providers)
-      answer = build(env: {}, extensions: [clock]).ask("Hello?").content
-      bodies = endpoint.requests.map(&:body)
-
-      assert_equal(
-        ["Noon.", [["low", 20], ["low", 20]], {"role" => "tool", "tool_call_id" => "call_1", "content" => "12:00"}],
-        [answer, bodies.map { |body| body.values_at("reasoning_effort", "top_k") }, bodies.last.fetch("messages").last]
-      )
-    ensure
-      endpoint.stop
-      Riffer::Providers::Repository.unregister("local")
-    end
-
-    it "finds the same class for a provider of the profile on every lookup" do
-      write_settings("model" => "local/qwen", "providers" => {"local" => {"url" => "https://a.example/v1"}})
-      build(env: {})
-
-      assert_same(*Array.new(2) { Riffer::Providers::Repository.find("local") })
-    ensure
-      Riffer::Providers::Repository.unregister("local")
-    end
-
-    it "uses the model and reasoning of the profile" do
+    it "uses the given model and reasoning" do
       runtime = build
 
       assert_equal(["mock/model", "low"], [runtime.model, runtime.reasoning])
@@ -216,21 +139,6 @@ describe Lyre::Runtime do
       broken = Riffer::Rig.extension("broken") { raise "no such file" }
 
       assert_refused("extension \"broken\" failed: no such file", extensions: [broken])
-    end
-
-    it "refuses a provider whose gem is missing" do
-      write_settings("model" => "amazon_bedrock/model")
-
-      assert_refused(
-        "Could not load aws-sdk-bedrockruntime. Please ensure that the aws-sdk-bedrockruntime gem is installed.",
-        env: {"AWS_REGION" => "x"}
-      )
-    end
-
-    it "does not offer to install a missing gem" do
-      write_settings("model" => "amazon_bedrock/model")
-
-      assert_empty(questions_when_refused(env: {"AWS_REGION" => "x"}))
     end
 
     it "does not run rig.rb in the home folder" do

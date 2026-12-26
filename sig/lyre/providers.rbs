@@ -1,0 +1,21 @@
+module Lyre::Providers
+  ENDPOINT_VARIABLES: Array[String]
+
+  def self.prepare: (
+    Array[Lyre::Config::Provider] providers,
+    Array[Lyre::Config::Model] models,
+    env: Hash[String, String]
+  ) -> void
+
+  def self.endpoint_problems: (Hash[String, String] env) -> Array[String]
+
+  def self.register: (Array[Lyre::Config::Provider] providers) -> void
+
+  def self.provider_problems: (
+    String name,
+    Array[Lyre::Config::Provider] providers,
+    Hash[String, String] env
+  ) -> Array[String]
+
+  def self.gem_problems: (String name) -> Array[String]
+end

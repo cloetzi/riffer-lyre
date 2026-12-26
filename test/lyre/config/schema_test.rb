@@ -119,6 +119,24 @@ describe Lyre::Config::Schema do
       )
     end
 
+    it "reports a role's model with an unknown provider" do
+      settings = {"model" => "mock/model", "models" => {"review" => {"model" => "nowhere/model"}}}
+
+      assert_equal(
+        ["#{path}: \"models.review.model\" names an unknown provider \"nowhere\""],
+        check(settings, sources_for("model", "models.review.model"))
+      )
+    end
+
+    it "reports a role that is not an object once" do
+      settings = {"model" => "mock/model", "models" => {"review" => "mock/big"}}
+
+      assert_equal(
+        ["#{path}: \"models.review\" must be a hash"],
+        check(settings, sources_for("model", "models.review"))
+      )
+    end
+
     it "reports a model whose provider is not under providers" do
       provider = {"url" => "https://a.example"}
       settings = {"model" => "nowhere/model", "providers" => {"local" => provider}}
@@ -472,6 +490,7 @@ describe Lyre::Config::Schema do
       settings = {
         "model" => "anthropic/claude-sonnet-4-5",
         "reasoning" => "high",
+        "models" => {"review" => {"model" => "mock/big", "reasoning" => "max"}},
         "max_steps" => 20,
         "episodes" => {"idle_hours" => 0.5, "carry_messages" => 0},
         "extensions" => {"disabled" => %w[mcp skills]},
@@ -494,6 +513,8 @@ describe Lyre::Config::Schema do
       sources = sources_for(
         "model",
         "reasoning",
+        "models.review.model",
+        "models.review.reasoning",
         "max_steps",
         "episodes.idle_hours",
         "episodes.carry_messages",
