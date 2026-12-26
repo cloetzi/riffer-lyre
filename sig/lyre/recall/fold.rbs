@@ -1,0 +1,3 @@
+module Lyre::Recall::Fold
+  def self.call: (String text) -> String
+end

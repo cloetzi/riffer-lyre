@@ -100,7 +100,7 @@ profiles/
     skills/weekly-plan/SKILL.md    instructions the agent loads when a task calls for them
 ```
 
-`.riffer/settings.json` and `AGENTS.md` are required. A profile that needs no `AGENTS.md` says so with `"extensions": {"disabled": ["persona"]}`; `skills`, `mcp`, `memory` and `note` can be disabled the same way. A setting in the profile wins over the same one in `_shared`, and an MCP server or a provider that both name is taken whole from the profile.
+`.riffer/settings.json` and `AGENTS.md` are required. A profile that needs no `AGENTS.md` says so with `"extensions": {"disabled": ["persona"]}`; `skills`, `mcp`, `memory`, `note` and `recall` can be disabled the same way. A setting in the profile wins over the same one in `_shared`, and an MCP server or a provider that both name is taken whole from the profile.
 
 Each entry under `mcp.servers` is a server whose tools the agent may use. The agent only sees the tools that match a pattern under `tools.allow` or `tools.ask`. Settings never hold a secret: `auth` names the environment variable to read it from, and a `${name}` placeholder in `headers`, in the path of `url` or in the value of one of its parameters says where it goes:
 
@@ -215,10 +215,19 @@ If Lyre wasn't running at the time of a job, the job runs once after the start, 
 
 On the day the clocks go forward, a run in the hour that is left out doesn't take place. On the day they go back, a run in the hour that comes twice takes place twice.
 
+### Search past conversations
+
+The model sees only the current stretch of a chat. When you refer to something older, as in "What was that book we talked about in June?", it searches your messages and its answers in every saved chat, by words and days. It doesn't find what tools returned. `max_results` is the most finds of one search, 8 unless set:
+
+```json
+"recall": { "max_results": 8 }
+```
+
+Disable the `recall` extension to turn the search off. `lyre ask` doesn't have it.
+
 ### Decide when a chat starts afresh
 
-`episodes` says when a long chat starts afresh behind the scenes, so that the model never gets all of it:
-after `idle_hours` without a message from you (4 unless set), when the model's input got longer than `max_tokens` (24,000 unless set), or when the profile changed since the last start. The model then sees the last `carry_messages` messages (6 unless set) of what was said before, and [its own note](#what-lyre-remembers) on the rest. Every message stays saved. `lyre ask` doesn't use this setting, because it saves nothing.
+`episodes` says when a long chat starts afresh behind the scenes, so that the model never gets all of it: after `idle_hours` without a message from you (4 unless set), when the model's input got longer than `max_tokens` (24,000 unless set), or when the profile changed since the last start. The model then sees the last `carry_messages` messages (6 unless set) of what was said before, and [its own note](#what-lyre-remembers) on the rest. Every message stays saved. `lyre ask` doesn't use this setting, because it saves nothing.
 
 ```json
 "episodes": { "idle_hours": 4, "carry_messages": 6, "max_tokens": 24000 }

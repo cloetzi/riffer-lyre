@@ -1,0 +1,15 @@
+class Lyre::Recall::Query
+  WORD: Regexp
+
+  @days: Range[Date?]
+
+  attr_reader words: Array[String]
+
+  def initialize: (words: String, first_day: Date?, last_day: Date?) -> void
+
+  def within?: (Time time) -> bool
+
+  def count: (String folded) -> Integer
+
+  def match?: (String folded, Array[String] around) -> bool
+end

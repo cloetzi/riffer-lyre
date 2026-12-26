@@ -15,6 +15,8 @@ class Lyre::State::Sessions
 
   def list: (?cwd: String?) -> Array[Riffer::Rig::Stores::Header]
 
+  def newest_first: (except: String) -> Enumerator::Lazy[Array[Lyre::State::Entries::entry], void]
+
   def latest_episode: (String conversation) -> Lyre::State::Episode?
 
   def conversations: () -> Array[String]

@@ -144,6 +144,14 @@ describe Lyre::State::Sessions do
     end
   end
 
+  describe "#newest_first" do
+    it "gives the entries of the other sessions, the newest first" do
+      %w[a b c].each { |id| sessions.append(id, SessionHeader.build(id:)) }
+
+      assert_equal([["c"], ["a"]], sessions.newest_first(except: "b").map { |entries| entries.map(&:id) }.to_a)
+    end
+  end
+
   describe "#latest_episode" do
     it "leaves out a session that a crash cut off before it named its conversation" do
       start("a")

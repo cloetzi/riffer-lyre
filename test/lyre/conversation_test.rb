@@ -104,7 +104,9 @@ describe Lyre::Conversation do
     output.rest
   end
 
-  def tools_offered(provider) = provider.calls.map { |call| call.fetch(:tools).map(&:name) - ["remember"] }
+  def tools_offered(provider)
+    provider.calls.map { |call| call.fetch(:tools).map(&:name) - %w[remember search_conversations] }
+  end
 
   describe "#turn" do
     it "passes on any other failure of the model" do
