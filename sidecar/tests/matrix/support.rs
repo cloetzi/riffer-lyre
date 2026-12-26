@@ -10,14 +10,22 @@ use matrix_sdk::{
     encryption::EncryptionSettings,
     ruma::{
         DeviceId, EventId, OwnedUserId, RoomId, UserId, device_id,
-        events::{AnySyncTimelineEvent, room::member::MembershipState, room::message::RoomMessageEventContent},
+        events::{
+            AnySyncTimelineEvent,
+            key::verification::VerificationMethod,
+            room::member::MembershipState,
+            room::message::{KeyVerificationRequestEventContent, MessageType, RoomMessageEventContent},
+        },
         room_id,
         serde::Raw,
         user_id,
     },
     test_utils::mocks::{MatrixMockServer, encryption::PendingToDeviceMessages},
 };
-use matrix_sdk_test::{InvitedRoomBuilder, JoinedRoomBuilder, event_factory::EventFactory};
+use matrix_sdk_test::{
+    InvitedRoomBuilder, JoinedRoomBuilder,
+    event_factory::{EventBuilder, EventFactory},
+};
 use tokio::sync::mpsc;
 use wiremock::MockGuard;
 
@@ -35,6 +43,15 @@ pub fn lyre_id() -> &'static UserId {
 
 pub fn stranger_id() -> &'static UserId {
     user_id!("@stranger:example.org")
+}
+
+pub fn verification_request() -> EventBuilder<RoomMessageEventContent> {
+    let methods = vec![VerificationMethod::SasV1];
+    let content =
+        KeyVerificationRequestEventContent::new("verify".into(), methods, "OWNERPHONE".into(), lyre_id().into());
+    EventFactory::new()
+        .sender(owner_id())
+        .event(RoomMessageEventContent::new(MessageType::VerificationRequest(content)))
 }
 
 pub struct World {

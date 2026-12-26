@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{collections::BTreeSet, time::Duration};
 
 use anyhow::{Context, Result, bail};
 use futures_util::StreamExt;
@@ -8,8 +8,9 @@ use matrix_sdk::{
         SasState, SasVerification, Verification, VerificationRequest, VerificationRequestState,
     },
     ruma::OwnedUserId,
+    sync::SyncResponse,
 };
-use tokio::time::sleep;
+use tokio::{sync::mpsc, time::sleep};
 
 use crate::{
     account,
@@ -22,6 +23,8 @@ use crate::{
 const SIGNATURE_CHECKS: usize = 15;
 const WAIT: Duration = Duration::from_secs(30);
 
+type Requests = mpsc::UnboundedReceiver<VerificationRequest>;
+
 pub async fn run(settings: Settings, mut commands: Commands, events: Events) -> Result<()> {
     let client = account::open(&settings).await?;
     if !account::restore(&client, &settings).await? {
@@ -32,15 +35,36 @@ pub async fn run(settings: Settings, mut commands: Commands, events: Events) -> 
     events.send(Event::SignedIn { user: settings.user.clone() })?;
 
     let mut sync = Sync::new(client.clone(), events.clone(), None);
-    sync.next(Duration::ZERO).await?;
-    for user in account::unverified(&client, &settings.allowed).await? {
-        forget_old_identity(&client, &user).await?;
-        events.send(Event::VerificationNeeded { user: user.clone() })?;
-        verify(&client, &settings, &user, &mut sync, &mut commands, &events).await?;
-        events.send(Event::Verified { user })?;
-    }
+    verify_all(&client, &settings.allowed, &mut sync, commands, &events).await?;
     events.send(Event::Done)?;
     Ok(())
+}
+
+pub async fn verify_all(
+    client: &Client,
+    allowed: &BTreeSet<OwnedUserId>,
+    sync: &mut Sync,
+    mut commands: Commands,
+    events: &Events,
+) -> Result<()> {
+    let past = sync.next(Duration::ZERO).await?;
+    for left_over in open_requests(client, &past).await {
+        left_over.cancel().await?;
+    }
+    let (found, mut requests) = mpsc::unbounded_channel();
+    let verify_each = async {
+        for user in account::unverified(client, allowed).await? {
+            forget_old_identity(client, &user).await?;
+            events.send(Event::VerificationNeeded { user: user.clone() })?;
+            verify(client, &user, &mut requests, &mut commands, events).await?;
+            events.send(Event::Verified { user })?;
+        }
+        Ok(())
+    };
+    tokio::select! {
+        ended = find_requests(client, allowed, sync, events, found) => ended,
+        ended = verify_each => ended,
+    }
 }
 
 async fn forget_old_identity(client: &Client, user: &OwnedUserId) -> Result<()> {
@@ -55,64 +79,58 @@ async fn forget_old_identity(client: &Client, user: &OwnedUserId) -> Result<()> 
 
 async fn verify(
     client: &Client,
-    settings: &Settings,
     user: &OwnedUserId,
-    sync: &mut Sync,
+    requests: &mut Requests,
     commands: &mut Commands,
     events: &Events,
 ) -> Result<()> {
     loop {
-        let request = next_request(client, settings, user, sync, events).await?;
-        let compared = tokio::select! {
-            compared = async {
-                compare(request, commands, events).await?;
-                until_verified(client, user).await
-            } => compared,
-            stopped = keep_syncing(client, settings, sync, events) => return stopped,
+        let request = next_request(user, requests).await?;
+        let compared = async {
+            compare(request, commands, events).await?;
+            until_verified(client, user).await
         };
-        let problem = match compared {
-            Ok(()) => return Ok(()),
-            Err(error) => error.to_string(),
-        };
-        events.send(Event::VerificationFailed { user: user.clone(), problem })?;
+        let Err(error) = compared.await else { return Ok(()) };
+        events.send(Event::VerificationFailed { user: user.clone(), problem: error.to_string() })?;
     }
 }
 
-async fn keep_syncing(client: &Client, settings: &Settings, sync: &mut Sync, events: &Events) -> Result<()> {
+async fn next_request(user: &OwnedUserId, requests: &mut Requests) -> Result<VerificationRequest> {
     loop {
-        sync.next(WAIT).await?;
-        answer_invitations(client, settings, events).await?;
+        let request = requests.recv().await.context("nobody looks for requests any more")?;
+        if request.other_user_id() == user {
+            return Ok(request);
+        }
+        request.cancel().await?;
     }
 }
 
-async fn answer_invitations(client: &Client, settings: &Settings, events: &Events) -> Result<()> {
-    for text in room::answer_invitations(client, &settings.allowed).await {
-        events.send(Event::Note { text })?;
-    }
-    Ok(())
-}
-
-async fn next_request(
+async fn find_requests(
     client: &Client,
-    settings: &Settings,
-    user: &OwnedUserId,
+    allowed: &BTreeSet<OwnedUserId>,
     sync: &mut Sync,
     events: &Events,
-) -> Result<VerificationRequest> {
+    found: mpsc::UnboundedSender<VerificationRequest>,
+) -> Result<()> {
     loop {
-        answer_invitations(client, settings, events).await?;
+        for text in room::answer_invitations(client, allowed).await {
+            events.send(Event::Note { text })?;
+        }
         let news = sync.next(WAIT).await?;
-        for event in news.rooms.joined.values().flat_map(|room| &room.timeline.events) {
-            let Reading::Verification { sender, id } = message::read(client, event).await else { continue };
-            if sender != *user {
-                continue;
-            }
-            let request = client.encryption().get_verification_request(&sender, &id).await;
-            if let Some(request) = request.filter(|request| !request.is_done() && !request.is_cancelled()) {
-                return Ok(request);
-            }
+        for request in open_requests(client, &news).await {
+            found.send(request)?;
         }
     }
+}
+
+async fn open_requests(client: &Client, news: &SyncResponse) -> Vec<VerificationRequest> {
+    let mut open = Vec::new();
+    for event in news.rooms.joined.values().flat_map(|room| &room.timeline.events) {
+        let Reading::Verification { sender, id } = message::read(client, event).await else { continue };
+        let request = client.encryption().get_verification_request(&sender, &id).await;
+        open.extend(request.filter(|request| !request.is_done() && !request.is_cancelled()));
+    }
+    open
 }
 
 async fn until_verified(client: &Client, user: &OwnedUserId) -> Result<()> {
@@ -133,7 +151,7 @@ async fn compare(request: VerificationRequest, commands: &mut Commands, events: 
             VerificationRequestState::Transitioned { verification: Verification::SasV1(sas), .. } => {
                 return compare_emoji(sas, commands, events).await;
             }
-            VerificationRequestState::Cancelled(info) => bail!("cancelled: {}", info.reason()),
+            VerificationRequestState::Cancelled(info) => bail!("cancelled: {}", info.reason().trim_end_matches('.')),
             _ => {}
         }
         changes.next().await.context("the verification ended")?;
@@ -162,7 +180,7 @@ async fn compare_emoji(sas: SasVerification, commands: &mut Commands, events: &E
                 sas.confirm().await?;
             }
             SasState::Done { .. } => return Ok(()),
-            SasState::Cancelled(info) => bail!("cancelled: {}", info.reason()),
+            SasState::Cancelled(info) => bail!("cancelled: {}", info.reason().trim_end_matches('.')),
             _ => {
                 changes.next().await.context("the verification ended")?;
             }
