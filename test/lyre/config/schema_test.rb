@@ -142,6 +142,15 @@ describe Lyre::Config::Schema do
       )
     end
 
+    ["https://a b/mcp", "https://", "https:///mcp", "https://a.example/${key}"].each do |url|
+      it "reports the unusable url #{url}, without repeating it" do
+        assert_equal(
+          ["#{path}: \"mcp.servers.calendar.url\" must be an \"http://\" or \"https://\" URL"],
+          check_server({"url" => url}, "url")
+        )
+      end
+    end
+
     it "reports an insecure_http that is not a boolean" do
       assert_equal(
         ["#{path}: \"mcp.servers.calendar.insecure_http\" must be a boolean"],
@@ -160,6 +169,25 @@ describe Lyre::Config::Schema do
       assert_equal(
         ["#{path}: \"mcp.servers.calendar.headers.X-Team\" must be a string"],
         check_server({"url" => "https://a.example", "headers" => {"X-Team" => 42}}, "url", "headers.X-Team")
+      )
+    end
+
+    ["X Team", "X-Team\nAccept", "X-Team:", ""].each do |name|
+      it "reports the header name #{name.inspect} on one line" do
+        assert_equal(
+          [
+            "#{path}: #{"mcp.servers.calendar.headers.#{name}".inspect} " \
+              "must use only the characters allowed in a header name"
+          ],
+          check_server({"url" => "https://a.example", "headers" => {name => "red"}}, "url", "headers.#{name}")
+        )
+      end
+    end
+
+    it "reports a header value with a line break, without repeating it" do
+      assert_equal(
+        ["#{path}: \"mcp.servers.calendar.headers.X-Team\" must not contain control characters"],
+        check_server({"url" => "https://a.example", "headers" => {"X-Team" => "red\nblue"}}, "url", "headers.X-Team")
       )
     end
 
@@ -192,6 +220,13 @@ describe Lyre::Config::Schema do
       )
     end
 
+    it "reports a timeout that is not finite" do
+      assert_equal(
+        ["#{path}: \"mcp.servers.calendar.timeout\" must be a positive number"],
+        check_server({"url" => "https://a.example", "timeout" => Float::INFINITY}, "url", "timeout")
+      )
+    end
+
     it "reports a max_result that is not an integer" do
       assert_equal(
         ["#{path}: \"mcp.servers.calendar.max_result\" must be a positive integer"],
@@ -221,6 +256,13 @@ describe Lyre::Config::Schema do
       assert_equal(
         ["#{path}: \"mcp.servers.calendar.url\" must use \"https://\" or set \"insecure_http\": true"],
         check_server({"url" => "http://a.example"}, "url")
+      )
+    end
+
+    it "reports a plain http url whose scheme is in capitals" do
+      assert_equal(
+        ["#{path}: \"mcp.servers.calendar.url\" must use \"https://\" or set \"insecure_http\": true"],
+        check_server({"url" => "HTTP://a.example"}, "url")
       )
     end
 

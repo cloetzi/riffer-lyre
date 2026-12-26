@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "uri"
+
 module Lyre::Config::Schema
   extend self
 
@@ -29,16 +31,18 @@ module Lyre::Config::Schema
 
   MODEL = %r{\A[^/\s]+/\S+\z}
   SERVER_NAME = /\A[A-Za-z0-9_-]+\z/
+  HEADER_NAME = /\A[A-Za-z0-9!#$%&'*+.^_`|~-]+\z/
+  HTTP_SCHEME = %r{\Ahttps?://}i
+  PLAIN_HTTP_SCHEME = %r{\Ahttp://}i
   REASONING_LEVELS = %w[off low medium high xhigh max].freeze
 
-  STRING_CHECK = -> (value) { value.is_a?(String) ? nil : "must be a string" }
   STRING_ARRAY_CHECK = lambda do |value|
     value.is_a?(Array) && value.all?(String) ? nil : "must be an array of strings"
   end
 
   BOOLEAN_CHECK = -> (value) { [true, false].include?(value) ? nil : "must be a boolean" }
   POSITIVE_NUMBER_CHECK = lambda do |value|
-    value.is_a?(Numeric) && value.positive? ? nil : "must be a positive number"
+    value.is_a?(Numeric) && value.positive? && value.finite? ? nil : "must be a positive number"
   end
 
   POSITIVE_INTEGER_CHECK = lambda do |value|
@@ -55,7 +59,17 @@ module Lyre::Config::Schema
   end
 
   URL_CHECK = lambda do |value|
-    value.is_a?(String) && value.start_with?("http://", "https://") ? nil : "must be an \"http://\" or \"https://\" URL"
+    value.is_a?(String) && http_url?(value) ? nil : "must be an \"http://\" or \"https://\" URL"
+  end
+
+  HEADER_NAME_CHECK = lambda do |name|
+    HEADER_NAME.match?(name) ? nil : "must use only the characters allowed in a header name"
+  end
+
+  HEADER_VALUE_CHECK = lambda do |value|
+    next "must be a string" unless value.is_a?(String)
+
+    value.match?(/[[:cntrl:]]/) ? "must not contain control characters" : nil
   end
 
   SERVER_NAME_CHECK = lambda do |name|
@@ -64,7 +78,7 @@ module Lyre::Config::Schema
 
   HTTP_CHECK = lambda do |server|
     url = server["url"]
-    next [] unless url.is_a?(String) && url.start_with?("http://") && server["insecure_http"] != true
+    next [] unless url.is_a?(String) && url.match?(PLAIN_HTTP_SCHEME) && server["insecure_http"] != true
 
     [["url", "must use \"https://\" or set \"insecure_http\": true"]]
   end
@@ -82,7 +96,10 @@ module Lyre::Config::Schema
                 "url" => Leaf.new(check: URL_CHECK, required: true),
                 "insecure_http" => Leaf.new(check: BOOLEAN_CHECK),
                 "auth" => Branch.new(dynamic: Leaf.new(check: STRING_ARRAY_CHECK)),
-                "headers" => Branch.new(dynamic: Leaf.new(check: STRING_CHECK)),
+                "headers" => Branch.new(
+                  dynamic: Leaf.new(check: HEADER_VALUE_CHECK),
+                  name_check: HEADER_NAME_CHECK
+                ),
                 "tools" => Branch.new(
                   children: {
                     "allow" => Leaf.new(check: STRING_ARRAY_CHECK),
@@ -106,6 +123,14 @@ module Lyre::Config::Schema
   end
 
   private
+
+  def http_url?(value)
+    return false unless value.match?(HTTP_SCHEME)
+
+    !URI.parse(value).host.to_s.empty?
+  rescue URI::InvalidURIError
+    false
+  end
 
   def check_node(node, value, path, sources)
     return check_leaf(node, value, path, sources) if node.is_a?(Leaf)
@@ -161,7 +186,7 @@ module Lyre::Config::Schema
   end
 
   def report(path, problem, sources)
-    files_for(path, sources).map { |file| "#{file}: \"#{path.join(".")}\" #{problem}" }
+    files_for(path, sources).map { |file| "#{file}: #{path.join(".").inspect} #{problem}" }
   end
 
   def files_for(path, sources)

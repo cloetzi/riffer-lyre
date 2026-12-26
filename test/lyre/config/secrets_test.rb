@@ -87,6 +87,10 @@ describe Lyre::Config::Secrets do
       end
     end
 
+    it "reports a header name with a line break on one line" do
+      assert_equal([holds_a_secret("headers.X-Key\\nAccept")], check({"headers" => {"X-Key\nAccept" => "hunter2"}}))
+    end
+
     [
       ["Authorization", "Bearer hunter2${key}"],
       ["Authorization", "Bearer ${key}hunter2"],
