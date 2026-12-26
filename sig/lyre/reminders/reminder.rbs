@@ -3,6 +3,7 @@ class Lyre::Reminders::Reminder < Data
   attr_reader cron: String?
   attr_reader text: String?
   attr_reader prompt: String?
+  attr_reader about: String?
 
-  def self.new: (at: Time?, cron: String?, text: String?, prompt: String?) -> instance
+  def self.new: (at: Time?, cron: String?, text: String?, prompt: String?, about: String?) -> instance
 end

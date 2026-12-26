@@ -20,7 +20,7 @@ module Lyre::Reminders::Draft
 
     task = !old&.prompt.nil? if task.nil?
     text, prompt = task ? [nil, what] : [what, nil]
-    [Lyre::Reminders::Reminder.new(at:, cron:, text:, prompt:), nil]
+    [Lyre::Reminders::Reminder.new(at:, cron:, text:, prompt:, about: (old&.about unless task)), nil]
   end
 
   private

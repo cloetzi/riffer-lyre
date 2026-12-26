@@ -52,6 +52,17 @@ describe Lyre::Reminders::Draft do
       assert_equal("Friday, 8 January, 04:00: Call", Lyre::Reminders::Words.line(reminder, now))
     end
 
+    it "keeps the words that a check-in is about, unless it becomes a task" do
+      check_in = old.with(about: "The car makes a noise")
+
+      assert_equal(
+        ["The car makes a noise", nil],
+        [build(check_in, what: "Is it fixed?"), build(check_in, task: true)].map { |reminder, _problem|
+          reminder.about
+        }
+      )
+    end
+
     it "keeps what a change leaves out" do
       weekly = Reminders.build(cron: "0 19 * * 0", prompt: "Look")
 

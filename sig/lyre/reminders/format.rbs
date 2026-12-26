@@ -5,6 +5,7 @@ end
 module Lyre::Reminders::Format
   TIMES: Array[String]
   CONTENTS: Array[String]
+  ABOUT: String
 
   def dump: (Lyre::Reminders::Reminder reminder) -> String
 

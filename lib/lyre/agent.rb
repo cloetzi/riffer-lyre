@@ -62,6 +62,8 @@ class Lyre::Agent
 
   def chat_jobs? = @config.chat_jobs?
 
+  def check_in_offers? = @config.check_in_offers?
+
   def skill_learning = @config.skill_learning
 
   def profile_skills = @config.profile_skills

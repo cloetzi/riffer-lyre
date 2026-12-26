@@ -25,6 +25,7 @@ describe Lyre::Extensions::Recall do
         sessions:,
         learned: nil,
         note: nil,
+        offers: nil,
         source: nil,
         clock: nil,
         tell: nil

@@ -195,7 +195,12 @@ module Lyre::Config::Schema
         }
       ),
       "memory" => Branch.new(children: {"max_chars" => Leaf.new(check: POSITIVE_INTEGER_CHECK)}),
-      "schedule" => Branch.new(children: {"chat_jobs" => Leaf.new(check: BOOLEAN_CHECK)}),
+      "schedule" => Branch.new(
+        children: {
+          "chat_jobs" => Leaf.new(check: BOOLEAN_CHECK),
+          "offers" => Leaf.new(check: BOOLEAN_CHECK)
+        }
+      ),
       "backup" => Branch.new(children: {"key" => Leaf.new(check: KEY_CHECK, required: true)}),
       "extensions" => Branch.new(children: {"disabled" => Leaf.new(check: EXTENSIONS_CHECK)}),
       "recall" => Branch.new(children: {"max_results" => Leaf.new(check: POSITIVE_INTEGER_CHECK)}),

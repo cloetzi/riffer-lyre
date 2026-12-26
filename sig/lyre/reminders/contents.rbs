@@ -1,0 +1,14 @@
+module Lyre::Reminders::Contents
+  extend ::Lyre::Reminders::Contents
+end
+
+module Lyre::Reminders::Contents
+  CHECK_IN: String
+  SILENT: String
+
+  def text: (Lyre::Reminders::Reminder reminder) -> String?
+
+  def prompt: (Lyre::Reminders::Reminder reminder) -> String?
+
+  def repeated_prompt: (Lyre::Reminders::Reminder reminder) -> String?
+end

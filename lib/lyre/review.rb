@@ -107,6 +107,7 @@ class Lyre::Review
       sessions: @sessions,
       learned: draft,
       note: -> (_started) { },
+      offers: nil,
       source: -> { SOURCE },
       clock: @clock,
       tell: -> (_line) { }

@@ -25,6 +25,18 @@ describe Lyre::State::Offers do
     assert_equal([[["tea"], ["plan"]]] * 2, [names(offers), names(opened)])
   end
 
+  it "still tells which of a kind there have been, and when they were added" do
+    offers.add("a", "reminder", "tea")
+    now << Time.utc(2026, 1, 3)
+    offers.add("a", "skill", "plan")
+    offers.finish(offers.waiting.first)
+
+    assert_equal(
+      [[["tea", "2026-01-02T00:00:00.000Z"]]] * 2,
+      [offers, opened].map { |saved| saved.added("reminder").map { |offer| [offer.name, offer.recorded_at] } }
+    )
+  end
+
   it "forgets a finished one, also after a restart" do
     offers.add("a", "skill", "plan")
     offers.finish(offers.waiting.first)

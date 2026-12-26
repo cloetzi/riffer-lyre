@@ -56,6 +56,7 @@ class Lyre::SideTurn
       sessions: @sessions,
       learned: @learned,
       note: -> (_started) { },
+      offers: nil,
       source: -> { "job" },
       clock: @clock,
       tell: -> (_line) { }

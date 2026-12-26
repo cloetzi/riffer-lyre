@@ -12,7 +12,7 @@ class Lyre::State::Offers
 
   def initialize(sessions, offers, clock:)
     @sessions = sessions
-    @offers = Lyre::State::Offers.open(offers)
+    @records = offers
     @clock = clock
     @mutex = Mutex.new
   end
@@ -20,6 +20,10 @@ class Lyre::State::Offers
   def waiting = with_status(WAITING)
 
   def made = with_status(MADE)
+
+  def added(kind)
+    @mutex.synchronize { @records.select { |offer| offer.kind == kind && offer.status == WAITING } }
+  end
 
   def add(episode, kind, name)
     save(Lyre::State::Offer.new(episode:, kind:, name:, status: WAITING, recorded_at: timestamp))
@@ -31,11 +35,14 @@ class Lyre::State::Offers
 
   private
 
-  def with_status(status) = @mutex.synchronize { @offers.select { |offer| offer.status == status } }
+  def with_status(status)
+    records = @mutex.synchronize { @records }
+    Lyre::State::Offers.open(records).select { |offer| offer.status == status }
+  end
 
   def save(offer)
     @sessions.append(offer.episode, offer)
-    @mutex.synchronize { @offers = Lyre::State::Offers.open([*@offers, offer]) }
+    @mutex.synchronize { @records += [offer] }
   end
 
   def timestamp = Lyre::State::Transcript.timestamp(@clock.call)

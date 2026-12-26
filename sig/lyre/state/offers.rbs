@@ -4,7 +4,7 @@ class Lyre::State::Offers
   OVER: String
 
   @sessions: Lyre::State::Sessions
-  @offers: Array[Lyre::State::Offer]
+  @records: Array[Lyre::State::Offer]
   @clock: ^() -> Time
   @mutex: Thread::Mutex
 
@@ -15,6 +15,8 @@ class Lyre::State::Offers
   def waiting: () -> Array[Lyre::State::Offer]
 
   def made: () -> Array[Lyre::State::Offer]
+
+  def added: (String kind) -> Array[Lyre::State::Offer]
 
   def add: (String episode, String kind, String name) -> void
 

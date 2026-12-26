@@ -5,14 +5,17 @@ end
 module Lyre::Reminders::Tool
   NAME: String
   ACTIONS: Array[String]
+  OFFER: String
   DESCRIPTION: String
+  OFFERING: String
+  OFFERED: String
   WHEN: String
   WHICH: String
   WHAT: String
   TASK: String
   BETWEEN_WORDS: Regexp
 
-  def build: (Lyre::Extensions::Episode episode) -> singleton(Riffer::Tool)
+  def build: (Lyre::Extensions::Episode episode, offers: bool) -> singleton(Riffer::Tool)
 
   def call: (Lyre::Extensions::Episode episode, action: String, which: String?, quote: String?) {
     (Lyre::Reminders::Reminder? old, Time now) -> [Lyre::Reminders::Reminder?, String?]
@@ -22,7 +25,12 @@ module Lyre::Reminders::Tool
 
   def fitting: (Array[Lyre::Reminders::Saved] saved, String which) -> Array[Lyre::Reminders::Saved]
 
-  def full?: (String action, Array[Lyre::Reminders::Saved] saved) -> bool
+  def offer: (
+    Lyre::Extensions::Episode episode,
+    Lyre::Reminders reminders,
+    Lyre::Reminders::Reminder reminder,
+    Time now
+  ) -> Riffer::Tools::Response
 
   def list: (Array[Lyre::Reminders::Saved] saved, Time now) -> String
 

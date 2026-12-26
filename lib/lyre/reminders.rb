@@ -21,7 +21,9 @@ class Lyre::Reminders
       .first(MOST)
   end
 
-  def add(reminder, episode:) = change(nil, Format.dump(reminder), source: "model", episode:)
+  def full? = all.size >= MOST
+
+  def add(reminder, episode:, source: "model") = change(nil, Format.dump(reminder), source:, episode:)
 
   def replace(saved, reminder, episode:) = change(saved.entry, Format.dump(reminder), source: "model", episode:)
 

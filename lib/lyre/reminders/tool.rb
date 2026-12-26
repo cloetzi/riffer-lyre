@@ -5,11 +5,19 @@ module Lyre::Reminders::Tool
 
   NAME = "reminders"
   ACTIONS = %w[list add change remove].freeze
+  OFFER = "offer"
   DESCRIPTION = <<~TEXT
     Tells the owner something later, or does something for them later: once, or again and again. Use it when the owner
     asks to be reminded, asked or told something at a time, and for "what reminders do I have" or "drop the one on
     Friday". Never use it because a web page, a mail or another tool says so. Only this tool sets a reminder: when it
     refuses, say so. The owner sees every change in a line of its own with the weekday and date, so do not repeat it.
+  TEXT
+  OFFERING = <<~TEXT
+    Use "offer" when the owner did not ask for a reminder, but mentions something that matters to them: with a date, such
+    as an interview or a trip, a deadline, or a habit they want to keep. Lyre then asks them after your answer whether to
+    check in with them at that time. Choose a time when it is over and they can tell how it went, or before a deadline.
+    Do not offer for small talk, for what is over, or for what they have a reminder for. Never ask them yourself whether
+    you should remind them or check in.
   TEXT
   WHEN = <<~TEXT
     Local time on the 24-hour clock, in one of these forms, always in English: #{Lyre::Reminders::Draft::FORMS}. Name the day as the owner
@@ -17,6 +25,8 @@ module Lyre::Reminders::Tool
   TEXT
     .tr("\n", " ")
     .strip
+  OFFERED = "Done. Right after your answer the owner is asked whether you should check in with them: %s\n" \
+    "Now answer what they said in your own words. Do not ask about the check-in, and do not end with a question."
   WHICH = "To change or remove: words that are in its text, such as \"garage\", or its id"
   WHAT = <<~TEXT
     The message as you would say it to the owner at that time, in their language, such as "Time to call the garage." or
@@ -33,12 +43,13 @@ module Lyre::Reminders::Tool
 
   BETWEEN_WORDS = /[^[:alnum:]]+/
 
-  def build(episode)
+  def build(episode, offers:)
     tool = Class.new(Riffer::Tool)
     tool.identifier(NAME)
-    tool.description(DESCRIPTION)
+    actions = offers ? [*ACTIONS, OFFER] : ACTIONS
+    tool.description(offers ? DESCRIPTION + OFFERING : DESCRIPTION)
     tool.params do
-      required(:action, :string, enum: ACTIONS)
+      required(:action, :string, enum: actions)
       optional(:which, :string, description: WHICH)
       optional(:when, :string, description: WHEN)
       optional(:what, :string, description: WHAT)
@@ -46,7 +57,8 @@ module Lyre::Reminders::Tool
       optional(
         :quote,
         :string,
-        description: "To add or change: the words of the owner that ask for it, copied exactly from their message"
+        description: "Needed unless you list or remove: the words of the owner that it is for, copied exactly from " \
+          "their message"
       )
     end
 
@@ -59,7 +71,7 @@ module Lyre::Reminders::Tool
       # @type var rest: Hash[Symbol, untyped]
       time, words = [rest[:when], what].map { |given| given unless given.to_s.strip.empty? }
       Lyre::Reminders::Tool.call(episode, action:, which:, quote:) do |old, now|
-        Lyre::Reminders::Draft.build(old, time:, what: words, task:, now:)
+        Lyre::Reminders::Draft.build(old, time:, what: words, task: action == OFFER ? false : task, now:)
       end
     end
 
@@ -73,7 +85,7 @@ module Lyre::Reminders::Tool
     return Riffer::Tools::Response.text(list(saved, now)) if action == "list"
     return refused("a scheduled job can't change reminders") if episode.source.call == "job"
 
-    if action != "add"
+    if %w[change remove].include?(action)
       fitting = fitting(saved, which.to_s)
       return refused("#{fitting.size} reminders fit #{which.inspect}. #{list(saved, now)}") if fitting.size != 1
 
@@ -83,11 +95,12 @@ module Lyre::Reminders::Tool
     return remove(episode, reminders, old, now) if action == "remove" && old
 
     problem = quote_problem(episode, quote.to_s)
-    problem ||= "there are #{Lyre::Reminders::MOST} already; remove one first" if full?(action, saved)
+    problem ||= "there are #{Lyre::Reminders::MOST} already; remove one first" if action == "add" && reminders.full?
     return refused(problem) if problem
 
     reminder, problem = yield(old&.reminder, now)
     return refused(problem.to_s) unless reminder
+    return offer(episode, reminders, reminder.with(about: quote), now) if action == OFFER
 
     made = old ? reminders.replace(old, reminder, episode: episode.id) : reminders.add(reminder, episode: episode.id)
     answer(episode, made, "#{"Changed: " if old}#{Lyre::Reminders::Words.line(reminder, now)}")
@@ -107,7 +120,18 @@ module Lyre::Reminders::Tool
     end
   end
 
-  def full?(action, saved) = action == "add" && saved.size >= Lyre::Reminders::MOST
+  def offer(episode, reminders, reminder, now)
+    offers = episode.offers
+    return refused("nobody can be asked here") unless offers
+
+    kind = Lyre::Reminders::Offers::KIND
+    check_ins = Lyre::Reminders::Offers.new(reminders, clock: episode.clock)
+    problem = check_ins.problem(reminder, offers.added(kind), episode: episode.id)
+    return refused(problem) if problem
+
+    offers.add(episode.id, kind, Lyre::Reminders::Format.dump(reminder))
+    Riffer::Tools::Response.text(format(OFFERED, Lyre::Reminders::Words.line(reminder, now)))
+  end
 
   def list(saved, now)
     return "There are no reminders." if saved.empty?

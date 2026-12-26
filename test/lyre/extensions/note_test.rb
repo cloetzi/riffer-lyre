@@ -19,6 +19,7 @@ describe Lyre::Extensions::Note do
         sessions: nil,
         learned: nil,
         note: nil,
+        offers: nil,
         source: nil,
         clock: nil,
         tell: nil

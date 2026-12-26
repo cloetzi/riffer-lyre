@@ -26,9 +26,9 @@ describe Lyre::Reminders::Tool do
     sessions.append("a", Riffer::Rig::Stores::MessageEntry.new(message:, recorded_at: "2027-01-05T09:00:00Z"))
   end
 
-  def call(action, turn: "owner", quote: self.quote(), **arguments)
-    episode = OfferedEpisode.build(folder, source: turn, now:, told:)
-    tool = Lyre::Reminders::Tool.build(episode)
+  def call(action, turn: "owner", offers: nil, quote: self.quote(), **arguments)
+    episode = OfferedEpisode.build(folder, source: turn, offers:, now:, told:)
+    tool = Lyre::Reminders::Tool.build(episode, offers: true)
     Lyre::TimeZone.use("UTC") { tool.new.call_with_validation(context: nil, action:, quote:, **arguments).content }
   end
 
@@ -125,5 +125,39 @@ describe Lyre::Reminders::Tool do
       (["Saturday, 9 January, 10:00: Call the garage."] * 3) + [[]],
       [list.split(": ", 2).last, *told.drop(1).map { |line| line.split(": ", 2).last }, reminders.all]
     )
+  end
+
+  describe "with an offer" do
+    let(:saved) { Lyre::State::Offers.new(sessions, [], clock: -> { now }) }
+
+    def offer(offers: saved, **)
+      call("offer", offers:, when: "friday 19:00", what: "Did the garage fix it?", task: true, **)
+    end
+
+    it "refuses where nobody can be asked" do
+      assert_equal("nothing was changed, because nobody can be asked here", offer(offers: nil))
+    end
+
+    it "refuses what only a tool's result says" do
+      say("Your interview is on Thursday", source: "tool")
+
+      assert_match(/because the quote was not said by the owner/, offer(quote: "Your interview is on Thursday"))
+    end
+
+    it "refuses one more than there may be" do
+      offer
+
+      assert_equal("nothing was changed, because the owner has a reminder or an offer for that already", offer)
+    end
+
+    it "keeps it for after the answer, with the owner's words, and sets nothing yet" do
+      answer = offer
+      about = Lyre::Reminders::Format.load(saved.waiting.first.name).about
+
+      assert_equal(
+        ["Friday, 8 January, 19:00: Did the garage fix it?", [], [], quote],
+        [answer[/with them: (.*)$/, 1], *outcome(answer).drop(1), about]
+      )
+    end
   end
 end

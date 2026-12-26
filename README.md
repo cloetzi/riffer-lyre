@@ -224,13 +224,22 @@ On the day the clocks go forward, a run in the hour that is left out doesn't tak
 - **A single reminder is never lost.** If Lyre wasn't running at its time, it comes after the next start and says when it was meant for. One that repeats is caught up for an hour.
 - Times are in the [time zone](#set-the-time-zone) of the profile, and a day without a time means nine in the morning. There can be 50 reminders, and one that repeats runs at most every 15 minutes.
 
+**Lyre also offers one by itself.** When you mention an interview, a deadline or a habit you want to keep, it asks after its answer:
+
+```
+Shall I check in with you then? Answer "yes" and I will.
+Thursday, 7 January, 19:00: How did the interview go?
+```
+
+Only "yes" as your next message sets it, and anything else means no. At that time the agent reads what you had said and what it remembers, and asks you one short question, or stays silent if you already told it. An offer needs a quote of yours like a reminder. There is at most one a day in each room, and the same thing isn't offered twice in one stretch of the chat.
+
 Reminders come from `lyre serve`, in the room you wrote in last, so there are none in a profile without `channels`. They are in the state folder, in `learned/jobs.yml`, which you can also edit by hand. [`lyre learned`](#see-what-lyre-learned) shows them with their next time.
 
 ```json
 "schedule": { "chat_jobs": false }
 ```
 
-turns them off: the agent can't set any, and those in the file don't run. The jobs in `schedule.yml` still do.
+turns them off: the agent can't set any, and those in the file don't run. The jobs in `schedule.yml` still do. `"offers": false` in the same place only stops the offers.
 
 ### Search past conversations
 

@@ -7,6 +7,7 @@ class Lyre::Conversation
   @episodes: Lyre::State::Episodes
   @learned: Lyre::State::Learned
   @news: Lyre::State::News
+  @saved_offers: Lyre::State::Offers
   @offers: Lyre::Offers
   @output: NotedOutput
   @clock: ^() -> Time
@@ -58,6 +59,8 @@ class Lyre::Conversation
   def close: () -> void
 
   private
+
+  def kinds: () -> Hash[String, Lyre::Offers::_Kind]
 
   def asked?: () -> bool
 

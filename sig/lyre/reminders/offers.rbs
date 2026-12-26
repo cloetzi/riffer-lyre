@@ -1,0 +1,25 @@
+class Lyre::Reminders::Offers
+  KIND: String
+  SOURCE: String
+
+  @reminders: Lyre::Reminders
+  @clock: ^() -> Time
+
+  def initialize: (Lyre::Reminders reminders, clock: ^() -> Time) -> void
+
+  def problem: (Lyre::Reminders::Reminder reminder, Array[Lyre::State::Offer] added, episode: String) -> String?
+
+  def question: (String name) -> String?
+
+  def accept: (Lyre::State::Offer offer) -> String?
+
+  def decline: (Lyre::State::Offer _offer) -> nil
+
+  private
+
+  def known?: (Lyre::Reminders::Reminder reminder, Array[Lyre::Reminders::Reminder] offered) -> bool
+
+  def upcoming: (String name, Time now) -> Lyre::Reminders::Reminder?
+
+  def load: (String name) -> Lyre::Reminders::Reminder?
+end
