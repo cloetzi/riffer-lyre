@@ -37,6 +37,16 @@ describe Lyre::State::Learned do
     end
   end
 
+  describe ".episode_of" do
+    it "is nothing for a file that is no note" do
+      assert_nil(Lyre::State::Learned.episode_of(user))
+    end
+
+    it "is the episode of a note" do
+      assert_equal("a", Lyre::State::Learned.episode_of("episodes/a.md"))
+    end
+  end
+
   describe ".skill" do
     it "names the file of a skill" do
       assert_equal("skills/plan/SKILL.md", Lyre::State::Learned.skill("plan"))

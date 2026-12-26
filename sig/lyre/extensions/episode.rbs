@@ -13,6 +13,7 @@ class Lyre::Extensions::Episode < Data
   attr_reader id: String
   attr_reader sessions: Lyre::State::Sessions
   attr_reader learned: _Learned
+  attr_reader forgetting: Lyre::Forgetting?
   attr_reader note: ^(String? started) -> String?
   attr_reader offers: Lyre::State::Offers?
   attr_reader source: ^() -> String
@@ -23,6 +24,7 @@ class Lyre::Extensions::Episode < Data
     id: String,
     sessions: Lyre::State::Sessions,
     learned: _Learned,
+    forgetting: Lyre::Forgetting?,
     note: ^(String? started) -> String?,
     offers: Lyre::State::Offers?,
     source: ^() -> String,

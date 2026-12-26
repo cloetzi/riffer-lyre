@@ -45,6 +45,10 @@ class Lyre::Review
 
   def saved_edits: () -> Array[Lyre::State::Learned::Edit]?
 
+  def earlier_edits: () -> Array[Lyre::State::Learned::Edit]?
+
+  def erased?: (Array[Lyre::State::Learned::Edit] edits) -> bool
+
   def review: (String text) -> Array[Lyre::State::Learned::Edit]?
 
   def save: (Array[Lyre::State::Learned::Edit] edits) -> Array[Lyre::State::Learned::Edit]

@@ -296,7 +296,7 @@ describe Lyre::Config do
     it "loads the extensions that are not disabled" do
       extensions = load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).extensions.keys
 
-      assert_equal(%w[persona learned_skills mcp memory note reminders recall], extensions)
+      assert_equal(%w[persona learned_skills mcp memory note reminders recall forget], extensions)
     end
 
     it "computes a fingerprint as a SHA-256 hex digest" do

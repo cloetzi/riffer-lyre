@@ -1,0 +1,36 @@
+class Lyre::State::Redaction
+  type json = Hash[untyped, json] | Array[json] | String | Integer | Float | bool | nil
+
+  DELETED: String
+  KEPT: Array[Symbol]
+  SAID: Regexp
+  ESCAPED_SPACE: Regexp
+  JSON_START: Regexp
+
+  @long: Array[String]
+  @short: Regexp
+
+  def initialize: (Array[String] quotes) -> void
+
+  def match?: (String text) -> bool
+
+  def line: [K] (Hash[K, json] saved) -> Hash[K, json]
+
+  def file: (String path) -> String
+
+  private
+
+  def keep: (json value) -> json
+
+  def found_in?: (String text) -> bool
+
+  def whole_words: (String quote) -> Regexp
+
+  def normal: (String text) -> String
+
+  def clean: (json value) -> json
+
+  def clean_text: (String text) -> String
+
+  def inside_json: (String text) -> json
+end

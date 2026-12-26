@@ -14,10 +14,11 @@ class Lyre::State::LastRuns
     def with: (?at: Time, ?told: Told?) -> instance
   end
 
+  FILE: String
+
   @path: String
   @writes: Lyre::State::WriteLock
   @mutex: Thread::Mutex
-  @runs: Hash[String, Run]
 
   def initialize: (String path, Lyre::State::WriteLock writes) -> void
 
@@ -31,11 +32,17 @@ class Lyre::State::LastRuns
 
   def tell: (String name, String text, Time now) -> void
 
+  def erase: () { (String text) -> bool } -> void
+
   private
 
-  def change: (String name) { (Run run) -> Run } -> void
+  def change_run: (String name) { (Run run) -> Run } -> void
 
-  def read: (String path) -> Hash[String, Run]
+  def change: () { (Hash[String, Run] runs) -> Hash[String, Run] } -> void
+
+  def replace: () { (Hash[String, Run] runs) -> Hash[String, Run] } -> void
+
+  def read: () -> Hash[String, Run]
 
   def save: (Hash[String, Run] runs) -> void
 

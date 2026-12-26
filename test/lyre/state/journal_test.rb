@@ -98,6 +98,15 @@ describe Lyre::State::Journal do
     )
   end
 
+  it "goes by what is in the file, so that deleted words stay deleted" do
+    fill
+    File.write(path, File.read(path).gsub("Hello", "[deleted]"))
+    piece = journal.piece_of("$1", "!home")
+    journal.move_to("s1")
+
+    assert_equal(["[deleted] \u{1F44B}", false], [piece, File.read(path).include?("Hello")])
+  end
+
   it "keeps only what is open, the last messages, the last room and the position when it gets long" do
     fill
     journal.receive(received("$2", room: "!last"))

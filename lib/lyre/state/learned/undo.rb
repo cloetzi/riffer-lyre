@@ -7,6 +7,10 @@ module Lyre::State::Learned::Undo
     change = changes.find { |made| made.id == id }
     return "there is no change #{id}" unless change
 
+    if change.edits.any? { |edit| [edit.before, edit.after].include?(Lyre::State::Redaction::DELETED) }
+      return "the text of change #{id} was deleted"
+    end
+
     undone_by = changes.find { |made| made.undoes == id && standing?(changes, made) }
     return "change #{id} was undone by change #{undone_by.id}" if undone_by
 

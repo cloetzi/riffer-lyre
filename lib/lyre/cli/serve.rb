@@ -68,6 +68,7 @@ module Lyre::CLI::Serve
               agent:,
               episodes: conversations.episodes(id),
               learned:,
+              forgetting: Lyre::Forgetting.new(state.eraser, conversations),
               news: conversations.news(id),
               offers: conversations.offers(id),
               clock: CLOCK,

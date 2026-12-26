@@ -48,6 +48,16 @@ class Lyre::State::Conversations
     @mutex.synchronize { @unreviewed.delete(episode) }
   end
 
+  def erased(ids)
+    all.each { |episodes| episodes.erased if ids.include?(episodes.id) }
+    unreviewed = @sessions.unreviewed_episodes
+    @mutex.synchronize do
+      @news.each { |id, news| news.replace(@sessions.untold_reviews(id)) }
+      @offers.each { |id, offers| offers.replace(@sessions.offers(id)) }
+      @unreviewed = unreviewed
+    end
+  end
+
   private
 
   def all = @mutex.synchronize { @episodes.values }

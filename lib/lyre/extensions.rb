@@ -9,7 +9,8 @@ module Lyre::Extensions
     "memory" => Memory,
     "note" => Note,
     "reminders" => Reminders,
-    "recall" => Recall
+    "recall" => Recall,
+    "forget" => Forget
   }.freeze
 
   def self.load(profile, settings, disabled:)

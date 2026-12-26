@@ -63,6 +63,8 @@ class Lyre::State::Journal
 
   private
 
+  def read_again: () -> Lyre::State::Journal::Recent
+
   def add: (line line) -> void
 
   def apply: (line line) -> void

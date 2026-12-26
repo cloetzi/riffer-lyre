@@ -7,39 +7,55 @@ class Lyre::State::LastRuns
   Told = Data.define(:text, :at)
   Run = Data.define(:at, :told)
 
+  FILE = "runtime/last-run.json"
+
   def initialize(path, writes)
     @path = path
     @writes = writes
     @mutex = Mutex.new
-    @runs = File.exist?(path) ? read(path) : {}
   end
 
   def watch(names, now)
-    @mutex.synchronize do
-      runs = names.to_h { |name| [name, @runs.fetch(name) { Run.new(at: now, told: nil) }] }
-      save(runs) unless runs == @runs
-    end
+    change { |runs| names.to_h { |name| [name, runs.fetch(name) { Run.new(at: now, told: nil) }] } }
   end
 
-  def last_at(name) = @mutex.synchronize { @runs[name]&.at }
+  def last_at(name) = read[name]&.at
 
-  def last_told(name) = @mutex.synchronize { @runs[name]&.told }
+  def last_told(name) = read[name]&.told
 
-  def start(name, now) = change(name) { |run| run.with(at: now) }
+  def start(name, now) = change_run(name) { |run| run.with(at: now) }
 
-  def tell(name, text, now) = change(name) { |run| run.with(told: Told.new(text:, at: now)) }
+  def tell(name, text, now) = change_run(name) { |run| run.with(told: Told.new(text:, at: now)) }
+
+  def erase
+    replace do |runs|
+      runs.transform_values do |run|
+        told = run.told
+        told && yield(told.text) ? run.with(told: nil) : run
+      end
+    end
+  end
 
   private
 
-  def change(name)
-    @mutex.synchronize do
-      run = @runs[name]
-      save({**@runs, name => yield(run)}) if run
+  def change_run(name)
+    change do |runs|
+      runs.key?(name) ? {**runs, name => yield(runs.fetch(name))} : runs
     end
   end
 
-  def read(path)
-    JSON.parse(File.read(path, encoding: Encoding::UTF_8)).transform_values do |run|
+  def change(&) = @mutex.synchronize { @writes.share { replace(&) } }
+
+  def replace
+    before = read
+    after = yield(before)
+    save(after) unless after == before
+  end
+
+  def read
+    return {} unless File.exist?(@path)
+
+    JSON.parse(File.read(@path, encoding: Encoding::UTF_8)).transform_values do |run|
       told = run.fetch("told")
       Run.new(
         at: Time.new(run.fetch("at")),
@@ -54,8 +70,7 @@ class Lyre::State::LastRuns
       {at: timestamp(run.at), told: told && {text: told.text, at: timestamp(told.at)}}
     end
 
-    @writes.share { Lyre::State::Folder.replace_file(@path, JSON.pretty_generate(saved)) }
-    @runs = runs
+    Lyre::State::Folder.replace_file(@path, JSON.pretty_generate(saved))
   end
 
   def timestamp(time) = time.getutc.iso8601(6)

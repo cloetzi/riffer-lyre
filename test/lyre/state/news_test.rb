@@ -18,6 +18,15 @@ describe Lyre::State::News do
     end
   end
 
+  describe "#replace" do
+    it "forgets the lines of before" do
+      news.replace({two: review("C")})
+      news.tell { |line| told << line }
+
+      assert_equal(["C", :two], told)
+    end
+  end
+
   describe "#tell" do
     it "keeps the lines when they could not be told" do
       begin

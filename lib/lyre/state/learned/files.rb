@@ -14,6 +14,25 @@ class Lyre::State::Learned::Files
 
   def names = Dir.glob("**/*.md", base: @dir)
 
+  def texts
+    names_with_known.flat_map do |file|
+      contents = [read(file), known(file)]
+      contents.flat_map { |content| Lyre::State::Learned::Entries.parse(file, content) }.uniq.map { |text|
+        [file, text]
+      }
+    end
+  end
+
+  def erase
+    names_with_known.each do |file|
+      [File.join(@dir, file), known_path(file)].each do |path|
+        texts = Lyre::State::Learned::Entries.parse(file, content_of(path))
+        kept = texts.reject { |text| yield(file, text) }
+        write(path, Lyre::State::Learned::Entries.render(file, kept)) unless kept == texts
+      end
+    end
+  end
+
   def read(file) = content_of(File.join(@dir, file))
 
   def known(file) = content_of(known_path(file))
@@ -42,6 +61,12 @@ class Lyre::State::Learned::Files
   end
 
   private
+
+  def names_with_known
+    [@dir, File.join(@dir, KNOWN)]
+      .flat_map { |dir| Dir.glob(["**/*.md", Lyre::State::Learned::JOBS], base: dir) }
+      .uniq
+  end
 
   def log(change)
     return if change.fetch(:edits).empty? || changes.last&.id == change.fetch(:id)

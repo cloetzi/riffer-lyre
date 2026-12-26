@@ -6,6 +6,7 @@ class Lyre::State
   @writes: Lyre::State::WriteLock
 
   attr_reader sessions: Lyre::State::Sessions
+  attr_reader eraser: Lyre::State::Eraser
 
   def self.version: () -> Integer
 
@@ -27,7 +28,7 @@ class Lyre::State
 
   def self.profile_skills_path: (String path) -> String
 
-  def initialize: (String path, Lyre::State::WriteLock writes) -> void
+  def initialize: (String path, Lyre::State::WriteLock writes, Lyre::State::Eraser eraser) -> void
 
   def channel_folder: (String name) -> String
 

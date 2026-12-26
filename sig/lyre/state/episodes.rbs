@@ -42,6 +42,8 @@ class Lyre::State::Episodes
 
   def close: (String reason, ?carry: Array[Lyre::State::Entries::entry]?) -> void
 
+  def erased: () -> void
+
   def carry: (Array[Lyre::State::Entries::entry] entries) -> void
 
   def carried: () -> Array[Riffer::Rig::Stores::MessageEntry]

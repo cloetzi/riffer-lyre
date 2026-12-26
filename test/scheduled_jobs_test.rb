@@ -60,6 +60,7 @@ describe "scheduled jobs" do
             agent:,
             episodes: conversations.episodes(room),
             learned: folder.learned,
+            forgetting: folder.forgetting(conversations),
             news: conversations.news(room),
             offers: conversations.offers(room),
             clock:

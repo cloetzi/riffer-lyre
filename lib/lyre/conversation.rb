@@ -12,6 +12,7 @@ class Lyre::Conversation
     agent:,
     episodes:,
     learned:,
+    forgetting:,
     news:,
     offers:,
     clock:,
@@ -20,6 +21,7 @@ class Lyre::Conversation
     @agent = agent
     @episodes = episodes
     @learned = learned
+    @forgetting = forgetting
     @news = news
     @saved_offers = offers
     @clock = clock
@@ -38,8 +40,11 @@ class Lyre::Conversation
     @stopped = stopped
     @joining = joining
     reported do
-      end_episode
       @output = NotedOutput.new(output) { |line| note(line) }
+      deleted = @forgetting.answer(prompts.fetch(0), again:)
+      next say_deleted(deleted) if deleted
+
+      end_episode
       stop_reason = answer(again ? repeated(prompts) : prompts, @output)
       end_full_episode
       stop_reason
@@ -47,7 +52,7 @@ class Lyre::Conversation
   end
 
   def make_offer(output)
-    return if asked?
+    return if asked? || @forgetting.asked?
 
     @offers.make do |line|
       output.notice(line)
@@ -55,11 +60,15 @@ class Lyre::Conversation
     end
   end
 
-  def answer_offer(words) = @offers.answer(words)
+  def answer_offer(words)
+    @forgetting.drop unless words.match?(Lyre::Offers::YES)
+    @offers.answer(words)
+  end
 
   def note(line) = @episodes.note(line)
 
   def say(text, job:)
+    @forgetting.drop
     end_episode
     start_episode(@agent.mcp).close unless @episodes.open?
     close
@@ -100,6 +109,12 @@ class Lyre::Conversation
     ensure
       @on_turn.call(@messages, stop_reason, @clock.call - began)
     end
+  end
+
+  def say_deleted(line)
+    close
+    @output.notice(line)
+    :completed
   end
 
   def answer(prompts, output)
@@ -162,7 +177,7 @@ class Lyre::Conversation
   end
 
   def join(messages)
-    prompts = @rest + @joining.call
+    prompts = @forgetting.asked? ? @rest : @rest + @joining.call
     @rest = []
     @prompts += prompts
     joined = prompts.map do |prompt|
@@ -246,6 +261,7 @@ class Lyre::Conversation
       id:,
       sessions: @episodes.sessions,
       learned: @learned,
+      forgetting: @forgetting,
       note:,
       offers: @saved_offers,
       source:,
