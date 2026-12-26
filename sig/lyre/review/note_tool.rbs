@@ -1,0 +1,9 @@
+module Lyre::Review::NoteTool
+  NAME: String
+  MAX_CHARS: Integer
+  DESCRIPTION: String
+
+  def self.build: (Lyre::Review::Draft draft) -> singleton(Riffer::Tool)
+
+  def self.call: (Lyre::Review::Draft draft, String text) -> Riffer::Tools::Response
+end

@@ -8,6 +8,9 @@ class Lyre::State::Conversations
     @clock = clock
     @mutex = Mutex.new
     @unreviewed = sessions.unreviewed_episodes
+    # @type var news: Hash[String, Lyre::State::News]
+    news = {}
+    @news = news
     @episodes = sessions.conversations.to_h { |id| [id, build(id)] }
   end
 
@@ -23,15 +26,30 @@ class Lyre::State::Conversations
 
   def next_quiet_at = all.filter_map(&:quiet_at).min
 
-  def mark_reviewed(episode, outcome)
-    recorded_at = Lyre::State::Transcript.timestamp(@clock.call)
-    @sessions.append(episode.id, Lyre::State::Review.new(outcome:, recorded_at:))
+  def news(id)
+    @mutex.synchronize { @news[id] ||= load_news(id) }
+  end
+
+  def mark_reviewed(episode, outcome, lines)
+    review = save_review(episode, outcome, lines)
+    news(episode.conversation).add(episode, review) if lines.any?
     @mutex.synchronize { @unreviewed.delete(episode) }
   end
 
   private
 
   def all = @mutex.synchronize { @episodes.values }
+
+  def load_news(id)
+    Lyre::State::News.new(@sessions.untold_reviews(id)) { |episode, review| save_review(episode, review.outcome, []) }
+  end
+
+  def save_review(episode, outcome, lines)
+    recorded_at = Lyre::State::Transcript.timestamp(@clock.call)
+    review = Lyre::State::Review.new(outcome:, lines:, recorded_at:)
+    @sessions.append(episode.id, review)
+    review
+  end
 
   def build(id)
     Lyre::State::Episodes.new(

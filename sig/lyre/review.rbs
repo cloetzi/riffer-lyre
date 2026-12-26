@@ -1,0 +1,48 @@
+class Lyre::Review
+  class Unfinished < StandardError
+  end
+
+  class Outdated < StandardError
+  end
+
+  SOURCE: String
+  LEAST_MESSAGES: Integer
+
+  @episode: Lyre::State::Episode
+  @conversations: Lyre::State::Conversations
+  @sessions: Lyre::State::Sessions
+  @learned: Lyre::State::Learned
+  @agent: Lyre::Agent
+  @cancelled: bool
+  @runtime: Riffer::Rig::Runtime?
+
+  def initialize: (
+    Lyre::State::Episode episode,
+    conversations: Lyre::State::Conversations,
+    sessions: Lyre::State::Sessions,
+    learned: Lyre::State::Learned,
+    agent: Lyre::Agent
+  ) -> void
+
+  def id: () -> String
+
+  def run: () -> void
+
+  def cancel: () -> void
+
+  def give_up: () -> void
+
+  private
+
+  def finish: (String outcome, Array[Lyre::State::Learned::Edit] edits) -> void
+
+  def saved_edits: () -> Array[Lyre::State::Learned::Edit]?
+
+  def review: (String text) -> Array[Lyre::State::Learned::Edit]?
+
+  def save: (Array[Lyre::State::Learned::Edit] edits) -> Array[Lyre::State::Learned::Edit]
+
+  def ask: (String part, Draft draft) -> Symbol?
+
+  def stop_reason_of: (Riffer::Rig::Runtime runtime, String part) -> Symbol?
+end

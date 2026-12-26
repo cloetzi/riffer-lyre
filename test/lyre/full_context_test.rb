@@ -3,6 +3,22 @@
 require "test_helper"
 
 describe Lyre::FullContext do
+  describe ".or_stop_reason" do
+    it "passes on another failure" do
+      assert_raises(Riffer::Error) { Lyre::FullContext.or_stop_reason { raise Riffer::Error, "overloaded" } }
+    end
+
+    it "is the stop reason of a full context when the model refuses the request" do
+      stop_reason = Lyre::FullContext.or_stop_reason { raise Riffer::Error, "prompt is too long" }
+
+      assert_equal(:context_window, stop_reason)
+    end
+
+    it "is the stop reason of the block" do
+      assert_equal(:completed, Lyre::FullContext.or_stop_reason { :completed })
+    end
+  end
+
   describe ".reported_by?" do
     [
       "prompt is too long: 208310 tokens > 200000 maximum",

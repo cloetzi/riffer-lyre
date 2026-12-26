@@ -49,7 +49,7 @@ module Lyre::State::Entries
     when "closing"
       Lyre::State::Closing.new(reason: saved.fetch(:reason), recorded_at:)
     when "review"
-      Lyre::State::Review.new(outcome: saved.fetch(:outcome), recorded_at:)
+      Lyre::State::Review.new(outcome: saved.fetch(:outcome), lines: saved.fetch(:lines), recorded_at:)
     when "message"
       Riffer::Rig::Stores::MessageEntry.new(message: saved.fetch(:message), recorded_at:)
     when "model"

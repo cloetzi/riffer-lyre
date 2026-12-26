@@ -1,0 +1,35 @@
+module Lyre::Review::Text
+  extend ::Lyre::Review::Text
+end
+
+module Lyre::Review::Text
+  class TooLong < StandardError
+  end
+
+  MAX_ARGUMENT: Integer
+  SHORTEST_PART: Integer
+  TIME_FORMAT: String
+  SPEAKERS: Hash[String, String]
+  STOPPED: Array[Symbol]
+  REFUSED: Array[Symbol]
+
+  def messages: (Array[Lyre::State::Entries::entry] entries) -> Array[Hash[Symbol, untyped]]
+
+  def of: (Array[Hash[Symbol, untyped]] messages) -> String
+
+  def halves: (String text) -> [String, String]
+
+  private
+
+  def lines: (Hash[Symbol, untyped] message, Hash[String, Hash[Symbol, untyped]] results) -> Array[String]
+
+  def calls_of: (Riffer::Messages::Base message) -> Array[Riffer::Messages::Assistant::ToolCall]
+
+  def call_line: (Riffer::Messages::Assistant::ToolCall call, Hash[Symbol, untyped]? result) -> String
+
+  def arguments: (String json) -> String
+
+  def cut: (String text) -> String
+
+  def outcome: (Hash[Symbol, untyped]? result) -> String
+end

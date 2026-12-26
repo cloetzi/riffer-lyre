@@ -4,6 +4,9 @@ class Lyre::State
   # @type var only_new_entries: Lyre::State::Upgrade::migration
   only_new_entries = {}
 
+  # @type var no_lines: Array[String]
+  no_lines = []
+
   MIGRATIONS = [
     {
       "runtime/sessions/*.jsonl" => -> (lines) { Lyre::State::Origins.add_to_session(lines) },
@@ -27,7 +30,12 @@ class Lyre::State
         end
       }
     },
-    only_new_entries
+    only_new_entries,
+    {
+      "runtime/sessions/*.jsonl" => lambda { |lines|
+        lines.map { |line| line.fetch(:type) == "review" ? {**line, lines: no_lines} : line }
+      }
+    }
   ].freeze
 
   def self.version = Upgrade::FIRST + MIGRATIONS.size

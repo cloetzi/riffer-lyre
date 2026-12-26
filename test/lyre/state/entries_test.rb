@@ -29,6 +29,7 @@ describe Lyre::State::Entries do
         recorded_at: "2026-01-02T03:04:05.000Z"
       ),
       Lyre::State::Closing.new(reason: "quiet", recorded_at: "2026-01-02T03:04:05.000Z"),
+      Lyre::State::Review.new(outcome: "done", lines: ["Noted: A"], recorded_at: "2026-01-02T03:04:05.000Z"),
       Lyre::State::Line.new(text: "Stopped.", recorded_at: "2026-01-02T03:04:05.000Z"),
       Lyre::State::Withdrawal.new(ref: "$1", recorded_at: "2026-01-02T03:04:05.000Z"),
       Riffer::Rig::Stores::MessageEntry.new(message: {role: "user"}, recorded_at: "2026-01-02T03:04:05.000Z"),

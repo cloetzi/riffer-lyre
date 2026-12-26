@@ -1,14 +1,24 @@
 class Lyre::Extensions::Episode < Data
+  interface _Learned
+    def entries: (String file) -> Array[String]
+    def change: (
+      Array[Lyre::State::Learned::Edit] edits,
+      source: String,
+      episode: String?,
+      max_chars: Integer?
+    ) -> (Lyre::State::Learned::Change | Lyre::State::Learned::Refused)
+  end
+
   attr_reader id: String
   attr_reader sessions: Lyre::State::Sessions
-  attr_reader learned: Lyre::State::Learned
+  attr_reader learned: _Learned
   attr_reader source: ^() -> String
   attr_reader tell: ^(String line) -> void
 
   def self.new: (
     id: String,
     sessions: Lyre::State::Sessions,
-    learned: Lyre::State::Learned,
+    learned: _Learned,
     source: ^() -> String,
     tell: ^(String line) -> void
   ) -> instance

@@ -74,6 +74,21 @@ describe Lyre::State::Learned::Entries do
       assert_equal("memory/USER.md has this text already", apply(%w[A B], edit("A", "B")))
     end
 
+    it "refuses a text that differs only in case and punctuation from another entry" do
+      assert_equal(
+        "memory/USER.md has this text already",
+        apply(["Likes tea, not milk."], edit(nil, "likes tea not milk"))
+      )
+    end
+
+    it "refuses to replace an entry with itself" do
+      assert_equal("memory/USER.md has this text already", apply(["A"], edit("A", "A")))
+    end
+
+    it "corrects the case and punctuation of an entry" do
+      assert_equal(["Likes tea."], apply(["likes tea"], edit("likes tea", "Likes tea.")))
+    end
+
     it "refuses to add to a file that holds one text" do
       assert_equal("episodes/a.md has another text already", apply(["A"], edit(nil, "B", file: note)))
     end
@@ -96,6 +111,26 @@ describe Lyre::State::Learned::Entries do
 
     it "removes an entry" do
       assert_equal(%w[A C], apply(%w[A B C], edit("B", nil)))
+    end
+  end
+
+  describe ".apply_all" do
+    def apply_all(*edits, max_chars: 100)
+      Lyre::State::Learned::Entries.apply_all({memory => ["A"], note => []}, edits, max_chars:)
+    end
+
+    it "refuses all edits when one is refused" do
+      assert_equal("#{memory} does not have the text to change", apply_all(edit(nil, "B"), edit("C", nil)).reason)
+    end
+
+    it "refuses edits that go past the limit together" do
+      assert_includes(apply_all(edit(nil, "B"), edit(nil, "C"), max_chars: 5).reason, "may have 5")
+    end
+
+    it "makes each edit on the result of the one before" do
+      made = apply_all(edit(nil, "B"), edit("B", "C"), edit(nil, "About A.", file: note))
+
+      assert_equal({memory => %w[A C], note => ["About A."]}, made)
     end
   end
 

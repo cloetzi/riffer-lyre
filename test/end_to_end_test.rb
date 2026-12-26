@@ -34,6 +34,8 @@ describe "lyre serve, end to end" do
     end
   end
 
+  let(:reviewer) { ChatEndpoint.new }
+
   before do
     profile.write("AGENTS.md", "You plan trips.")
     profile.write_skill("packing", description: "Packs a bag")
@@ -41,7 +43,7 @@ describe "lyre serve, end to end" do
 
   after do
     homeserver.close
-    [notes, calendar, @endpoint].each(&:stop)
+    [notes, calendar, reviewer, @endpoint].each(&:stop)
     profile.remove
     FileUtils.remove_entry(folder)
   end
@@ -62,8 +64,10 @@ describe "lyre serve, end to end" do
       {
         "model" => "local/test",
         "providers" => {
-          "local" => {"url" => @endpoint.url, "insecure_http" => true, "key" => ["MODEL_KEY"]}
+          "local" => {"url" => @endpoint.url, "insecure_http" => true, "key" => ["MODEL_KEY"]},
+          "reviewer" => {"url" => reviewer.url, "insecure_http" => true}
         },
+        "models" => {"review" => {"model" => "reviewer/test"}},
         "channels" => {
           "matrix" => {
             "homeserver" => "https://matrix.example.org",

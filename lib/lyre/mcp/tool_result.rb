@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 module Lyre::Mcp::ToolResult
+  CUT = /^\[Cut: these are the first \d+ of \d+ characters\./
   OTHER_TYPES = %w[image audio resource resource_link].freeze
 
   def self.to_response(result, max_result:)
@@ -27,6 +28,8 @@ module Lyre::Mcp::ToolResult
   rescue JSON::GeneratorError
     Riffer::Tools::Response.error("The server's structured answer can't be written as JSON.")
   end
+
+  def self.cut?(answer) = answer.match?(CUT)
 
   def self.type_name(type)
     OTHER_TYPES.find { |known| known == type } || "unknown"

@@ -56,6 +56,7 @@ describe "scheduled jobs" do
             agent:,
             episodes: conversations.episodes(room),
             learned: folder.learned,
+            news: conversations.news(room),
             clock:
           )
           Lyre::Actor.new(conversation, background: @background, log:, broken:)

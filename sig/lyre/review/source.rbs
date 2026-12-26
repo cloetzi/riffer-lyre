@@ -1,0 +1,17 @@
+class Lyre::Review::Source
+  @conversations: Lyre::State::Conversations
+  @sessions: Lyre::State::Sessions
+  @learned: Lyre::State::Learned
+  @agent: Lyre::Agent
+
+  def initialize: (
+    conversations: Lyre::State::Conversations,
+    sessions: Lyre::State::Sessions,
+    learned: Lyre::State::Learned,
+    agent: Lyre::Agent
+  ) -> void
+
+  def due: (Time _now) -> Array[Lyre::Review]
+
+  def next_at: () -> nil
+end

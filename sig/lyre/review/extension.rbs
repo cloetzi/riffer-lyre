@@ -1,0 +1,6 @@
+module Lyre::Review::Extension
+  INSTRUCTIONS: String
+  EARLIER: String
+
+  def self.call: (Lyre::Review::Draft draft) -> Riffer::Rig::Extension
+end

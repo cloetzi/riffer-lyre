@@ -116,4 +116,12 @@ describe Lyre::Mcp::ToolResult do
       assert_equal([true, "The server's structured answer can't be written as JSON."], outcome(response))
     end
   end
+
+  describe ".cut?" do
+    it "knows an answer that was cut from one that wasn't" do
+      answers = [2, 3].map { |max_result| respond([text("abc")], max_result:).content }
+
+      assert_equal([true, false], answers.map { |answer| Lyre::Mcp::ToolResult.cut?(answer) })
+    end
+  end
 end

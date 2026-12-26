@@ -1,5 +1,7 @@
 module Lyre::FullContext
   PHRASES: Regexp
 
+  def self.or_stop_reason: () { () -> Symbol? } -> Symbol?
+
   def self.reported_by?: (StandardError error) -> bool
 end

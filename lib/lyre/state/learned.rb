@@ -75,24 +75,12 @@ class Lyre::State::Learned
 
   def make(edits, source:, episode:, undoes:, max_chars:)
     before = edits.map(&:file).uniq.to_h { |file| [file, saved_entries(file)] }
-    after = apply(before, edits)
+    after = Entries.apply_all(before, edits, max_chars:)
     return after if after.is_a?(Refused)
-
-    too_long = before.filter_map { |file, entries| Entries.over_limit(file, entries, after.fetch(file), max_chars) }
-    return too_long.fetch(0) if too_long.any?
 
     change = build(edits, source:, episode:, undoes:)
     @files.save(after.transform_values { |entries| Entries.render(entries) }, change)
     change
-  end
-
-  def apply(before, edits)
-    edits.reduce(before) do |files, edit|
-      entries = Entries.apply(files.fetch(edit.file), edit)
-      return entries if entries.is_a?(Refused)
-
-      {**files, edit.file => entries}
-    end
   end
 
   def build(edits, source:, episode:, undoes:)

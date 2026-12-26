@@ -6,6 +6,7 @@ class Lyre::Conversation
   @agent: Lyre::Agent
   @episodes: Lyre::State::Episodes
   @learned: Lyre::State::Learned
+  @news: Lyre::State::News
   @output: NotedOutput
   @clock: ^() -> Time
   @on_turn: ^(Array[Riffer::Messages::Base], Symbol?, Float) -> void
@@ -25,6 +26,7 @@ class Lyre::Conversation
     agent: Lyre::Agent,
     episodes: Lyre::State::Episodes,
     learned: Lyre::State::Learned,
+    news: Lyre::State::News,
     clock: ^() -> Time,
     ?on_turn: ^(Array[Riffer::Messages::Base] messages, Symbol? stop_reason, Float seconds) -> void
   ) -> void

@@ -3,6 +3,7 @@
 require "test_helper"
 require "support/chat_endpoint"
 require "support/conversation_folder"
+require "support/learned_folder"
 require "support/mcp_test_server"
 require "support/profile_folder"
 require "support/scripted_provider"
@@ -172,28 +173,6 @@ describe Lyre::Agent do
       assert_includes(text_sent, "Plans a week")
     end
 
-    it "answers with the model of the role, and with the chat's beside it" do
-      endpoints = %w[Small. Big.].map { |text| ChatEndpoint.new(*[ChatEndpoint.text(text)] * 2) }
-      small, big = endpoints.map { |endpoint| {"url" => endpoint.url, "insecure_http" => true} }
-      write_settings(
-        "model" => "small/a",
-        "reasoning" => "low",
-        "models" => {"review" => {"model" => "big/b", "reasoning" => "high"}},
-        "providers" => {"small" => small, "big" => big}
-      )
-      answers = open_agent do |agent|
-        runtimes = [build_runtime(agent), build_runtime(agent, role: "review")]
-        Array.new(2) { runtimes.map { |runtime| runtime.ask("Hello?").content } }
-      end
-
-      sent = endpoints.map { |endpoint| endpoint.requests.last.body.values_at("model", "reasoning_effort") }
-
-      assert_equal([[%w[Small. Big.]] * 2, [%w[a low], %w[b high]]], [answers, sent])
-    ensure
-      endpoints.each(&:stop)
-      %w[small big].each { |name| Riffer::Providers::Repository.unregister(name) }
-    end
-
     it "sends the options of a provider and the results of tools" do
       server = run_server
       endpoint = ChatEndpoint.new(ChatEndpoint.tool_call("greeter__greet"), ChatEndpoint.text("Greeted."))
@@ -284,6 +263,45 @@ describe Lyre::Agent do
       saved = {id: "a", messages: [{role: "user", content: "Hi"}], model: nil, reasoning: nil, skills: []}
 
       assert_equal("a", open_agent { |agent| build_runtime(agent, snapshot: saved).id })
+    end
+  end
+
+  describe "#build_review" do
+    let(:folder) { LearnedFolder.new }
+
+    after { folder.remove }
+
+    def build_review(agent)
+      episode = Lyre::Extensions::Episode.new(
+        id: "a",
+        sessions: folder.sessions,
+        learned: folder.learned,
+        source: -> { "review" },
+        tell: -> (_line) { }
+      )
+      agent.build_review(episode, Riffer::Rig.extension("own") { |rig| rig.prompt(:own) { "Look back." } })
+    end
+
+    it "asks the model of the role, and the chat's beside it" do
+      endpoints = %w[Small. Big.].map { |text| ChatEndpoint.new(*[ChatEndpoint.text(text)] * 2) }
+      small, big = endpoints.map { |endpoint| {"url" => endpoint.url, "insecure_http" => true} }
+      write_settings(
+        "model" => "small/a",
+        "reasoning" => "low",
+        "models" => {"review" => {"model" => "big/b", "reasoning" => "high"}},
+        "providers" => {"small" => small, "big" => big}
+      )
+      answers = open_agent do |agent|
+        runtimes = [build_runtime(agent), build_review(agent)]
+        Array.new(2) { runtimes.map { |runtime| runtime.ask("Hello?").content } }
+      end
+
+      sent = endpoints.map { |endpoint| endpoint.requests.last.body.values_at("model", "reasoning_effort") }
+
+      assert_equal([[%w[Small. Big.]] * 2, [%w[a low], %w[b high]]], [answers, sent])
+    ensure
+      endpoints.each(&:stop)
+      %w[small big].each { |name| Riffer::Providers::Repository.unregister(name) }
     end
   end
 

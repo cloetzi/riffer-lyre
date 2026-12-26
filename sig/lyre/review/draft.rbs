@@ -1,0 +1,25 @@
+class Lyre::Review::Draft
+  UNSAVED: Integer
+
+  @learned: Lyre::State::Learned
+  @episode: String
+  @files: Hash[String, Array[String]]
+  @remembered: Array[Lyre::State::Learned::Edit]
+
+  attr_reader note: String?
+
+  def initialize: (Lyre::State::Learned learned, String episode) -> void
+
+  def entries: (String file) -> Array[String]
+
+  def change: (
+    Array[Lyre::State::Learned::Edit] edits,
+    source: String,
+    episode: String?,
+    max_chars: Integer?
+  ) -> (Lyre::State::Learned::Change | Lyre::State::Learned::Refused)
+
+  def write_note: (String text) -> void
+
+  def edits: () -> Array[Lyre::State::Learned::Edit]
+end

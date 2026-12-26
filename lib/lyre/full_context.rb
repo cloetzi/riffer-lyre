@@ -11,6 +11,14 @@ module Lyre::FullContext
     "exceeds the maximum number of tokens"
   )
 
+  def self.or_stop_reason
+    yield
+  rescue Riffer::Error, OpenAI::Errors::APIStatusError => e
+    raise unless reported_by?(e)
+
+    :context_window
+  end
+
   def self.reported_by?(error)
     Riffer::Rig::Runtime::ErrorMessage.of(error).downcase.match?(PHRASES)
   end
