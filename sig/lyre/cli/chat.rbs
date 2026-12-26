@@ -1,0 +1,26 @@
+module Lyre::CLI::Chat
+  extend ::Lyre::CLI::Chat
+end
+
+module Lyre::CLI::Chat
+  CONVERSATION: String
+
+  def call: (
+    Lyre::Profile profile,
+    String state_dir,
+    dev: bool,
+    input: IO,
+    out: IO,
+    err: IO,
+    env: Hash[String, String],
+    ?clock: ^() -> Time
+  ) -> Integer
+
+  private
+
+  def converse: (Lyre::Conversation conversation, IO input, Lyre::Turn::_Output output, IO err) -> void
+
+  def until_left: (Lyre::Actor actor) { () -> void } -> bool
+
+  def post_lines: (Lyre::Actor actor, IO input) -> void
+end

@@ -2,7 +2,7 @@
 
 A personal chat agent in Ruby, built on [riffer](https://github.com/janeapp/riffer) and [riffer-rig](https://github.com/bottrall/riffer-rig).
 
-The design is still being worked out. So far you can check a profile, see where its settings come from and ask the profile one question, but not hold a conversation.
+The design is still being worked out. So far you can check a profile, see where its settings come from, ask the profile one question and chat with it in the terminal, but not yet in a chat app.
 
 ## The profile folder
 
@@ -63,13 +63,14 @@ Conversations only go where the settings say. Lyre refuses to start when a varia
 "episodes": { "idle_hours": 4, "carry_messages": 6 }
 ```
 
-Three commands work on a profile. From a checkout of this repository, run them as `exe/lyre`:
+Four commands work on a profile. From a checkout of this repository, run them as `exe/lyre`:
 
-| Command       | What it does                                        |
-| ------------- | --------------------------------------------------- |
-| `lyre check`  | Says whether Lyre can start with the profile        |
-| `lyre config` | Shows every setting and the file it comes from      |
-| `lyre ask`    | Asks the profile one question and prints the answer |
+| Command       | What it does                                            |
+| ------------- | ------------------------------------------------------- |
+| `lyre check`  | Says whether Lyre can start with the profile            |
+| `lyre config` | Shows every setting and the file it comes from          |
+| `lyre ask`    | Asks the profile one question and prints the answer     |
+| `lyre chat`   | Holds a conversation in the terminal and remembers it   |
 
 ## Check a profile
 
@@ -77,7 +78,7 @@ Three commands work on a profile. From a checkout of this repository, run them a
 lyre check profiles/example
 ```
 
-The command needs no network and no secrets, so it can run in CI on every pull request to the repository that holds your profiles. `lyre ask` runs the same checks before it starts:
+The command needs no network and no secrets, so it can run in CI on every pull request to the repository that holds your profiles. `lyre ask` and `lyre chat` run the same checks before they start:
 
 | Part                | What must hold                                                                                                                                                 |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -141,6 +142,32 @@ A turn stops after 50 steps, where a step is one request to the model, and `lyre
 | 1           | The profile has a problem, Lyre could write to it, the model failed, or the answer stopped too early |
 | 2           | The command was used wrongly, or the folder does not exist                                           |
 | 130         | Ctrl-C cancelled the question                                                                        |
+
+## Chat in the terminal
+
+```sh
+lyre chat --state ~/lyre-state profiles/example
+```
+
+Each line you type is a message. The answers go to the standard output as they arrive, and everything else goes to the error output. A message typed during an answer waits for its turn.
+
+| You do                        | What happens                                                                         |
+| ----------------------------- | ------------------------------------------------------------------------------------ |
+| Send `stop`, or press Ctrl-C  | The running answer stops, and the messages that wait are dropped                     |
+| Send `retry` after a failure  | The failed message is sent again                                                     |
+| Press Ctrl-C again            | Lyre leaves, also when the model has not reacted to the first one yet                |
+| End the input, such as Ctrl-D | Lyre answers the messages it has and leaves, so `echo "Hello" \| lyre chat` works too |
+
+The conversation is saved in the state folder, and `lyre chat` continues it the next time. Lyre creates the folder. It must be outside the profile, only your user may be able to open it, and only one Lyre can use it at a time. To start afresh, name another folder.
+
+The profile and the environment work as with `lyre ask`, and so does `--dev`. A failed answer doesn't end the chat.
+
+| Exit status | Meaning                                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------- |
+| 0           | You left the chat                                                                           |
+| 1           | The profile or the state folder has a problem, or Lyre could write to the profile           |
+| 2           | The command was used wrongly, or the profile folder does not exist                          |
+| 130         | Ctrl-C ended Lyre before the chat started, or while it was leaving                          |
 
 ## Development
 

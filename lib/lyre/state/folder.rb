@@ -7,6 +7,7 @@ module Lyre::State::Folder
 
   PRIVATE = 0o700
   OTHERS = 0o077
+  LOCK = "lock"
 
   def refusal(path, profile:, stat: -> (existing) { File.stat(existing) })
     if inside_settings?(path, profile)
@@ -27,6 +28,14 @@ module Lyre::State::Folder
     FileUtils.mkdir_p(path, mode: PRIVATE)
     File.chmod(PRIVATE, path)
     path
+  end
+
+  def lock(path)
+    file = File.new(File.join(path, LOCK), File::RDWR | File::CREAT, 0o600)
+    return file if file.flock(File::LOCK_EX | File::LOCK_NB)
+
+    file.close
+    nil
   end
 
   private
