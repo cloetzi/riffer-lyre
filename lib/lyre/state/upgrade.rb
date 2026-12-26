@@ -16,7 +16,8 @@ module Lyre::State::Upgrade
     current = FIRST + migrations.size
     found = version_of(dir, current)
     return INVALID unless found
-    return newer(found, current) if found > current
+    problem = newer(found, current)
+    return problem if problem
 
     migrate(dir, found, migrations.drop(found - FIRST)) if found < current
     Lyre::State::Folder.replace_file(File.join(dir, FILE), "#{current}\n")
@@ -30,14 +31,15 @@ module Lyre::State::Upgrade
     current = FIRST + migrations.size
     found = version_of(dir, current)
     return INVALID unless found
-    return newer(found, current) if found > current
 
-    OLDER if found < current
+    newer(found, current) || (OLDER if found < current)
+  end
+
+  def newer(found, current)
+    "a newer Lyre wrote it (version #{found}, this Lyre knows #{current})" if found > current
   end
 
   private
-
-  def newer(found, current) = "a newer Lyre wrote it (version #{found}, this Lyre knows #{current})"
 
   def used?(dir) = Dir.exist?(File.join(dir, "runtime"))
 

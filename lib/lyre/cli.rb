@@ -11,6 +11,7 @@ module Lyre::CLI
            lyre login --state DIR PROFILE_DIR
            lyre serve [--dev] --state DIR PROFILE_DIR
            lyre backup --state DIR PROFILE_DIR > FILE
+           lyre restore --state DIR PROFILE_DIR < FILE
   TEXT
 
   def start(arguments, input:, out:, err:, env:)
@@ -51,6 +52,11 @@ module Lyre::CLI
     when "backup"
       with_state_dir("backup", rest, err) do |profile, state_dir, _dev|
         Lyre::CLI::Backup.call(profile, state_dir, out:, err:, env:)
+      end
+
+    when "restore"
+      with_state_dir("restore", rest, err) do |profile, state_dir, _dev|
+        Lyre::CLI::Restore.call(profile, state_dir, input:, out:, err:, env:)
       end
     else
       refuse("unknown command #{command.inspect}", err)

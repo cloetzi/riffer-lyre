@@ -45,11 +45,30 @@ class Lyre::State
     yield(beside(dir, profile, migrations))
   end
 
+  def self.fill(dir, profile:, &)
+    path, lock = claim_empty(dir, profile)
+    begin
+      Lyre::State::Filling.call(path, &)
+    ensure
+      lock.close
+    end
+  end
+
+  def self.claim_empty(dir, profile)
+    path = allowed_path(dir, profile)
+    lock = lock(dir, path)
+    problem = Lyre::State::Filling.refusal(path)
+    return [path, lock] unless problem
+
+    lock.close
+    raise Lyre::Invalid, ["#{dir}: #{problem}"]
+  rescue SystemCallError => e
+    raise Lyre::Invalid, ["#{dir}: cannot be the state folder: #{e.message}"]
+  end
+
   def self.claim(dir, profile, migrations)
     path = allowed_path(dir, profile)
-    lock = Lyre::State::Folder.lock(Lyre::State::Folder.create(path))
-    raise Lyre::Invalid, ["#{dir}: another Lyre is using the state folder"] unless lock
-
+    lock = lock(dir, path)
     writes = Lyre::State::WriteLock.new(path)
     problem = writes.share { Lyre::State::Upgrade.call(path, migrations) }
     if problem
@@ -72,15 +91,20 @@ class Lyre::State
     raise Lyre::Invalid, ["#{dir}: cannot be the state folder: #{e.message}"]
   end
 
+  def self.lock(dir, path)
+    lock = Lyre::State::Folder.lock(Lyre::State::Folder.create(path))
+    lock || raise(Lyre::Invalid, ["#{dir}: another Lyre is using the state folder"])
+  end
+
   def self.allowed_path(dir, profile)
     path = File.realdirpath(dir)
-    refusal = Lyre::State::Folder.refusal(path, profile:)
+    refusal = Lyre::State::Folder.refusal(path, profile:) || Lyre::State::Filling.unfinished(path)
     raise Lyre::Invalid, ["#{dir}: #{refusal}"] if refusal
 
     path
   end
 
-  private_class_method :new, :claim, :beside, :allowed_path
+  private_class_method :new, :claim, :claim_empty, :lock, :beside, :allowed_path
 
   # @dynamic sessions
   attr_reader :sessions

@@ -12,7 +12,8 @@ describe Lyre::CLI do
       "       lyre chat [--dev] --state DIR PROFILE_DIR\n" \
       "       lyre login --state DIR PROFILE_DIR\n" \
       "       lyre serve [--dev] --state DIR PROFILE_DIR\n" \
-      "       lyre backup --state DIR PROFILE_DIR > FILE\n"
+      "       lyre backup --state DIR PROFILE_DIR > FILE\n" \
+      "       lyre restore --state DIR PROFILE_DIR < FILE\n"
   }
 
   let(:folders) { [] }
@@ -238,6 +239,15 @@ describe Lyre::CLI do
         status, out, err = start("backup", "--state", state, profile, env: {"BACKUP_KEY" => "hunter2"})
 
         assert_equal([0, true, ""], [status, out.start_with?("{"), err])
+      end
+    end
+
+    it "restores what it reads" do
+      profile = mock_profile("backup" => {"key" => ["BACKUP_KEY"]})
+      Dir.mktmpdir do |root|
+        result = start("restore", "--state", File.join(root, "state"), profile, env: {"BACKUP_KEY" => "hunter2"})
+
+        assert_equal([1, "", "the backup cannot be restored: it is not a backup of Lyre\n"], result)
       end
     end
 

@@ -223,4 +223,55 @@ describe Lyre::State do
       assert_equal([[], ["a"]], quiet)
     end
   end
+
+  describe ".fill" do
+    def fill(path = dir, &use)
+      use ||= -> (folder) { File.write(File.join(folder, "a"), "") }
+      Lyre::State.fill(path, profile: Lyre::Profile.new(profile_dir), &use)
+    end
+
+    def problem(path = dir)
+      fill(path)
+      nil
+    rescue Lyre::Invalid => e
+      e.message
+    end
+
+    it "refuses a folder that may not hold the state" do
+      path = File.join(profile_dir, "state")
+
+      assert_match(/\A#{path}: the state folder cannot be inside the profile/, problem(path))
+    end
+
+    it "refuses a folder it cannot create" do
+      path = File.join(root, "missing", "state")
+
+      assert_match(/\A#{path}: cannot be the state folder: No such file or directory/, problem(path))
+    end
+
+    it "refuses a folder that a Lyre has open" do
+      found = Lyre::State.open(dir, profile: Lyre::Profile.new(profile_dir)) { problem }
+
+      assert_equal("#{dir}: another Lyre is using the state folder", found)
+    end
+
+    it "refuses a folder that is not empty, and leaves it unlocked" do
+      fill
+
+      assert_equal(["#{dir}: it is not empty, and a restore never replaces anything"] * 2, [problem, problem])
+    end
+
+    it "fills a missing folder, while no Lyre can open it" do
+      during = nil
+      fill do |folder|
+        File.write(File.join(folder, "a"), "")
+        during = problem
+      end
+
+      assert_equal(
+        ["#{dir}: a restore into it did not finish; delete everything in it and restore again", %w[a lock]],
+        [during, Dir.children(dir).sort]
+      )
+    end
+  end
 end

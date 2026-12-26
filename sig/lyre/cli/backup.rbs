@@ -3,6 +3,8 @@ module Lyre::CLI::Backup
 end
 
 module Lyre::CLI::Backup
+  STATE: String
+  PROFILE: String
   LEFT_OUT: Array[String]
 
   def call: (Lyre::Profile profile, String state_dir, out: IO, err: IO, env: Hash[String, String]) -> Integer

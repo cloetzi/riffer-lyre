@@ -16,9 +16,9 @@ module Lyre::State::Upgrade
 
   def outdated: (String dir, Array[migration] migrations) -> String?
 
-  private
+  def newer: (Integer found, Integer current) -> String?
 
-  def newer: (Integer found, Integer current) -> String
+  private
 
   def used?: (String dir) -> bool
 

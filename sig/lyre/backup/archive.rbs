@@ -3,5 +3,19 @@ module Lyre::Backup::Archive
 end
 
 module Lyre::Backup::Archive
+  LONGEST_LINE: Integer
+  PIECE: Integer
+  OUTSIDE: Array[String]
+
   def write: (String folder, Lyre::Backup::SealedOutput out) -> void
+
+  def read: (Lyre::Backup::SealedInput input, String folder, allowed: Array[String]) -> void
+
+  private
+
+  def entry_in: (String line) -> Hash[String, untyped]
+
+  def inside?: (String name, Array[String] allowed) -> bool
+
+  def copy: (Lyre::Backup::SealedInput input, File file, Integer size) -> void
 end

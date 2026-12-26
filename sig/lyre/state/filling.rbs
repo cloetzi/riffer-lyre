@@ -1,0 +1,15 @@
+module Lyre::State::Filling
+  extend ::Lyre::State::Filling
+end
+
+module Lyre::State::Filling
+  UNFINISHED: String
+  LOST_AND_FOUND: String
+  EMPTY: Array[String]
+
+  def unfinished: (String path) -> String?
+
+  def refusal: (String path) -> String?
+
+  def call: (String path) { (String inside) -> void } -> void
+end

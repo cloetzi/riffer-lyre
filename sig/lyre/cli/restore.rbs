@@ -1,0 +1,21 @@
+module Lyre::CLI::Restore
+  extend ::Lyre::CLI::Restore
+end
+
+module Lyre::CLI::Restore
+  UNPACKED: String
+  FOLDERS: Array[String]
+  WAITING: String
+
+  def call: (Lyre::Profile profile, String state_dir, input: IO, out: IO, err: IO, env: Hash[String, String]) -> Integer
+
+  private
+
+  def unpack: (Lyre::Backup::SealedInput content, String folder) -> void
+
+  def changed_profile: (Lyre::Profile profile, String unpacked) -> Array[String]
+
+  def different: (String label, String old, String new) -> Array[String]
+
+  def next_steps: (Lyre::Profile profile, String state_dir) -> Array[String]
+end
