@@ -171,6 +171,8 @@ Each line you type is a message. The answers go to the standard output as they a
 
 The conversation is saved in the state folder, and `lyre chat` continues it the next time. Lyre creates the folder. It must be outside the profile, only your user may be able to open it, and only one Lyre can use it at a time. To start afresh, name another folder.
 
+When a newer Lyre saves its state in another way, it updates the folder at its first start. It first copies the files it changes to `before-1/` in the folder, where 1 is the version of the old files, and never copies the encryption keys of Matrix. An older Lyre doesn't start with a folder that a newer one has updated.
+
 The profile and the environment work as with `lyre ask`, and so does `--dev`. A failed answer doesn't end the chat.
 
 | Exit status | Meaning                                                                                     |

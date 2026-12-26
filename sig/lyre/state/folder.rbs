@@ -4,12 +4,15 @@ end
 
 module Lyre::State::Folder
   PRIVATE: Integer
+  PRIVATE_FILE: Integer
   OTHERS: Integer
   LOCK: String
 
   def refusal: (String path, profile: Lyre::Profile, ?stat: ^(String) -> File::Stat) -> String?
 
   def create: (String path) -> String
+
+  def replace_file: (String path, String content) -> void
 
   def lock: (String path) -> File?
 

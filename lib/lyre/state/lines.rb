@@ -16,6 +16,10 @@ module Lyre::State::Lines
     end
   end
 
+  def replace(path, values)
+    Lyre::State::Folder.replace_file(path, values.map { |value| "#{JSON.generate(value)}\n" }.join)
+  end
+
   def read(path)
     File.foreach(path, encoding: Encoding::UTF_8).lazy.filter_map { |line| parse(line) }
   end
