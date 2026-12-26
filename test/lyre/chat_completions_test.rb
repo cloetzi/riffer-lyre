@@ -9,8 +9,9 @@ describe Lyre::ChatCompletions do
 
   after { endpoint.stop }
 
-  def ask(url: endpoint.url, key: nil, **)
-    Lyre::ChatCompletions.provider(url:, key:).new.stream_text(prompt: "Hello?", model: "org/qwen:4b", **).to_a
+  def ask(url: endpoint.url, key: nil, options: {}, **)
+    provider = Lyre::ChatCompletions.provider(url:, key:, options:).new
+    provider.stream_text(prompt: "Hello?", model: "org/qwen:4b", **).to_a
   end
 
   def request(...)
@@ -76,6 +77,18 @@ describe Lyre::ChatCompletions do
 
         assert_equal([effort, nil], body.values_at("reasoning_effort", "reasoning"))
       end
+    end
+
+    it "adds the options to the request" do
+      options = {"chat_template_kwargs" => {"enable_thinking" => false}}
+
+      assert_equal({"enable_thinking" => false}, request(options:).body["chat_template_kwargs"])
+    end
+
+    it "sends an option in place of its own field of the same name" do
+      body = request(options: {"reasoning_effort" => "minimal"}, riffer_reasoning_level: :low).body
+
+      assert_equal("minimal", body["reasoning_effort"])
     end
 
     %w[http HTTP].each do |scheme|

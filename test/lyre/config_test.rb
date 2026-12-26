@@ -59,7 +59,7 @@ describe Lyre::Config do
   end
 
   def profile_with_providers(server: {})
-    keyed = {"url" => "https://a.example/v1", "key" => %w[FIRST_KEY SECOND_KEY]}
+    keyed = {"url" => "https://a.example/v1", "key" => %w[FIRST_KEY SECOND_KEY], "options" => {"top_k" => 20}}
     profile.write_settings(
       "model" => "keyed/a",
       "providers" => {"keyed" => keyed, "open" => {"url" => "https://b.example/v1"}},
@@ -146,12 +146,12 @@ describe Lyre::Config do
       end
     end
 
-    it "loads the providers with their keys" do
+    it "loads the providers with their keys and options" do
       providers = Lyre::Config.load(profile_with_providers, env: {"SECOND_KEY" => "hunter2"}).providers
 
       assert_equal(
-        [["keyed", "https://a.example/v1", "hunter2"], ["open", "https://b.example/v1", nil]],
-        providers.map { |provider| [provider.name, provider.url, provider.key] }
+        [["keyed", "https://a.example/v1", "hunter2", {"top_k" => 20}], ["open", "https://b.example/v1", nil, {}]],
+        providers.map { |provider| [provider.name, provider.url, provider.key, provider.options] }
       )
     end
 

@@ -39,8 +39,14 @@ class Lyre::Config
     attr_reader name: String
     attr_reader url: String
     attr_reader key: String?
+    attr_reader options: Hash[String, Lyre::Config::Schema::json]
 
-    def self.new: (name: String, url: String, key: String?) -> instance
+    def self.new: (
+      name: String,
+      url: String,
+      key: String?,
+      options: Hash[String, Lyre::Config::Schema::json]
+    ) -> instance
   end
 
   class Written < Data
