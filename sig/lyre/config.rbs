@@ -41,6 +41,7 @@ class Lyre::Config
     def self.new: (problems: Array[String], variables: Array[String]) -> instance
   end
 
+  DEFAULT_MAX_STEPS: Integer
   DEFAULT_TIMEOUT: Integer
   DEFAULT_MAX_RESULT: Integer
 
@@ -52,6 +53,7 @@ class Lyre::Config
 
   attr_reader model: String
   attr_reader reasoning: String?
+  attr_reader max_steps: Integer
   attr_reader disabled_extensions: Array[String]
   attr_reader servers: Array[Server]
   attr_reader settings: Hash[String, untyped]
@@ -61,6 +63,7 @@ class Lyre::Config
   def initialize: (
     model: String,
     reasoning: String?,
+    max_steps: Integer,
     disabled_extensions: Array[String],
     servers: Array[Server],
     settings: Hash[String, untyped],

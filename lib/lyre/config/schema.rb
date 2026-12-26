@@ -87,6 +87,7 @@ module Lyre::Config::Schema
     children: {
       "model" => Leaf.new(check: MODEL_CHECK, required: true),
       "reasoning" => Leaf.new(check: REASONING_CHECK),
+      "max_steps" => Leaf.new(check: POSITIVE_INTEGER_CHECK),
       "extensions" => Branch.new(children: {"disabled" => Leaf.new(check: STRING_ARRAY_CHECK)}),
       "mcp" => Branch.new(
         children: {

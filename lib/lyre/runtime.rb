@@ -20,6 +20,8 @@ module Lyre::Runtime
       cwd: profile_dir,
       extensions: extensions.reject { |extension| config.disabled_extensions.include?(extension.name) },
       reasoning: config.reasoning,
+      max_steps: config.max_steps,
+      model_options: model_options(config.model),
       host: host,
       env: rig_env,
       auth_path: File::NULL,
@@ -47,6 +49,12 @@ module Lyre::Runtime
   end
 
   private_class_method :disabled_problems
+
+  def self.model_options(model)
+    model.start_with?("anthropic/") ? {cache_control: {type: :ephemeral}} : {}
+  end
+
+  private_class_method :model_options
 
   def self.install_credentials(model, rig_env)
     provider = model.split("/").fetch(0)

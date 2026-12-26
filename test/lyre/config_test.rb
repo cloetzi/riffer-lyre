@@ -121,6 +121,14 @@ describe Lyre::Config do
       assert_equal("high", load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).reasoning)
     end
 
+    it "loads the step limit" do
+      assert_equal(20, load_fixture("no_shared").max_steps)
+    end
+
+    it "limits a turn to 50 steps when the settings name no limit" do
+      assert_equal(50, load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).max_steps)
+    end
+
     it "loads the disabled extensions" do
       assert_equal(["web_search"], load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).disabled_extensions)
     end

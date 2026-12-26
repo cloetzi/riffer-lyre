@@ -110,6 +110,13 @@ describe Lyre::Config::Schema do
       )
     end
 
+    it "reports a max_steps that is not a positive integer" do
+      assert_equal(
+        ["#{path}: \"max_steps\" must be a positive integer"],
+        check({"model" => "a/b", "max_steps" => 0}, sources_for("model", "max_steps"))
+      )
+    end
+
     it "reports an extensions.disabled that is not an array" do
       settings = {"model" => "a/b", "extensions" => {"disabled" => "web_search"}}
 
@@ -284,6 +291,7 @@ describe Lyre::Config::Schema do
       settings = {
         "model" => "anthropic/claude-sonnet-4-5",
         "reasoning" => "high",
+        "max_steps" => 20,
         "extensions" => {"disabled" => %w[web_search bash]},
         "mcp" => {
           "servers" => {
@@ -303,6 +311,7 @@ describe Lyre::Config::Schema do
       sources = sources_for(
         "model",
         "reasoning",
+        "max_steps",
         "extensions.disabled",
         "mcp.servers.calendar.url",
         "mcp.servers.calendar.insecure_http",
