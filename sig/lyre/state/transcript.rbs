@@ -4,6 +4,7 @@ end
 
 module Lyre::State::Transcript
   FORMAT_VERSION: Integer
+  LYRE_BEGAN: Hash[Symbol, String]
 
   def header: (Riffer::Rig::Runtime runtime, String now) -> Riffer::Rig::Stores::Header
 

@@ -9,14 +9,15 @@ describe Lyre::State::Journal do
   let(:path) { File.join(dir, "matrix.jsonl") }
   let(:prompt) { OwnerPrompt.build("[20:15] Hello", ref: "$1", said: "Hello") }
   let(:writes) { Lyre::State::WriteLock.new(dir, patience: 0) }
-  let(:journal) { Lyre::State::Journal.new(path, writes, longest: 4) }
+  let(:brief) { Lyre::State::Journal::Run.new(id: "run-1", room: "!work", prompt:, sent_at: Time.at(2.5)) }
+  let(:journal) { Lyre::State::Journal.new(path, writes, longest: 6) }
 
   after { FileUtils.remove_entry(dir) }
 
-  def received(id)
+  def received(id, room: "!home")
     Lyre::Channel::Message.new(
       channel: "matrix",
-      room: "!home",
+      room:,
       sender: "@owner",
       text: "Hello \u{1F44B}",
       id:,
@@ -26,18 +27,20 @@ describe Lyre::State::Journal do
 
   def reopened = Lyre::State::Journal.new(path, writes)
 
-  def text(text, last:) = Lyre::State::Journal::Text.new(text:, last:)
+  def contents(journal) = [journal.entries, journal.texts, journal.room, journal.position]
 
-  def answer_one
+  def fill
     journal.receive(received("$1"))
     journal.start("$1", prompt)
-    journal.write("$1", "Let me look.", last: false)
-    journal.write("$1", "Noon.", last: true)
-    journal.answer("$1")
+    arrived = journal.write("$1", "!home", "Let me look.", last: false)
+    journal.write("$1", "!home", "Noon.", last: true)
+    journal.arrive(arrived.id)
+    journal.receive(brief)
+    journal.start("run-1", prompt)
   end
 
   it "is empty at first" do
-    assert_equal([[], nil, false], [journal.entries, journal.position, journal.known?("$1")])
+    assert_equal([[], [], nil, nil], contents(journal))
   end
 
   it "notes nothing while another command holds the folder" do
@@ -50,29 +53,13 @@ describe Lyre::State::Journal do
     assert_equal([Errno::ETIMEDOUT, [], []], [failure, journal.entries, reopened.entries])
   end
 
-  it "keeps an open message with all that happened to it" do
-    answer_one
-    texts = [text("Let me look.", last: false), text("Noon.", last: true)]
+  it "reads what it has noted" do
+    fill
 
     assert_equal(
-      [[Lyre::State::Journal::Entry.new(message: received("$1"), prompt:, texts:, answered: true)], texts],
-      [reopened.entries, reopened.texts("$1")]
+      [contents(journal), %w[$1 run-1], ["Noon."]],
+      [contents(reopened), reopened.entries.map { |entry| entry.cause.id }, reopened.texts.map(&:text)]
     )
-  end
-
-  it "numbers the texts of a message" do
-    journal.receive(received("$1"))
-
-    assert_equal([0, 1], Array.new(2) { journal.write("$1", "Text", last: false) })
-  end
-
-  it "knows whether a message is answered, with a last text or without any" do
-    %w[$1 $2 $3].each { |id| journal.receive(received(id)) }
-    journal.write("$1", "Let me look.", last: false)
-    journal.write("$2", "Noon.", last: true)
-    journal.answer("$3")
-
-    assert_equal([false, true, true], %w[$1 $2 $3].map { |id| journal.answered?(id) })
   end
 
   it "knows a finished message until the position has moved past it" do
@@ -84,22 +71,13 @@ describe Lyre::State::Journal do
     assert_equal([true, false, "s1"], [before, reopened.known?("$1"), reopened.position])
   end
 
-  it "knows an open message also after the position has moved" do
-    journal.receive(received("$1"))
-    journal.move_to("s1")
-
-    assert_equal([[received("$1")], true], [reopened.entries.map(&:message), reopened.known?("$1")])
-  end
-
-  it "keeps only the open messages and the position when it gets long" do
-    answer_one
-    journal.receive(received("$2"))
-    journal.receive(received("$3"))
-    journal.finish("$3")
-    journal.move_to("s1")
+  it "keeps only what is open, the last room and the position when it gets long" do
+    fill
+    journal.receive(received("$2", room: "!last"))
     journal.finish("$2")
+    journal.move_to("s1")
 
-    assert_equal([8, journal.entries, "s1"], [File.readlines(path).size, reopened.entries, reopened.position])
+    assert_equal([8, contents(journal)], [File.readlines(path).size, contents(reopened)])
   end
 
   it "gets shorter only when no other command holds the folder" do

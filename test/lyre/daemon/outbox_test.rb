@@ -43,20 +43,34 @@ describe Lyre::Daemon::Outbox do
     )
   end
 
-  def open_messages = journal.entries.map { |entry| entry.message.id }
+  def open_messages = journal.entries.map { |entry| entry.cause.id }
+
+  describe ".new" do
+    it "sends the texts of its room that have not arrived before a restart, with the same ids and before newer ones" do
+      unreachable = FakeChannel.new.tap { |channel| channel.refuse(100) }
+      before = open_outbox(channel: unreachable, first_pause: 60)
+      before.send_text("$1", "One", last: false)
+      open_outbox(channel: unreachable, room: "!work").tap { |other| other.send_text("$2", "Two", last: false) }.close
+      before.close
+      waiting = journal.texts.map(&:id)
+      outbox.send_text("$2", "Three", last: false)
+
+      assert_equal([[%w[!home One], %w[!home Three]], waiting.first], [channel.take(2), channel.ids.first])
+    end
+  end
 
   describe "#send_text" do
     it "sends the texts in their order, each with its own id" do
-      outbox.send_text("$1", 0, "One")
-      outbox.send_text("$1", 1, "Two")
+      outbox.send_text("$1", "One", last: false)
+      outbox.send_text("$1", "Two", last: false)
 
-      assert_equal([[%w[!home One], %w[!home Two]], ["$1-0", "$1-1"]], [channel.take(2), channel.ids])
+      assert_equal([[%w[!home One], %w[!home Two]], 2], [channel.take(2), channel.ids.uniq.size])
     end
 
     it "sends a text again until it arrives, before a newer one, and logs that once" do
       channel.refuse(3)
-      outbox.send_text("$1", 0, "Old")
-      outbox.send_text("$2", 0, "New")
+      outbox.send_text("$1", "Old", last: false)
+      outbox.send_text("$2", "New", last: false)
 
       assert_equal(
         [[%w[!home Old], %w[!home New]], ["a text was not sent; trying again until it is"]],
@@ -64,11 +78,18 @@ describe Lyre::Daemon::Outbox do
       )
     end
 
+    it "forgets a text once it has arrived" do
+      outbox.send_text("$1", "One", last: false)
+      outbox.close
+
+      assert_empty(journal.texts)
+    end
+
     it "holds up no other room" do
       unreachable = FakeChannel.new.tap { |channel| channel.refuse(100) }
       stuck = open_outbox(channel: unreachable, room: "!work")
-      stuck.send_text("$1", 0, "One")
-      outbox.send_text("$2", 0, "Two")
+      stuck.send_text("$1", "One", last: false)
+      outbox.send_text("$2", "Two", last: false)
 
       assert_equal([%w[!home Two]], channel.take(1))
     ensure
@@ -86,7 +107,7 @@ describe Lyre::Daemon::Outbox do
         super(room, text, id:)
       end
 
-      outbox.send_text("$1", 0, "One")
+      outbox.send_text("$1", "One", last: false)
       outbox.finish("$1")
       channel.take(1)
       outbox.close
@@ -104,7 +125,7 @@ describe Lyre::Daemon::Outbox do
 
   describe "#close" do
     it "sends what is still waiting" do
-      outbox.send_text("$1", 0, "One")
+      outbox.send_text("$1", "One", last: false)
       outbox.finish("$1")
       outbox.close
 
@@ -114,7 +135,7 @@ describe Lyre::Daemon::Outbox do
     it "keeps a message whose text can't be sent, without waiting for the next try" do
       channel.refuse(100)
       waiting = open_outbox(first_pause: 60)
-      waiting.send_text("$1", 0, "One")
+      waiting.send_text("$1", "One", last: false)
       waiting.finish("$1")
       sleep(0.01) until log.any?
       waiting.close
@@ -129,7 +150,7 @@ describe Lyre::Daemon::Outbox do
         sleep
       end
 
-      outbox.send_text("$1", 0, "One")
+      outbox.send_text("$1", "One", last: false)
       outbox.finish("$1")
       begun.pop(timeout: FakeChannel::WAIT_SECONDS)
       outbox.close(seconds: 0.01)

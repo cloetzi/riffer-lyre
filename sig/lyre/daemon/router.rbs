@@ -12,6 +12,8 @@ class Lyre::Daemon::Router
   @outboxes: Hash[String, Lyre::Daemon::Outbox]
   @skipped: Array[Lyre::Channel::Message]
   @recovered: bool
+  @closing: bool
+  @mutex: Thread::Mutex
 
   def initialize: (
     Lyre::Channel::_Channel channel,
@@ -23,11 +25,21 @@ class Lyre::Daemon::Router
 
   def start: (broken: ^(String problem) -> void) -> void
 
+  def run: (String id, String text, source: String) -> bool
+
+  def say: (String id, String text, job: String) -> bool
+
   def stop: () -> void
 
   def close: () -> void
 
   private
+
+  def in_last_room: () {
+    (String room) -> (Lyre::State::Journal::Run | Lyre::State::Journal::Saying)
+  } -> bool
+
+  def hand_over: (Lyre::State::Journal::Run | Lyre::State::Journal::Saying cause) -> void
 
   def receive: (Lyre::Channel::Message message) -> void
 
@@ -35,11 +47,17 @@ class Lyre::Daemon::Router
 
   def recover: () -> void
 
+  def forbidden?: (Lyre::State::Journal::cause cause) -> bool
+
+  def resume: (Lyre::State::Journal::Incoming::Entry entry) -> void
+
+  def old?: (Lyre::Channel::Message | Lyre::State::Journal::Run cause) -> bool
+
   def admit: (Lyre::Channel::Message message) -> void
 
   def tell_skipped: (Array[Lyre::Channel::Message] messages) -> void
 
-  def output_for: (Lyre::Channel::Message message) -> Lyre::Daemon::RoomOutput
+  def output_for: (Lyre::State::Journal::cause cause) -> Lyre::Daemon::RoomOutput
 
   def outbox_of: (String room) -> Lyre::Daemon::Outbox
 

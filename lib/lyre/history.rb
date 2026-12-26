@@ -6,12 +6,13 @@ module Lyre::History
   ANSWERING = %w[model tool].freeze
   ASKING = %w[owner job].freeze
   SAID = %w[owner model].freeze
+  OPENING = %w[owner job].freeze
 
   def last_said(entries, count)
     entries
       .filter_map { |entry| carried(entry) }
       .last(count)
-      .drop_while { |entry| source_of(entry) != "owner" }
+      .drop_while { |entry| !OPENING.include?(source_of(entry)) }
   end
 
   def before_last_turn(entries, messages:)
@@ -36,7 +37,7 @@ module Lyre::History
       copy({role: "assistant", content: entry.text, source: "lyre"}, entry.recorded_at)
     when Riffer::Rig::Stores::MessageEntry
       saved = entry.message
-      said(saved, entry.recorded_at) if saved[:carried] || SAID.include?(source_of(entry))
+      said(saved, entry.recorded_at) if saved[:carried] || SAID.include?(source_of(entry)) || saved[:job]
     end
   end
 
@@ -45,7 +46,7 @@ module Lyre::History
     content = saved[:said] || message.content
     return if content.strip.empty?
 
-    copy({role: message.role.to_s, content:, **saved.slice(:source, :ref)}, recorded_at)
+    copy({role: message.role.to_s, content:, **saved.slice(:source, :ref, :job)}, recorded_at)
   end
 
   def copy(message, recorded_at)

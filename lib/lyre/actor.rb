@@ -3,6 +3,7 @@
 class Lyre::Actor
   Message = Data.define(:prompt, :output)
   Notice = Data.define(:line, :output)
+  Saying = Data.define(:text, :job, :output)
   Interrupted = Data.define(:prompt, :output)
   Stopped = Data.define(:lost, :output)
 
@@ -46,6 +47,8 @@ class Lyre::Actor
   end
 
   def tell(line, output) = add(Notice.new(line:, output:))
+
+  def say(text, output, job:) = add(Saying.new(text:, job:, output:))
 
   def resume(prompt, output) = add(Interrupted.new(prompt:, output:))
 
@@ -118,6 +121,8 @@ class Lyre::Actor
         answer(entry)
       when Interrupted
         recover_interrupted(entry)
+      when Saying
+        say_now(entry)
       when Stopped
         finish_with(stopped_line(entry.lost), entry.output)
       else
@@ -185,13 +190,17 @@ class Lyre::Actor
     write_last("The answer failed: #{Lyre::ModelFailure.message(error)} (send \"retry\" to try again)", output)
   end
 
-  def recover_interrupted(entry)
+  def say_now(entry)
+    text = entry.text
     output = entry.output
-    output.send_again
-    return finish_output(output) if output.answered?
+    failure_of { output.last_notice(text) }
+    failure_of { @conversation.say(text, job: entry.job) }
+    finish_output(output)
+  end
 
+  def recover_interrupted(entry)
     @failed = entry.prompt
-    finish_with(INTERRUPTED, output)
+    finish_with(INTERRUPTED, entry.output)
   end
 
   def stopped_line(lost)

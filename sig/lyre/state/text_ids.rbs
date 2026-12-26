@@ -1,0 +1,7 @@
+module Lyre::State::TextIds
+  extend ::Lyre::State::TextIds
+end
+
+module Lyre::State::TextIds
+  def add: (Array[Hash[Symbol, untyped]] lines) -> Array[Hash[Symbol, untyped]]
+end

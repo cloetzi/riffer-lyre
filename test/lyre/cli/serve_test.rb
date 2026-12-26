@@ -253,8 +253,8 @@ describe Lyre::CLI::Serve do
       end
 
       assert_equal(
-        [[["!home", "One."], ["!home", "Two."]], ["$1-0", "$2-0"], "a text was not sent; trying again until it is"],
-        [sent, channel.ids, err.string.lines(chomp: true).last]
+        [[["!home", "One."], ["!home", "Two."]], "a text was not sent; trying again until it is"],
+        [sent, err.string.lines(chomp: true).last]
       )
     end
 
@@ -300,12 +300,15 @@ describe Lyre::CLI::Serve do
     end
 
     it "sends the answer again with the same id when it was killed before it knew that it was sent" do
+      id_file = File.join(state_dir, "id")
       noted = kill_when do |channel|
-        channel.define_singleton_method(:send_text) { |*, **| Process.kill("KILL", Process.pid) }
+        channel.define_singleton_method(:send_text) { |*, id:|
+          File.write(id_file, id) && Process.kill("KILL", Process.pid)
+        }
       end
 
       assert_equal(
-        [%w[received started text], [["!home", "Hello."]], ["$1-0"]],
+        [%w[received started text], [["!home", "Hello."]], [File.read(id_file)]],
         [noted.first(3), sent_after_restart, channel.ids]
       )
     end

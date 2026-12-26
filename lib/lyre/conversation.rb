@@ -32,6 +32,13 @@ class Lyre::Conversation
 
   def note(line) = @episodes.note(line)
 
+  def say(text, job:)
+    end_episode
+    start_episode(@agent.mcp).close unless @episodes.open?
+    close
+    @episodes.say(text, job:)
+  end
+
   def cancel
     @runtime&.cancel
   end

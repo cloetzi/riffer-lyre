@@ -169,6 +169,24 @@ describe Lyre::State::Episodes do
     end
   end
 
+  describe "#say" do
+    it "saves the text as the words of the job" do
+      start
+      episodes.say("Call.", job: "garage")
+
+      assert_equal({role: "assistant", content: "Call.", source: "job", job: "garage"}, saved.last.message)
+    end
+
+    it "does not keep the episode open" do
+      start
+      later(4)
+      episodes.say("Call.", job: "garage")
+      later(0, 1)
+
+      assert_equal(%w[quiet quiet], [episodes.over, opened.over])
+    end
+  end
+
   describe "#note" do
     it "saves nothing before the first episode" do
       episodes.note("I was away.")

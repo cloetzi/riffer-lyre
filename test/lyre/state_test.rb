@@ -108,7 +108,7 @@ describe Lyre::State do
       assert_equal(["new"], titles)
     end
 
-    it "gives the messages and the open prompts of milestone 1 their source" do
+    it "gives the messages and the open prompts of milestone 1 their source, and its texts a room" do
       time = "2026-01-02T03:04:05.000Z"
       open_state do |state|
         state.sessions.append("a", SessionHeader.build)
@@ -124,15 +124,20 @@ describe Lyre::State do
         <<~LINES
           {"type":"received","id":"$1","channel":"matrix","room":"!home","sender":"@owner","text":"Hi","sent_at_ms":0}
           {"type":"started","id":"$1","prompt":"Hi"}
+          {"type":"text","id":"$1","text":"Hello.","last":true}
         LINES
       )
       File.delete(File.join(dir, "version"))
-      sources, prompt = open_state { |state|
+      sources, prompt, texts = open_state { |state|
         messages = Lyre::State::Transcript.messages_in(state.sessions.read("a"))
-        [messages.map { |entry| entry.message.fetch(:source) }, state.journal("matrix").entries.first.prompt]
+        journal = state.journal("matrix")
+        [messages.map { |entry| entry.message.fetch(:source) }, journal.entries.first.prompt, journal.texts]
       }
 
-      assert_equal([%w[owner model], OwnerPrompt.build("Hi", ref: "$1")], [sources, prompt])
+      assert_equal(
+        [%w[owner model], OwnerPrompt.build("Hi", ref: "$1"), [["$1-0", "!home", "Hello."]]],
+        [sources, prompt, texts.map { |text| [text.id, text.room, text.text] }]
+      )
     end
 
     it "gives the episodes of milestone 1 no profile" do

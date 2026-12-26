@@ -75,6 +75,15 @@ describe Lyre::History do
       assert_empty(last_said([line("I was away.")]))
     end
 
+    it "takes what a job has said, but not what a job asked, and may start with it" do
+      said = entry("job", "Call.", role: "assistant", job: "garage")
+
+      assert_equal(
+        [{role: "assistant", content: "Call.", source: "job", job: "garage", carried: true}],
+        Lyre::History.last_said([entry("job", "Look at my mail"), model("No mail."), said], 2).map(&:message)
+      )
+    end
+
     it "does not start with an answer whose question was cut off" do
       assert_equal(%w[Second Two.], last_said([owner("First"), model("One."), owner("Second"), model("Two.")], 3))
     end

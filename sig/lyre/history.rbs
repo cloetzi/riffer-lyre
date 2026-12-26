@@ -6,6 +6,7 @@ module Lyre::History
   ANSWERING: Array[String]
   ASKING: Array[String]
   SAID: Array[String]
+  OPENING: Array[String]
 
   def last_said: (Array[Lyre::State::Entries::entry] entries, Integer count) -> Array[Riffer::Rig::Stores::MessageEntry]
 

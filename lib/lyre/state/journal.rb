@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
+require "securerandom"
+
 class Lyre::State::Journal
-  Text = Data.define(:text, :last)
-  Entry = Data.define(:message, :prompt, :texts, :answered)
+  Run = Data.define(:id, :room, :prompt, :sent_at)
+  Saying = Data.define(:id, :room, :text, :job)
 
   LONGEST = 1000
 
@@ -14,43 +16,40 @@ class Lyre::State::Journal
     @writes = writes
     @longest = longest
     @mutex = Mutex.new
-    @entries = {}
-    @known = []
+    @incoming = Lyre::State::Journal::Incoming.new
+    @outgoing = Lyre::State::Journal::Outgoing.new
     @length = 0
     Lyre::State::Lines.read(path).each { |line| apply(line) } if File.exist?(path)
   end
 
-  def entries = @mutex.synchronize { @entries.values }
+  def entries = @mutex.synchronize { @incoming.entries }
 
-  def known?(id) = @mutex.synchronize { @known.include?(id) || @entries.key?(id) }
+  def known?(id) = @mutex.synchronize { @incoming.known?(id) }
 
-  def receive(message)
-    @mutex.synchronize { add(received(message)) }
+  def room = @mutex.synchronize { @incoming.room }
+
+  def receive(cause)
+    @mutex.synchronize { add(Lyre::State::Journal::Incoming.line_of(cause)) }
   end
 
   def start(id, prompt)
     @mutex.synchronize { add({type: "started", id:, prompt: prompt.to_h}) }
   end
 
-  def write(id, text, last:)
-    @mutex.synchronize do
-      number = @entries.fetch(id).texts.size
-      add({type: "text", id:, text:, last:})
-      number
-    end
+  def write(cause, room, text, last:)
+    text = Lyre::State::Journal::Outgoing::Text.new(id: SecureRandom.uuid_v7, cause:, room:, text:, last:)
+    @mutex.synchronize { add(Lyre::State::Journal::Outgoing.line_of(text)) }
+    text
   end
 
-  def texts(id) = @mutex.synchronize { @entries.fetch(id).texts }
+  def texts = @mutex.synchronize { @outgoing.texts }
+
+  def arrive(id)
+    @mutex.synchronize { add({type: "arrived", id:}) }
+  end
 
   def answer(id)
     @mutex.synchronize { add({type: "answered", id:}) }
-  end
-
-  def answered?(id)
-    @mutex.synchronize do
-      entry = @entries.fetch(id)
-      entry.answered || entry.texts.any?(&:last)
-    end
   end
 
   def finish(id)
@@ -73,78 +72,14 @@ class Lyre::State::Journal
 
   def apply(line)
     @length += 1
-    case line.fetch(:type)
-    when "received"
-      add_entry(line)
-    when "started"
-      change(line) { |entry| entry.with(prompt: prompt_from(line.fetch(:prompt))) }
-    when "text"
-      text = Text.new(text: line.fetch(:text), last: line.fetch(:last))
-      change(line) { |entry| entry.with(texts: [*entry.texts, text]) }
-    when "answered"
-      change(line) { |entry| entry.with(answered: true) }
-    when "done"
-      @entries.delete(line.fetch(:id))
-    else
-      @position = line.fetch(:position)
-      @known = []
-    end
-  end
-
-  def prompt_from(saved)
-    Lyre::Prompt.new(
-      text: saved.fetch(:text),
-      source: saved.fetch(:source),
-      ref: saved.fetch(:ref),
-      said: saved.fetch(:said)
-    )
-  end
-
-  def add_entry(line)
-    message = Lyre::Channel::Message.new(
-      channel: line.fetch(:channel),
-      room: line.fetch(:room),
-      sender: line.fetch(:sender),
-      text: line.fetch(:text),
-      id: line.fetch(:id),
-      sent_at: Time.at(0, line.fetch(:sent_at_ms), :millisecond)
-    )
-    @known << message.id
-    @entries[message.id] = Entry.new(message:, prompt: nil, texts: [], answered: false)
-  end
-
-  def change(line)
-    id = line.fetch(:id)
-    @entries[id] = yield(@entries.fetch(id))
+    @position = line.fetch(:position) if line.fetch(:type) == "position"
+    @incoming.apply(line)
+    @outgoing.apply(line)
   end
 
   def shorten
-    lines = @entries.values.flat_map { |entry| lines_of(entry) } + [{type: "position", position: @position}]
+    lines = [*@incoming.lines, *@outgoing.lines, {type: "position", position: @position}]
     @writes.share { Lyre::State::Lines.replace(@path, lines) }
     @length = lines.size
-  end
-
-  def lines_of(entry)
-    id = entry.message.id
-    prompt = entry.prompt
-    texts = entry.texts.map { |text| {type: "text", id:, text: text.text, last: text.last} }
-    [
-      received(entry.message),
-      ({type: "started", id:, prompt: prompt.to_h} if prompt),
-      *texts,
-      ({type: "answered", id:} if entry.answered)
-    ].compact
-  end
-
-  def received(message)
-    {
-      type: "received",
-      id: message.id,
-      channel: message.channel,
-      room: message.room,
-      sender: message.sender,
-      text: message.text,
-      sent_at_ms: (message.sent_at.to_r * 1000).to_i
-    }
   end
 end
