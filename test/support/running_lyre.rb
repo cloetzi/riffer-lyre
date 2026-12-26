@@ -6,7 +6,7 @@ require "rbconfig"
 
 class RunningLyre
   EXE = File.expand_path("../../exe/lyre", __dir__)
-  UNSET = Lyre::Runtime::ENDPOINT_VARIABLES.to_h { |name| [name, nil] }.freeze
+  UNSET = Lyre::Providers::ENDPOINT_VARIABLES.to_h { |name| [name, nil] }.freeze
 
   attr_reader :programs, :state_dir
 
