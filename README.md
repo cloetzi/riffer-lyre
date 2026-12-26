@@ -17,7 +17,7 @@ profiles/
     skills/weekly-plan/SKILL.md    instructions the agent loads when a task calls for them
 ```
 
-`.riffer/settings.json` and `AGENTS.md` are required. A profile that needs no `AGENTS.md` says so with `"extensions": {"disabled": ["persona"]}`; `skills` and `mcp` can be disabled the same way. A setting in the profile wins over the same one in `_shared`, and an MCP server that both name is taken whole from the profile.
+`.riffer/settings.json` and `AGENTS.md` are required. A profile that needs no `AGENTS.md` says so with `"extensions": {"disabled": ["persona"]}`; `skills` and `mcp` can be disabled the same way. A setting in the profile wins over the same one in `_shared`, and an MCP server or a provider that both name is taken whole from the profile.
 
 Each entry under `mcp.servers` is a server whose tools the agent may use. The agent only sees the tools that match a pattern under `tools.allow` or `tools.ask`. Settings never hold a secret: `auth` names the environment variable to read it from, and a `${name}` placeholder in `headers`, in the path of `url` or in the value of one of its parameters says where it goes:
 
@@ -27,6 +27,35 @@ Each entry under `mcp.servers` is a server whose tools the agent may use. The ag
 ```
 
 A secret in a URL is percent-encoded. A placeholder anywhere else in a URL is refused, so the environment can't decide where data goes. When a server fails, Lyre puts `[secret]` in place of these values in the message it prints and gives the model. The servers in the example don't exist, so replace their URLs with your own.
+
+### Use a local model or a gateway
+
+A model that runs on your own machine, or behind a gateway, needs an entry under `providers` that says where it is. The endpoint must speak OpenAI's Chat Completions API, as llama.cpp, Ollama, vLLM and most gateways do:
+
+```json
+{
+  "model": "local/qwen3:4b",
+  "providers": {
+    "local": {
+      "url": "http://models.internal:8080/v1",
+      "insecure_http": true,
+      "key": ["LOCAL_MODEL_KEY"]
+    }
+  }
+}
+```
+
+The part of `model` before the first `/` is the name of the provider, which you choose, and the rest is the model's name at that endpoint. A name uses only letters, digits, `-` and `_`, and can't be one that Lyre already knows, such as `anthropic` or `openai`.
+
+| Setting         | Meaning                                                                                                                                  |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `url`           | The address that `/chat/completions` is added to, usually ending in `/v1`                                                                |
+| `insecure_http` | Must be `true` for an `http://` address, because the conversation and the key are then sent unencrypted                                  |
+| `key`           | Optional. The environment variables that can hold the key; the first one that is set is used. Lyre refuses to start when none of them is |
+
+`reasoning` is sent as `reasoning_effort`, and `off` as `none`. Leave it out if the endpoint refuses it. An endpoint can also ignore it: llama.cpp lets Qwen3 think even with `off`.
+
+Conversations only go where the settings say. Lyre refuses to start when a variable such as `OPENAI_BASE_URL` or `OPENAI_CUSTOM_HEADERS` is set.
 
 Three commands work on a profile. From a checkout of this repository, run them as `exe/lyre`:
 
@@ -54,7 +83,7 @@ The command needs no network and no secrets, so it can run in CI on every pull r
 
 | Exit status | Meaning                                                                                                                                                                                                                                   |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0           | The profile is valid. A note on the standard output names each environment variable that a header or URL uses but that is unset, and each `auth` entry that would let an MCP server get the key of a model provider, such as `ANTHROPIC_API_KEY` |
+| 0           | The profile is valid. A note on the standard output names each environment variable that a header, a URL or a provider's `key` uses but that is unset, and each `auth` entry that would let an MCP server get the key of a model provider, such as `ANTHROPIC_API_KEY` |
 | 1           | The profile has problems, one per line on the error output                                                                                                                                                                                |
 | 2           | The command was used wrongly, or the folder does not exist                                                                                                                                                                                |
 
@@ -80,7 +109,7 @@ reasoning                                   "medium"                            
 fingerprint                                 a6ec440108a1d52f39fd111fdec12796b5cd656f93ecf87f54deb040c89ce2d4
 ```
 
-Header values and URLs print as written in the file. `lyre check` refuses a value written into a header or URL parameter whose name suggests a secret, such as `Authorization` or `password`, but it can't tell a secret in the path of a URL from a normal path, so never write one there: use a placeholder. For each `auth` entry the line names the variable Lyre would use, or says that no variable is set, but never prints a variable's value. A profile with problems gets the same messages and exit status as with `lyre check`, and unset variables don't stop the command.
+Header values and URLs print as written in the file. `lyre check` refuses a value written into a header or URL parameter whose name suggests a secret, such as `Authorization` or `password`, but it can't tell a secret in the path of a URL from a normal path, so never write one there: use a placeholder. For each `auth` entry and each provider's `key` the line names the variable Lyre would use, or says that no variable is set, but never prints a variable's value. A profile with problems gets the same messages and exit status as with `lyre check`, and unset variables don't stop the command.
 
 ## Ask a question
 
@@ -96,7 +125,7 @@ Lyre refuses a profile it could write to, because it could then change its own s
 lyre ask --dev profiles/example "What is on my calendar tomorrow?"
 ```
 
-Every environment variable that the settings need must be set, and so must the key of the model's provider, such as `ANTHROPIC_API_KEY`. A tool listed under `ask` is never called, because there is no way to approve it yet. Ctrl-C cancels the question.
+Every environment variable that the settings need must be set, and so must the key of a model provider that Lyre already knows, such as `ANTHROPIC_API_KEY`. A tool listed under `ask` is never called, because there is no way to approve it yet. Ctrl-C cancels the question.
 
 A turn stops after 50 steps, where a step is one request to the model, and `lyre ask` then says that the answer is not complete. Set `max_steps` in the settings to change the limit.
 

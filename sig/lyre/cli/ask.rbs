@@ -16,5 +16,7 @@ module Lyre::CLI::Ask
 
   private
 
+  def failure: (StandardError error) -> String
+
   def answer: (Lyre::Agent agent, String question, IO out, IO err) -> Integer
 end
