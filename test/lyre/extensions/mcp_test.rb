@@ -55,16 +55,22 @@ describe Lyre::Extensions::Mcp do
   describe ".call" do
     [nil, 5, "", " ", "caf\xE9"].each do |name|
       it "leaves out a tool with the name #{name.inspect}, whatever the rules" do
-        notice = notice(name.to_s.inspect, "its name is not a non-empty string")
+        notice = notice(name.to_s.scrub.inspect, "its name is not a non-empty string")
 
         assert_equal([[], [notice]], offer(tool(name), allow: []))
       end
     end
 
-    it "cuts and escapes a name in a notice" do
-      notice = notice("\"\\e#{"a" * 63}\"", "its name with the server's is longer than 64 characters")
+    it "keeps a name in a notice on one line, without its escape codes" do
+      notice = notice("\"say [2J\\\"hello\"", "its input schema is not an object with \"type\": \"object\"")
 
-      assert_equal([[], [notice]], offer(tool("\e#{"a" * 299}")))
+      assert_equal([[], [notice]], offer(tool("say\n\e[2J\"hello", input_schema: nil)))
+    end
+
+    it "cuts a name in a notice to 64 characters" do
+      notice = notice("\"#{"a" * 64}\"", "its name with the server's is longer than 64 characters")
+
+      assert_equal([[], [notice]], offer(tool("a" * 300)))
     end
 
     it "takes a name of up to 64 characters, counted with the server's" do

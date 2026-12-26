@@ -21,7 +21,8 @@ module Lyre::Extensions::Mcp
   def self.offered_tools(server, settings)
     server.tools.filter_map do |definition|
       name = definition.name
-      origin = "#{name.to_s[0, MAX_PRINTED_NAME_LENGTH].inspect} of server \"#{server.name}\""
+      printed_name = Lyre::Mcp::Server.one_line(name.to_s)[0, MAX_PRINTED_NAME_LENGTH].inspect
+      origin = "#{printed_name} of server \"#{server.name}\""
       unless name.is_a?(String) && name.valid_encoding? && !name.strip.empty?
         next [origin, nil, nil, "its name is not a non-empty string"]
       end

@@ -3,6 +3,8 @@ class Lyre::Mcp::Server
 
   MAX_PAUSE_SECONDS: Integer
 
+  MAX_REASON_LENGTH: Integer
+
   @name: String
   @connection: Lyre::Mcp::Connection
   @tools: Array[Lyre::Mcp::Connection::_ToolDefinition]
@@ -22,6 +24,8 @@ class Lyre::Mcp::Server
   def self.within: [T] (Integer | Float seconds) { (Integer | Float) -> T } -> T
 
   def self.reason: (StandardError error) -> String
+
+  def self.one_line: (String text) -> String
 
   def initialize: (
     name: String,

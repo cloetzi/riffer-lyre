@@ -42,6 +42,15 @@ describe Lyre::Mcp::ToolResult do
       assert_equal("a chart\n[Left out, because only text is supported: 2 image, 1 audio]", response.content)
     end
 
+    it "does not repeat a type that MCP does not define" do
+      response = respond([{"type" => "x" * 1_000_000}, {"type" => "resource_link"}, {}])
+
+      assert_equal(
+        "[Left out, because only text is supported: 2 unknown, 1 resource_link]",
+        response.content
+      )
+    end
+
     it "says that it left out a structured result without a text" do
       response = respond([], structuredContent: {"sum" => 3})
 
