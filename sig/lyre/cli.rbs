@@ -5,7 +5,13 @@ end
 module Lyre::CLI
   USAGE: String
 
-  def start: (Array[String] arguments, out: IO, err: IO, env: Hash[String, String]) -> Integer
+  def start: (
+    Array[String] arguments,
+    input: IO,
+    out: IO,
+    err: IO,
+    env: Hash[String, String]
+  ) -> Integer
 
   private
 
@@ -14,6 +20,14 @@ module Lyre::CLI
   def config: (Array[String] arguments, out: IO, err: IO, env: Hash[String, String]) -> Integer
 
   def ask: (Array[String] arguments, out: IO, err: IO, env: Hash[String, String]) -> Integer
+
+  def with_state_dir: (
+    String command,
+    Array[String] arguments,
+    IO err
+  ) { (Lyre::Profile profile, String state_dir, bool dev) -> Integer } -> Integer
+
+  def take_state_dir: (Array[String] arguments) -> [String?, Array[String]]
 
   def folder_misuse: (String command, Array[String] arguments) -> String?
 

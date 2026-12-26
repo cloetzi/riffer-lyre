@@ -34,6 +34,8 @@ module Lyre::CLI::Serve
   rescue Lyre::Invalid => e
     err.puts(e.problems)
     1
+  rescue Interrupt
+    Lyre::CLI::Answer::INTERRUPTED
   end
 
   private

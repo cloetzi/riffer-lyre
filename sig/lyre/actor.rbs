@@ -38,11 +38,17 @@ class Lyre::Actor
 
   def post: (String text) -> void
 
+  def stop: () -> bool
+
+  def finish: () -> void
+
   def close: () -> void
 
   private
 
-  def stop: () -> void
+  def stoppable?: () -> bool
+
+  def drop_all: () -> void
 
   def dropped: (String reason) -> Dropped
 

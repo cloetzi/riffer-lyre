@@ -83,6 +83,12 @@ describe Lyre::CLI::Serve do
       assert_equal([1, "matrix: no answer"], [status, err.string.lines(chomp: true).last])
     end
 
+    it "returns 130 when Ctrl-C comes while it starts" do
+      err.define_singleton_method(:puts) { |*_lines| raise Interrupt }
+
+      assert_equal([130, []], [call, channel.events])
+    end
+
     it "answers two rooms at once, each in its own conversation" do
       begun, go_on = answer_when_told_to_go_on("Hello.")
       rooms = []

@@ -44,7 +44,13 @@ describe "profiles/example" do
   it "passes lyre check without notes about provider keys" do
     folder = File.join(profiles, "example")
     out = StringIO.new
-    status = Lyre::CLI.start(["check", folder], out:, err: StringIO.new, env: {"CALENDAR_KEY" => "x"})
+    status = Lyre::CLI.start(
+      ["check", folder],
+      input: StringIO.new,
+      out:,
+      err: StringIO.new,
+      env: {"CALENDAR_KEY" => "x"}
+    )
 
     assert_equal([0, "#{folder} is valid\n"], [status, out.string])
   end
@@ -58,7 +64,7 @@ describe "profiles/example" do
     out = StringIO.new
     env = {**ScriptedProvider::ENVIRONMENT, "CALENDAR_KEY" => "x"}
     arguments = ["ask", "--dev", profile.path, "Plan my week."]
-    status = Lyre::CLI.start(arguments, out:, err: StringIO.new, env:)
+    status = Lyre::CLI.start(arguments, input: StringIO.new, out:, err: StringIO.new, env:)
 
     assert_equal(
       [0, "Hike on Friday, so buy a tent. \n", %w[list_events search_notes]],

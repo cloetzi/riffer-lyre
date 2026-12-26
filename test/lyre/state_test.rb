@@ -13,7 +13,10 @@ describe Lyre::State do
   after { FileUtils.remove_entry(root) }
 
   describe ".open" do
-    def open_state(path = dir) = Lyre::State.open(path, profile: Lyre::Profile.new(profile_dir))
+    def open_state(path = dir, &use)
+      use ||= :itself.to_proc
+      Lyre::State.open(path, profile: Lyre::Profile.new(profile_dir), &use)
+    end
 
     def problem(path)
       open_state(path)
@@ -31,6 +34,12 @@ describe Lyre::State do
       ) { open_state(path) }
     end
 
+    it "refuses a folder that is open already" do
+      assert_raises_with_message(Lyre::Invalid, "#{dir}: another Lyre is using the state folder") do
+        open_state { open_state }
+      end
+    end
+
     it "creates folders that only its own user can open, whatever the umask" do
       before = File.umask(0)
       begin
@@ -45,9 +54,19 @@ describe Lyre::State do
     end
 
     it "keeps the sessions of an earlier run" do
-      open_state.sessions.append("a", SessionHeader.build)
+      open_state { |state| state.sessions.append("a", SessionHeader.build) }
 
-      assert_equal(["a"], open_state.sessions.list.map(&:id))
+      assert_equal(["a"], open_state { |state| state.sessions.list.map(&:id) })
+    end
+
+    it "can be opened again after the block raised" do
+      begin
+        open_state { raise IOError, "gone" }
+      rescue IOError
+        nil
+      end
+
+      assert_equal(:opened, open_state { :opened })
     end
 
     it "refuses a folder it cannot create" do

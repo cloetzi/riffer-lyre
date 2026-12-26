@@ -1,0 +1,53 @@
+# frozen_string_literal: true
+
+module Lyre::CLI::Chat
+  extend self
+
+  CONVERSATION = "terminal"
+
+  def call(profile, state_dir, dev:, input:, out:, err:, env:, clock: -> { Time.now })
+    Lyre::State.open(state_dir, profile:) do |state|
+      Lyre::Agent.open(profile, env:, clock: Lyre::CLI::Ask::CLOCK, allow_writable: dev) do |agent|
+        err.puts("fingerprint #{agent.fingerprint}")
+        conversation = Lyre::Conversation.new(
+          id: CONVERSATION,
+          agent:,
+          sessions: state.sessions,
+          clock:
+        )
+        converse(conversation, input, Lyre::CLI::Terminal.new(out:, err:), err)
+      end
+    end
+
+    0
+  rescue Lyre::Invalid => e
+    err.puts(e.problems)
+    1
+  rescue Interrupt
+    Lyre::CLI::Answer::INTERRUPTED
+  end
+
+  private
+
+  def converse(conversation, input, output, err)
+    actor = Lyre::Actor.new(conversation, output:, log: -> (line) { err.puts(line) })
+    begin
+      ended = until_left(actor) { post_lines(actor, input) }
+      until_left(actor) { actor.finish } if ended
+    ensure
+      actor.close
+    end
+  end
+
+  def until_left(actor)
+    yield
+    true
+  rescue Interrupt
+    retry if actor.stop
+    false
+  end
+
+  def post_lines(actor, input)
+    input.each_line(chomp: true) { |line| actor.post(line) unless line.scrub.strip.empty? }
+  end
+end

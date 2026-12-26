@@ -7,7 +7,9 @@ require "support/profile_folder"
 describe Lyre::CLI do
   let(:fixtures) { File.expand_path("../fixtures/config", __dir__) }
   let(:usage) {
-    "Usage: lyre check PROFILE_DIR\n       lyre config PROFILE_DIR\n       lyre ask [--dev] PROFILE_DIR QUESTION\n"
+    "Usage: lyre check PROFILE_DIR\n       lyre config PROFILE_DIR\n       lyre ask [--dev] PROFILE_DIR QUESTION\n" \
+      "       lyre chat [--dev] --state DIR PROFILE_DIR\n" \
+      "       lyre serve [--dev] --state DIR PROFILE_DIR\n"
   }
 
   let(:folders) { [] }
@@ -25,10 +27,10 @@ describe Lyre::CLI do
     folder.path
   end
 
-  def start(*arguments, env: {})
+  def start(*arguments, env: {}, input: StringIO.new)
     out = StringIO.new
     err = StringIO.new
-    status = Lyre::CLI.start(arguments, out:, err:, env:)
+    status = Lyre::CLI.start(arguments, input:, out:, err:, env:)
     [status, out.string, err.string]
   end
 
@@ -191,6 +193,39 @@ describe Lyre::CLI do
       status, out, = start("ask", "--dev", profile, "Hello?", env: {"MOCK_API_KEY" => "x"})
 
       assert_equal([0, "Mock response. \n"], [status, out])
+    end
+
+    it "prints usage and returns 2 when chat gets no state folder" do
+      [["--dev", fixture("valid")], [fixture("valid"), "--state"]].each do |arguments|
+        assert_equal([2, "", "lyre: chat needs --state and a folder\n#{usage}"], start("chat", *arguments))
+      end
+    end
+
+    it "prints usage and returns 2 when chat gets no profile folder" do
+      assert_equal([2, "", "lyre: chat takes one profile folder\n#{usage}"], start("chat", "--state", "state"))
+    end
+
+    it "chats with a profile that Lyre can write to with --dev" do
+      profile = mock_profile
+      status, out, = Dir.mktmpdir do |root|
+        arguments = ["--dev", "--state", File.join(root, "state"), profile]
+        start("chat", *arguments, env: {"MOCK_API_KEY" => "x"}, input: StringIO.new("Hello?\n"))
+      end
+
+      assert_equal([0, "Mock response. \n"], [status, out])
+    end
+
+    it "prints usage and returns 2 when serve gets no profile folder" do
+      assert_equal([2, "", "lyre: serve takes one profile folder\n#{usage}"], start("serve", "--state", "state"))
+    end
+
+    it "refuses to serve a profile whose channel Lyre does not have yet" do
+      profile = mock_profile("channels" => {"matrix" => {"allowed" => ["@owner"]}})
+      result = Dir.mktmpdir do |root|
+        start("serve", "--dev", "--state", File.join(root, "state"), profile, env: {"MOCK_API_KEY" => "x"})
+      end
+
+      assert_equal([1, "", "channel \"matrix\" is not part of this version of Lyre\n"], result)
     end
   end
 end
