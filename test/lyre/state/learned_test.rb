@@ -43,6 +43,14 @@ describe Lyre::State::Learned do
     end
   end
 
+  describe "#files" do
+    it "names the memory files, and what there is of notes and skills" do
+      %w[skills/tea/SKILL.md episodes/a.md].each { |file| change(edit(nil, "x", file:)) }
+
+      assert_equal(%w[memory/USER.md memory/MEMORY.md episodes/a.md skills/tea/SKILL.md], learned.files)
+    end
+  end
+
   describe "#entries" do
     it "logs an edit by hand as the owner's, once" do
       change(edit(nil, "Likes tea"), edit(nil, "Lives in Bern"))

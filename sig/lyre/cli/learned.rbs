@@ -1,0 +1,30 @@
+module Lyre::CLI::Learned
+  extend ::Lyre::CLI::Learned
+end
+
+module Lyre::CLI::Learned
+  NOTHING: String
+  CLOCK: ^() -> Time
+
+  def list: (String state_dir, out: IO, err: IO, ?clock: ^() -> Time) -> Integer
+
+  def log: (String state_dir, out: IO, err: IO, ?clock: ^() -> Time) -> Integer
+
+  def undo: (String state_dir, Integer id, out: IO, err: IO, ?clock: ^() -> Time) -> Integer
+
+  private
+
+  def with_learned: (String state_dir, IO err, ^() -> Time clock) { (Lyre::State::Learned learned) -> Integer } -> Integer
+
+  def made_by: (Array[Lyre::State::Learned::Change] changes) -> Hash[[String, String?], Lyre::State::Learned::Change]
+
+  def described: (String text, Lyre::State::Learned::Change change) -> Array[String]
+
+  def heading: (Lyre::State::Learned::Change change) -> String
+
+  def shown: (Lyre::State::Learned::Edit edit) -> Array[String]
+
+  def marked: (String mark, String text) -> String
+
+  def time: (Lyre::State::Learned::Change change) -> String
+end

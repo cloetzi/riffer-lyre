@@ -12,7 +12,10 @@ module Lyre::CLI
            lyre serve [--dev] --state DIR PROFILE_DIR
            lyre backup --state DIR PROFILE_DIR > FILE
            lyre restore --state DIR PROFILE_DIR < FILE
+           lyre learned --state DIR [log | undo ID]
   TEXT
+
+  CHANGE = /\A\d+\z/
 
   def start(arguments, input:, out:, err:, env:)
     command, *rest = arguments
@@ -58,6 +61,9 @@ module Lyre::CLI
       with_state_dir("restore", rest, err) do |profile, state_dir, _dev|
         Lyre::CLI::Restore.call(profile, state_dir, input:, out:, err:, env:)
       end
+
+    when "learned"
+      learned(rest, out:, err:)
     else
       refuse("unknown command #{command.inspect}", err)
     end
@@ -102,6 +108,22 @@ module Lyre::CLI
 
     profile = Lyre::Profile.new(positional.fetch(0))
     Lyre::CLI::Ask.call(profile, positional.fetch(1), dev: flags.any?, out:, err:, env:)
+  end
+
+  def learned(arguments, out:, err:)
+    state_dir, action = take_state_dir(arguments)
+    return refuse("learned needs --state and a folder", err) unless state_dir
+
+    command, id, *extra = action
+    if command.nil?
+      Lyre::CLI::Learned.list(state_dir, out:, err:)
+    elsif action == ["log"]
+      Lyre::CLI::Learned.log(state_dir, out:, err:)
+    elsif command == "undo" && id&.match?(CHANGE) && extra.empty?
+      Lyre::CLI::Learned.undo(state_dir, Integer(id, 10), out:, err:)
+    else
+      refuse("learned takes nothing, \"log\", or \"undo\" and the number of a change", err)
+    end
   end
 
   def with_state_dir(command, arguments, err)

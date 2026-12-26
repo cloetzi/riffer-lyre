@@ -8,7 +8,7 @@ module Lyre::State::Folder
   OTHERS: Integer
   LOCK: String
 
-  def refusal: (String path, profile: Lyre::Profile, ?stat: ^(String) -> File::Stat) -> String?
+  def refusal: (String path, profile: Lyre::Profile?, ?stat: ^(String) -> File::Stat) -> String?
 
   def create: (String path) -> String
 

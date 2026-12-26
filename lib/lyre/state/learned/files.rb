@@ -12,6 +12,8 @@ class Lyre::State::Learned::Files
     freeze
   end
 
+  def names = Dir.glob("**/*.md", base: @dir)
+
   def read(file) = content_of(File.join(@dir, file))
 
   def known(file) = content_of(known_path(file))

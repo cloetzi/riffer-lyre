@@ -19,11 +19,11 @@ class Lyre::State
 
   def self.claim: (String dir, Lyre::Profile profile, Array[Lyre::State::Upgrade::migration] migrations) -> [Lyre::State, File]
 
-  def self.open_beside: [T] (String dir, profile: Lyre::Profile, ?migrations: Array[Lyre::State::Upgrade::migration]) { (Lyre::State::Beside) -> T } -> T
+  def self.open_beside: [T] (String dir, profile: Lyre::Profile?, ?migrations: Array[Lyre::State::Upgrade::migration]) { (Lyre::State::Beside) -> T } -> T
 
-  def self.beside: (String dir, Lyre::Profile profile, Array[Lyre::State::Upgrade::migration] migrations) -> Lyre::State::Beside
+  def self.beside: (String dir, Lyre::Profile? profile, Array[Lyre::State::Upgrade::migration] migrations) -> Lyre::State::Beside
 
-  def self.allowed_path: (String dir, Lyre::Profile profile) -> String
+  def self.allowed_path: (String dir, Lyre::Profile? profile) -> String
 
   def initialize: (String path, Lyre::State::WriteLock writes) -> void
 

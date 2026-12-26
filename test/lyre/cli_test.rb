@@ -13,7 +13,8 @@ describe Lyre::CLI do
       "       lyre login --state DIR PROFILE_DIR\n" \
       "       lyre serve [--dev] --state DIR PROFILE_DIR\n" \
       "       lyre backup --state DIR PROFILE_DIR > FILE\n" \
-      "       lyre restore --state DIR PROFILE_DIR < FILE\n"
+      "       lyre restore --state DIR PROFILE_DIR < FILE\n" \
+      "       lyre learned --state DIR [log | undo ID]\n"
   }
 
   let(:folders) { [] }
@@ -239,6 +240,29 @@ describe Lyre::CLI do
         status, out, err = start("backup", "--state", state, profile, env: {"BACKUP_KEY" => "hunter2"})
 
         assert_equal([0, true, ""], [status, out.start_with?("{"), err])
+      end
+    end
+
+    it "prints usage and returns 2 when learned gets no state folder" do
+      assert_equal([2, "", "lyre: learned needs --state and a folder\n#{usage}"], start("learned", "log"))
+    end
+
+    [%w[list], %w[log 1], %w[undo], %w[undo one], %w[undo 1 2]].each do |action|
+      it "prints usage and returns 2 for learned #{action.join(" ")}" do
+        assert_equal(
+          [2, "", "lyre: learned takes nothing, \"log\", or \"undo\" and the number of a change\n#{usage}"],
+          start("learned", "--state", "state", *action)
+        )
+      end
+    end
+
+    it "lists, logs and undoes what Lyre learned" do
+      Dir.mktmpdir do |state|
+        Lyre::State.open(state, profile: Lyre::Profile.new(mock_profile), &:itself)
+        results = [[], ["log"], %w[undo 08]].map { |action| start("learned", "--state", state, *action) }
+        nothing = [0, "Lyre has learned nothing yet.\n", ""]
+
+        assert_equal([nothing, nothing, [1, "", "nothing was undone: there is no change 8\n"]], results)
       end
     end
 
