@@ -29,7 +29,7 @@ class Lyre::State::Journal
   end
 
   def start(id, prompt)
-    @mutex.synchronize { add({type: "started", id:, prompt:}) }
+    @mutex.synchronize { add({type: "started", id:, prompt: prompt.to_h}) }
   end
 
   def write(id, text, last:)
@@ -77,7 +77,7 @@ class Lyre::State::Journal
     when "received"
       add_entry(line)
     when "started"
-      change(line) { |entry| entry.with(prompt: line.fetch(:prompt)) }
+      change(line) { |entry| entry.with(prompt: prompt_from(line.fetch(:prompt))) }
     when "text"
       text = Text.new(text: line.fetch(:text), last: line.fetch(:last))
       change(line) { |entry| entry.with(texts: [*entry.texts, text]) }
@@ -89,6 +89,15 @@ class Lyre::State::Journal
       @position = line.fetch(:position)
       @known = []
     end
+  end
+
+  def prompt_from(saved)
+    Lyre::Prompt.new(
+      text: saved.fetch(:text),
+      source: saved.fetch(:source),
+      ref: saved.fetch(:ref),
+      said: saved.fetch(:said)
+    )
   end
 
   def add_entry(line)
@@ -121,7 +130,7 @@ class Lyre::State::Journal
     texts = entry.texts.map { |text| {type: "text", id:, text: text.text, last: text.last} }
     [
       received(entry.message),
-      ({type: "started", id:, prompt:} if prompt),
+      ({type: "started", id:, prompt: prompt.to_h} if prompt),
       *texts,
       ({type: "answered", id:} if entry.answered)
     ].compact

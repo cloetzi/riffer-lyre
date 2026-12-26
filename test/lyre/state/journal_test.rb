@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/owner_prompt"
 require "tmpdir"
 
 describe Lyre::State::Journal do
   let(:dir) { Dir.mktmpdir }
   let(:path) { File.join(dir, "matrix.jsonl") }
+  let(:prompt) { OwnerPrompt.build("[20:15] Hello", ref: "$1", said: "Hello") }
   let(:writes) { Lyre::State::WriteLock.new(dir, patience: 0) }
   let(:journal) { Lyre::State::Journal.new(path, writes, longest: 4) }
 
@@ -28,7 +30,7 @@ describe Lyre::State::Journal do
 
   def answer_one
     journal.receive(received("$1"))
-    journal.start("$1", "Hello")
+    journal.start("$1", prompt)
     journal.write("$1", "Let me look.", last: false)
     journal.write("$1", "Noon.", last: true)
     journal.answer("$1")
@@ -53,7 +55,7 @@ describe Lyre::State::Journal do
     texts = [text("Let me look.", last: false), text("Noon.", last: true)]
 
     assert_equal(
-      [[Lyre::State::Journal::Entry.new(message: received("$1"), prompt: "Hello", texts:, answered: true)], texts],
+      [[Lyre::State::Journal::Entry.new(message: received("$1"), prompt:, texts:, answered: true)], texts],
       [reopened.entries, reopened.texts("$1")]
     )
   end

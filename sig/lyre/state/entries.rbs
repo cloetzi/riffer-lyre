@@ -3,7 +3,7 @@ module Lyre::State::Entries
 end
 
 module Lyre::State::Entries
-  type entry = Riffer::Rig::Stores::entry | Lyre::State::Episode
+  type entry = Riffer::Rig::Stores::entry | Lyre::State::Episode | Lyre::State::Line | Lyre::State::Withdrawal
 
   def dump: (entry entry) -> Hash[Symbol, untyped]
 

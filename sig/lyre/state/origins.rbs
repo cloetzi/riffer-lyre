@@ -1,0 +1,11 @@
+module Lyre::State::Origins
+  extend ::Lyre::State::Origins
+end
+
+module Lyre::State::Origins
+  SOURCES: Hash[String, String]
+
+  def add_to_session: (Array[Hash[Symbol, untyped]] lines) -> Array[Hash[Symbol, untyped]]
+
+  def add_to_journal: (Array[Hash[Symbol, untyped]] lines) -> Array[Hash[Symbol, untyped]]
+end

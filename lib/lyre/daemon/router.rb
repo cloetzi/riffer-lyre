@@ -71,7 +71,8 @@ class Lyre::Daemon::Router
     if @clock.call - message.sent_at > OLDEST_SECONDS
       @skipped << message
     else
-      actor_of(message.room).post(message.text, output_for(message))
+      prompt = Lyre::Prompt.new(text: message.text, source: "owner", ref: message.id, said: nil)
+      actor_of(message.room).post(prompt, output_for(message))
     end
   end
 

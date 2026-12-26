@@ -3,17 +3,23 @@ module Lyre::History
 end
 
 module Lyre::History
-  def last_said: (Array[Riffer::Rig::Stores::MessageEntry] entries, Integer count) -> Array[Riffer::Rig::Stores::MessageEntry]
+  ANSWERING: Array[String]
+  ASKING: Array[String]
+  SAID: Array[String]
 
-  def split_last_turn: (
-    Array[Riffer::Rig::Stores::MessageEntry] entries
-  ) -> [Array[Riffer::Rig::Stores::MessageEntry], Array[Riffer::Rig::Stores::MessageEntry]]
+  def last_said: (Array[Lyre::State::Entries::entry] entries, Integer count) -> Array[Riffer::Rig::Stores::MessageEntry]
 
-  def tools_ran?: (Array[Riffer::Rig::Stores::MessageEntry] entries) -> bool
+  def before_last_turn: (Array[Lyre::State::Entries::entry] entries, messages: Integer) -> Array[Lyre::State::Entries::entry]
+
+  def turn_of: (Array[Lyre::State::Entries::entry] entries, String ref) -> Array[Riffer::Rig::Stores::MessageEntry]
 
   private
 
-  def carried: (Riffer::Rig::Stores::MessageEntry entry) -> Riffer::Rig::Stores::MessageEntry?
+  def carried: (Lyre::State::Entries::entry entry) -> Riffer::Rig::Stores::MessageEntry?
+
+  def said: (Hash[Symbol, untyped] saved, String? recorded_at) -> Riffer::Rig::Stores::MessageEntry?
+
+  def copy: (Hash[Symbol, untyped] message, String? recorded_at) -> Riffer::Rig::Stores::MessageEntry
 
   def source_of: (Riffer::Rig::Stores::MessageEntry entry) -> String
 end

@@ -61,13 +61,13 @@ class Lyre::Config
   class Written < Data
     attr_reader settings: Hash[String, untyped]
     attr_reader sources: Hash[String, String]
-    attr_reader instructions: Lyre::Instructions::Loaded
+    attr_reader extensions: Hash[String, Lyre::Extensions::Loaded]
     attr_reader fingerprint: String
 
     def self.new: (
       settings: Hash[String, untyped],
       sources: Hash[String, String],
-      instructions: Lyre::Instructions::Loaded,
+      extensions: Hash[String, Lyre::Extensions::Loaded],
       fingerprint: String
     ) -> instance
   end
@@ -80,6 +80,7 @@ class Lyre::Config
     def self.new: (problems: Array[String], variables: Array[String], notes: Array[String]) -> instance
   end
 
+  WITHOUT_EXTENSIONS: Hash[String, Hash[String, Array[String]]?]
   DEFAULT_MAX_STEPS: Integer
   DEFAULT_IDLE_HOURS: Integer
   DEFAULT_CARRY_MESSAGES: Integer
@@ -92,41 +93,38 @@ class Lyre::Config
 
   def self.check: (Lyre::Profile profile) -> CheckResult
 
-  attr_reader model: String
-  attr_reader reasoning: String?
-  attr_reader max_steps: Integer
-  attr_reader episodes: Episodes
-  attr_reader disabled_extensions: Array[String]
+  @written: Written
+
   attr_reader servers: Array[Server]
-  attr_reader channels: Array[Channel]
   attr_reader providers: Array[Provider]
-  attr_reader instructions: Lyre::Instructions::Loaded
-  attr_reader fingerprint: String
   attr_reader env: Hash[String, String]
 
   def initialize: (
-    model: String,
-    reasoning: String?,
-    max_steps: Integer,
-    episodes: Episodes,
-    disabled_extensions: Array[String],
+    written: Written,
     servers: Array[Server],
-    channels: Array[Channel],
     providers: Array[Provider],
-    instructions: Lyre::Instructions::Loaded,
-    fingerprint: String,
     env: Hash[String, String]
   ) -> void
 
-  def self.validate: (Lyre::Profile profile) -> [Lyre::Config::Merge::Result, Lyre::Instructions::Loaded, Array[String]]
+  def model: () -> String
+
+  def reasoning: () -> String?
+
+  def max_steps: () -> Integer
+
+  def episodes: () -> Episodes
+
+  def channels: () -> Array[Channel]
+
+  def extensions: () -> Hash[String, Lyre::Extensions::Loaded]
+
+  def fingerprint: () -> String
+
+  def self.validate: (Lyre::Profile profile) -> [Lyre::Config::Merge::Result, Hash[String, Lyre::Extensions::Loaded], Array[String]]
 
   def self.validate_settings: (Lyre::Profile profile) -> [Lyre::Config::Merge::Result, Array[String]]
 
   def self.read_settings: (String path, String label, required: bool) -> [Hash[String, untyped], Array[String]]
-
-  def self.episodes: (Hash[String, untyped] settings) -> Episodes
-
-  def self.disabled_extensions: (Hash[String, untyped] settings) -> Array[String]
 
   def self.channels: (Hash[String, untyped] settings) -> Array[Channel]
 
@@ -146,7 +144,7 @@ class Lyre::Config
 
   def self.provider_keys: () -> Array[String]
 
-  def self.fingerprint_of: (Hash[String, untyped] settings, Lyre::Instructions::Loaded instructions) -> String
+  def self.fingerprint_of: (Hash[String, untyped] settings, Hash[String, Lyre::Extensions::Loaded] extensions) -> String
 
   def self.canonicalize: (untyped value) -> untyped
 end

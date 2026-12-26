@@ -48,6 +48,10 @@ class ConversationFolder
     ConversationFolder.texts(messages)
   end
 
+  def lines(id = "room") = entries(id).grep(Lyre::State::Line).map(&:text)
+
+  def entries(id = "room") = sessions.read(sessions.latest_episode(id).id)
+
   def remove
     @profile.remove
     FileUtils.remove_entry(@dir)
@@ -55,5 +59,7 @@ class ConversationFolder
 
   private
 
-  def messages(entries) = entries.grep(Riffer::Rig::Stores::MessageEntry).map(&:message)
+  def messages(entries)
+    Lyre::State::Transcript.standing(entries).grep(Riffer::Rig::Stores::MessageEntry).map(&:message)
+  end
 end

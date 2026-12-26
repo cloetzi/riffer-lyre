@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "fileutils"
+require "support/owner_prompt"
 require "support/session_header"
 require "tmpdir"
 
@@ -57,7 +58,7 @@ describe Lyre::State do
       open_state { |state| state.sessions.append("a", SessionHeader.build) }
       saved = File.join(dir, "runtime/sessions/a.jsonl")
       before = File.read(saved)
-      migrations = [{"runtime/sessions/*.jsonl" => -> (_lines) { [] }}]
+      migrations = [*Lyre::State::MIGRATIONS, {"runtime/sessions/*.jsonl" => -> (_lines) { [] }}]
       profile = Lyre::Profile.new(profile_dir)
       upgrade = nil
       during = Lyre::State.open_beside(dir, profile:) do |beside|
@@ -105,6 +106,33 @@ describe Lyre::State do
       }
 
       assert_equal(["new"], titles)
+    end
+
+    it "gives the messages and the open prompts of milestone 1 their source" do
+      time = "2026-01-02T03:04:05.000Z"
+      open_state do |state|
+        state.sessions.append("a", SessionHeader.build)
+        %w[owner model].each do |source|
+          message = {role: source == "owner" ? "user" : "assistant", content: "Hi", source:}
+          state.sessions.append("a", Riffer::Rig::Stores::MessageEntry.new(message:, recorded_at: time))
+        end
+      end
+
+      FileUtils.mkdir_p(File.join(dir, "runtime/journals"))
+      File.write(
+        File.join(dir, "runtime/journals/matrix.jsonl"),
+        <<~LINES
+          {"type":"received","id":"$1","channel":"matrix","room":"!home","sender":"@owner","text":"Hi","sent_at_ms":0}
+          {"type":"started","id":"$1","prompt":"Hi"}
+        LINES
+      )
+      File.delete(File.join(dir, "version"))
+      sources, prompt = open_state { |state|
+        messages = Lyre::State::Transcript.messages_in(state.sessions.read("a"))
+        [messages.map { |entry| entry.message.fetch(:source) }, state.journal("matrix").entries.first.prompt]
+      }
+
+      assert_equal([%w[owner model], OwnerPrompt.build("Hi", ref: "$1")], [sources, prompt])
     end
 
     it "can be opened again after the block raised" do

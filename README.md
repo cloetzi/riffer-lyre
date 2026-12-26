@@ -4,6 +4,88 @@ A personal chat agent in Ruby, built on [riffer](https://github.com/janeapp/riff
 
 The design is still being worked out. So far you can check a profile, see where its settings come from, ask the profile one question, and chat with it in the terminal or in Matrix.
 
+## From an empty folder to a first chat
+
+You need Docker with Compose, and a model behind an endpoint that speaks OpenAI's Chat Completions API and can call tools, on your own machine or elsewhere. For a model from Anthropic, leave `providers` out of the settings below and give Lyre its key as in [Run in a container](#run-in-a-container).
+
+1. Get Lyre and make the folders:
+
+   ```sh
+   git clone https://github.com/cloetzi/riffer-lyre
+   cp riffer-lyre/compose.yaml .
+   mkdir -p profiles/home/.riffer
+   mkdir -m 700 secrets
+   openssl rand -hex 32 > secrets/matrix_key
+   chmod 644 secrets/matrix_key
+   ```
+
+2. Say who the agent is in `profiles/home/AGENTS.md`:
+
+   ```markdown
+   You are my personal assistant. Answer briefly, and lead with the answer.
+   ```
+
+3. Say which model it uses in `profiles/home/.riffer/settings.json`. Replace the address and the model's name with yours. Lyre runs in a container, where `localhost` is the container itself, so use the address that your machine has in the network:
+
+   ```json
+   {
+     "model": "local/qwen3:4b",
+     "providers": {
+       "local": { "url": "http://192.168.1.10:8080/v1", "insecure_http": true }
+     }
+   }
+   ```
+
+4. In `compose.yaml`, change these parts and leave the others as they are:
+
+   ```yaml
+   services:
+     lyre:
+       build: ./riffer-lyre
+       command: ["serve", "--state", "/state", "/profiles/home"]
+       environment:
+         LYRE_MATRIX_KEY_FILE: /run/secrets/matrix_key
+         TZ: Europe/Berlin
+       secrets: [matrix_key]
+
+   secrets:
+     matrix_key:
+       file: ./secrets/matrix_key
+   ```
+
+   `TZ` is your time zone. Without it Lyre takes the time for UTC, so "tomorrow" can be the wrong day.
+
+5. Check the profile and chat in the terminal. The first command also builds the image, which takes about ten minutes:
+
+   ```sh
+   docker compose run --rm lyre check /profiles/home
+   docker compose run --rm lyre chat --state /state /profiles/home
+   ```
+
+6. To chat in Matrix, make an account for Lyre on your homeserver and add it to the settings, next to `model`, with your own account under `allowed`:
+
+   ```json
+   "channels": {
+     "matrix": {
+       "homeserver": "https://matrix.example.org",
+       "user": "@lyre:example.org",
+       "allowed": ["@owner:example.org"],
+       "store_key": ["LYRE_MATRIX_KEY"]
+     }
+   }
+   ```
+
+7. Sign in once, as [Sign in once](#sign-in-once) explains, and start Lyre:
+
+   ```sh
+   docker compose run --rm lyre login --state /state /profiles/home
+   docker compose up --detach
+   ```
+
+   Then write to Lyre in the encrypted chat that you started during the sign-in.
+
+Next, give the agent tools and skills: [the profile folder](#the-profile-folder) explains how. You can keep `compose.yaml` and `profiles/` in a git repository of your own, but never `secrets/`. An edit takes effect after `docker compose restart`.
+
 ## The profile folder
 
 A profile is a folder that holds everything one agent is set up with. [`profiles/example`](profiles/example) is a complete one to copy:
@@ -247,12 +329,12 @@ lyre serve --state /state profiles/example
 
 This is the long-running process that connects the channels under `channels` in the settings to conversations. [Matrix](#chat-in-matrix) is the only one so far, and needs `lyre login` first.
 
-Each room is a conversation of its own, saved in the state folder and continued after a restart. Rooms are answered at the same time, the messages of one room in turn. In a room, "stop" ends the running answer and "retry" repeats a message whose answer failed.
+Each room is a conversation of its own, saved in the state folder and continued after a restart. Rooms are answered at the same time, the messages of one room in turn. In a room, "stop" ends the running answer and "retry" repeats a message whose answer failed. When tools ran before it failed, the model goes on from what they did.
 
 A restart loses no message, whether it was planned or a crash:
 
 - Messages that were waiting, or arrived in the meantime, are answered if they are at most 15 minutes old. For older ones Lyre sends one note that says how many it skipped.
-- An answer that was cut off doesn't run again by itself, because its tools may have done part of the work. Lyre says that it was interrupted, and "retry" runs it again.
+- An answer that was cut off doesn't run again by itself, because its tools may have done part of the work. Lyre says that it was interrupted, and "retry" lets the model go on from what the tools did.
 - An answer that may not have arrived is sent again. The homeserver shows it only once.
 
 For this, Lyre notes each message in the state folder, in `runtime/journals/`, until it is done.

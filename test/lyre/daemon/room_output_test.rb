@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "support/fake_channel"
+require "support/owner_prompt"
 require "tmpdir"
 
 describe Lyre::Daemon::RoomOutput do
@@ -48,7 +49,7 @@ describe Lyre::Daemon::RoomOutput do
     it "shows typing until the turn ends, however it ends" do
       seen = []
       ignore_failure do
-        output.during_turn("Hello?") do
+        output.during_turn(OwnerPrompt.build("Hello?")) do
           seen = channel.events.dup
           raise IOError
         end
@@ -58,9 +59,10 @@ describe Lyre::Daemon::RoomOutput do
     end
 
     it "notes that the turn started, and with which prompt" do
-      output.during_turn("The failed question") { :completed }
+      failed = OwnerPrompt.build("The failed question")
+      output.during_turn(failed) { :completed }
 
-      assert_equal("The failed question", entry.prompt)
+      assert_equal(failed, entry.prompt)
     end
   end
 

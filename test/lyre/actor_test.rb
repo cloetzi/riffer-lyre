@@ -3,6 +3,7 @@
 require "test_helper"
 require "support/conversation_folder"
 require "support/mcp_test_server"
+require "support/owner_prompt"
 require "support/recorded_output"
 
 describe Lyre::Actor do
@@ -70,6 +71,8 @@ describe Lyre::Actor do
     blocked
   end
 
+  def prompt(text, **) = OwnerPrompt.build(text, **)
+
   def wait_until_begun = begun.pop(timeout: RecordedOutput::WAIT_SECONDS)
 
   describe "#post" do
@@ -77,16 +80,18 @@ describe Lyre::Actor do
       ScriptedProvider.answer_with({content: "Hello."})
       actor = with_actor(&:itself)
 
-      assert_raises_with_message(ClosedQueueError, "the conversation is closed") { actor.post("Hello?", output) }
+      assert_raises_with_message(ClosedQueueError, "the conversation is closed") {
+        actor.post(prompt("Hello?"), output)
+      }
     end
 
     it "answers messages that arrive during a turn in order, as later turns" do
       answer_when_told_to_go_on("One.", "Two.", "Three.")
       with_actor do |actor|
-        actor.post("First", output)
+        actor.post(prompt("First"), output)
         wait_until_begun
-        actor.post("Second", output)
-        actor.post("Third", output)
+        actor.post(prompt("Second"), output)
+        actor.post(prompt("Third"), output)
         3.times { go_on << true }
         output.take(3)
       end
@@ -97,7 +102,7 @@ describe Lyre::Actor do
     it "takes a message with bytes that are not valid text" do
       ScriptedProvider.answer_with({content: "Hello."})
       with_actor do |actor|
-        actor.post("caf\xE9", output)
+        actor.post(prompt("caf\xE9", ref: nil, said: "caf\xE9"), output)
         output.take(1)
       end
 
@@ -108,9 +113,9 @@ describe Lyre::Actor do
       it "stops the model's answer on #{word.inspect} without passing it on" do
         answer_when_told_to_go_on("One.")
         lines = with_actor do |actor|
-          actor.post("First", output)
+          actor.post(prompt("First"), output)
           wait_until_begun
-          actor.post(word, output)
+          actor.post(prompt(word), output)
           output.take(2)
         end
 
@@ -127,9 +132,9 @@ describe Lyre::Actor do
       slow = ConversationFolder.new(mcp_url: server.url)
       ScriptedProvider.answer_with({tool_calls: [{name: "server__wait", arguments: {}}]}, {content: "Too late."})
       lines = with_actor(folder: slow) do |actor|
-        actor.post("Wait", output)
+        actor.post(prompt("Wait"), output)
         events.pop(timeout: RecordedOutput::WAIT_SECONDS)
-        actor.post("stop", output)
+        actor.post(prompt("stop"), output)
         output.take(1)
       end
 
@@ -144,9 +149,9 @@ describe Lyre::Actor do
       ScriptedProvider.answer_with({content: "One."})
       broken = blocked_output { raise IOError, "gone" }
       lines = with_actor do |actor|
-        actor.post("First", broken)
+        actor.post(prompt("First"), broken)
         wait_until_begun
-        actor.post("stop", broken)
+        actor.post(prompt("stop"), broken)
         go_on << true
         broken.take(2)
       end
@@ -157,12 +162,12 @@ describe Lyre::Actor do
     it "drops the waiting messages on stop and says how many" do
       answer_when_told_to_go_on("One.")
       lines = with_actor do |actor|
-        actor.post("First", output)
+        actor.post(prompt("First"), output)
         wait_until_begun
-        actor.post("Second", output)
-        actor.post("stop", output)
-        actor.post("Third", output)
-        actor.post("stop", output)
+        actor.post(prompt("Second"), output)
+        actor.post(prompt("stop"), output)
+        actor.post(prompt("Third"), output)
+        actor.post(prompt("stop"), output)
         output.take(2)
       end
 
@@ -175,8 +180,8 @@ describe Lyre::Actor do
     it "ignores stop when nothing is running" do
       ScriptedProvider.answer_with({content: "Hello."})
       lines = with_actor do |actor|
-        actor.post("stop", output)
-        actor.post("Don't stop", output)
+        actor.post(prompt("stop"), output)
+        actor.post(prompt("Don't stop"), output)
         output.take(1)
       end
 
@@ -186,7 +191,7 @@ describe Lyre::Actor do
     it "says in one line that a turn failed and logs only the error's class" do
       ScriptedProvider.fail_after("", Riffer::Error.new("overloaded:\n  First"))
       lines = with_actor do |actor|
-        actor.post("First", output)
+        actor.post(prompt("First"), output)
         output.take(2)
       end
 
@@ -202,41 +207,73 @@ describe Lyre::Actor do
     it "repeats the failed message on retry" do
       fail_once(Riffer::Error.new("overloaded"), "One.")
       lines = with_actor do |actor|
-        actor.post("First", output)
-        actor.post("Retry!", output)
+        actor.post(prompt("First"), output)
+        actor.post(prompt("Retry!"), output)
         output.take(2)
       end
 
-      assert_equal([[:answer, "One."], %w[First First One.]], [lines.last, folder.said])
+      assert_equal([[:answer, "One."], %w[First One.]], [lines.last, folder.said])
     end
 
     it "passes retry on to the model when the last turn did not fail" do
       ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
       with_actor do |actor|
-        actor.post("First", output)
-        actor.post("retry", output)
+        actor.post(prompt("First"), output)
+        actor.post(prompt("retry"), output)
         output.take(2)
       end
 
       assert_equal(%w[First One. retry Two.], folder.said)
     end
 
+    it "reads stop and retry in the owner's own words" do
+      fail_once(Riffer::Error.new("overloaded"), "One.")
+      lines = with_actor do |actor|
+        actor.post(prompt("First"), output)
+        actor.post(prompt("[20:15] retry", said: "retry"), output)
+        output.take(2)
+      end
+
+      assert_equal([:answer, "One."], lines.last)
+    end
+
+    it "takes the word stop for an order only from the owner" do
+      ScriptedProvider.answer_with({content: "One."})
+      with_actor do |actor|
+        actor.post(prompt("stop", source: "job"), output)
+        output.take(1)
+      end
+
+      assert_equal(["stop"], output.prompts.map(&:text))
+    end
+
+    it "saves the lines that it writes into the chat" do
+      ScriptedProvider.answer_with({content: "It is", finish_reason: :length})
+      with_actor do |actor|
+        actor.post(prompt("First"), output)
+        output.take(2)
+        actor.tell("I was away.", output)
+      end
+
+      assert_equal(["The answer is not complete: length", "I was away."], folder.lines)
+    end
+
     it "repeats the failed message also when another one was answered since, but only once" do
       fail_once(Riffer::Error.new("overloaded"), "Two.")
       with_actor do |actor|
-        actor.post("First", output)
-        actor.post("Second", output)
-        2.times { actor.post("retry", output) }
+        actor.post(prompt("First"), output)
+        actor.post(prompt("Second"), output)
+        2.times { actor.post(prompt("retry"), output) }
         output.take(6)
       end
 
-      assert_equal(%w[First Second First retry], output.prompts)
+      assert_equal(%w[First Second First retry], output.prompts.map(&:text))
     end
 
     it "says why an answer is not complete" do
       ScriptedProvider.answer_with({content: "It is", finish_reason: :length})
       lines = with_actor do |actor|
-        actor.post("First", output)
+        actor.post(prompt("First"), output)
         output.take(2)
       end
 
@@ -257,8 +294,8 @@ describe Lyre::Actor do
       end
 
       lines = with_actor do |actor|
-        actor.post("First", broken)
-        actor.post("Second", broken)
+        actor.post(prompt("First"), broken)
+        actor.post(prompt("Second"), broken)
         broken.take(2)
       end
 
@@ -269,7 +306,7 @@ describe Lyre::Actor do
       ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
       %w[First Second].each do |message|
         with_actor do |actor|
-          actor.post(message, output)
+          actor.post(prompt(message), output)
           output.take(1)
         end
       end
@@ -281,7 +318,7 @@ describe Lyre::Actor do
       failing = blocked_output { raise NotImplementedError, "First" }
       ScriptedProvider.answer_with({content: "One."})
       problem = with_actor do |actor|
-        actor.post("First", failing)
+        actor.post(prompt("First"), failing)
         go_on << true
         broken.pop(timeout: RecordedOutput::WAIT_SECONDS)
       end
@@ -293,10 +330,10 @@ describe Lyre::Actor do
       provider = ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
       states = folder.open do |conversation|
         actor = Lyre::Actor.new(conversation, log:, broken: broken.method(:<<).to_proc, idle_seconds: 0.01)
-        actor.post("First", output)
+        actor.post(prompt("First"), output)
         output.take(1)
         sleep(0.01) while conversation.open?
-        actor.post("Second", output)
+        actor.post(prompt("Second"), output)
         output.take(1)
         actor.close
         ConversationFolder.texts(provider.calls.last.fetch(:messages))
@@ -320,7 +357,7 @@ describe Lyre::Actor do
   describe "#resume" do
     it "only sends an answer again that was complete" do
       answered = RecordedOutput.new(answered: true)
-      with_actor { |actor| actor.resume("First", answered) }
+      with_actor { |actor| actor.resume(prompt("First"), answered) }
 
       assert_equal([[[:again]], 1], [answered.rest, answered.finished])
     end
@@ -328,14 +365,14 @@ describe Lyre::Actor do
     it "says that a turn was interrupted and runs it again on retry" do
       ScriptedProvider.answer_with({content: "One."})
       lines = with_actor do |actor|
-        actor.resume("First", output)
-        actor.post("retry", output)
+        actor.resume(prompt("First"), output)
+        actor.post(prompt("retry"), output)
         output.take(3)
       end
 
       assert_equal(
         [[[:again], [:notice, Lyre::Actor::INTERRUPTED], [:answer, "One."]], ["First"]],
-        [lines, output.prompts]
+        [lines, output.prompts.map(&:text)]
       )
     end
   end
@@ -350,9 +387,9 @@ describe Lyre::Actor do
     it "stops the turn and drops the waiting messages, and says so once" do
       answer_when_told_to_go_on("One.")
       stopped = with_actor do |actor|
-        actor.post("First", output)
+        actor.post(prompt("First"), output)
         wait_until_begun
-        actor.post("Second", output)
+        actor.post(prompt("Second"), output)
         Array.new(2) { actor.stop(output) }.tap { output.take(1) }
       end
 
@@ -364,8 +401,8 @@ describe Lyre::Actor do
     it "answers the waiting messages" do
       ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
       with_actor do |actor|
-        actor.post("First", output)
-        actor.post("Second", output)
+        actor.post(prompt("First"), output)
+        actor.post(prompt("Second"), output)
         actor.finish
       end
 
@@ -378,7 +415,7 @@ describe Lyre::Actor do
       assert_raises_with_message(ClosedQueueError, "the conversation is closed") do
         with_actor do |actor|
           actor.finish
-          actor.post("First", output)
+          actor.post(prompt("First"), output)
         end
       end
     end
@@ -388,9 +425,9 @@ describe Lyre::Actor do
     it "waits for the running turn and leaves the waiting messages unfinished" do
       answer_when_told_to_go_on("One.")
       with_actor do |actor|
-        actor.post("First", output)
+        actor.post(prompt("First"), output)
         wait_until_begun
-        actor.post("Second", output)
+        actor.post(prompt("Second"), output)
         closing = Thread.new { actor.close }
         sleep(0.01) until closing.stop?
         go_on << true
@@ -403,7 +440,7 @@ describe Lyre::Actor do
     it "cancels a turn that takes too long and leaves its message unfinished" do
       answer_when_told_to_go_on("One.")
       with_actor(close_seconds: 0.2) do |actor|
-        actor.post("First", output)
+        actor.post(prompt("First"), output)
         wait_until_begun
       end
 
@@ -414,7 +451,7 @@ describe Lyre::Actor do
       ScriptedProvider.answer_with({content: "One."})
       stuck = blocked_output
       with_actor(close_seconds: 0.2, cancel_seconds: 0.2) do |actor|
-        actor.post("First", stuck)
+        actor.post(prompt("First"), stuck)
         wait_until_begun
       end
 

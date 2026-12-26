@@ -1,2 +1,9 @@
 module Lyre::Extensions
+  interface _Extension
+    def load: (Lyre::Profile profile) -> [Loaded, Array[String]]
+  end
+
+  ALL: Hash[String, _Extension]
+
+  def self.load: (Lyre::Profile profile, disabled: Array[String]) -> [Hash[String, Loaded], Array[String]]
 end
