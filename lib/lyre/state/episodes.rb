@@ -15,13 +15,27 @@ class Lyre::State::Episodes
     @closed = closed
     @latest = sessions.latest_episode(conversation)
     saved = read
-    @open = !@latest.nil? && saved.none?(Lyre::State::Closing)
+    @reason = saved
+      .filter_map { |entry| entry.reason if entry.is_a?(Lyre::State::Closing) }
+      .first
+    @open = !@latest.nil? && @reason.nil?
     @used_at = @open ? Lyre::State::Transcript.last_at(saved) : clock.call
   end
 
   def open? = @open
 
   def id = @latest&.id
+
+  def previous
+    latest = @latest
+    latest && @open ? latest.previous : id
+  end
+
+  def awaited
+    @latest if @reason == "full"
+  end
+
+  def full?(tokens) = tokens > @settings.max_tokens
 
   def over
     latest = @latest
@@ -42,6 +56,7 @@ class Lyre::State::Episodes
     return unless latest
 
     append(Lyre::State::Closing.new(reason:, recorded_at: timestamp))
+    @reason = reason
     @open = false
     @carried = carry
     @closed.call(latest)
@@ -64,6 +79,7 @@ class Lyre::State::Episodes
     )
     @sessions.start(latest.id, [Lyre::State::Transcript.header(runtime, now), latest, *carried])
     @latest = latest
+    @reason = nil
     @open = true
     @used_at = @clock.call
     @carried = nil

@@ -10,6 +10,10 @@ class Lyre::Review
   SOURCE = "review"
   LEAST_MESSAGES = 2
 
+  def self.enough?(messages)
+    messages.count { |message| message.fetch(:source) == "owner" } >= LEAST_MESSAGES
+  end
+
   def initialize(episode, conversations:, sessions:, learned:, agent:)
     @episode = episode
     @conversations = conversations
@@ -23,7 +27,7 @@ class Lyre::Review
 
   def run
     messages = Text.messages(@sessions.read(id))
-    return finish("skipped", []) if messages.count { |message| message.fetch(:source) == "owner" } < LEAST_MESSAGES
+    return finish("skipped", []) unless self.class.enough?(messages)
 
     edits = saved_edits || review(Text.of(messages))
     finish("done", edits) if edits
@@ -82,7 +86,7 @@ class Lyre::Review
       id:,
       sessions: @sessions,
       learned: draft,
-      note: nil,
+      note: -> (_started) { },
       source: -> { SOURCE },
       tell: -> (_line) { }
     )

@@ -18,7 +18,12 @@ class Lyre::State::Conversations
     @mutex.synchronize { @episodes[id] ||= build(id) }
   end
 
-  def unreviewed = @mutex.synchronize { @unreviewed.dup }
+  def unreviewed
+    all = @mutex.synchronize { @unreviewed.dup }
+    all.partition { |episode| episodes(episode.conversation).awaited == episode }.flatten
+  end
+
+  def awaited(id) = (unreviewed & [episodes(id).awaited]).first
 
   def close_quiet
     all.select { |episodes| episodes.over == "quiet" }.each { |episodes| episodes.close("quiet") }

@@ -167,7 +167,8 @@ module Lyre::Config::Schema
       "episodes" => Branch.new(
         children: {
           "idle_hours" => Leaf.new(check: POSITIVE_NUMBER_CHECK),
-          "carry_messages" => Leaf.new(check: COUNT_CHECK)
+          "carry_messages" => Leaf.new(check: COUNT_CHECK),
+          "max_tokens" => Leaf.new(check: POSITIVE_INTEGER_CHECK)
         }
       ),
       "providers" => Branch.new(

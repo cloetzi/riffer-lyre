@@ -1,0 +1,13 @@
+module Lyre::ContextSize
+  extend ::Lyre::ContextSize
+end
+
+module Lyre::ContextSize
+  CHARACTERS_PER_TOKEN: Integer
+
+  def tokens: (Array[Riffer::Messages::Base] messages) -> Integer
+
+  private
+
+  def characters: (Riffer::Messages::Base message) -> Integer
+end

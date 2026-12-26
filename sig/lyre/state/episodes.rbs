@@ -7,6 +7,7 @@ class Lyre::State::Episodes
   @clock: ^() -> Time
   @closed: ^(Lyre::State::Episode) -> void
   @latest: Lyre::State::Episode?
+  @reason: String?
   @open: bool
   @used_at: Time
   @carried: Array[Lyre::State::Entries::entry]?
@@ -26,6 +27,12 @@ class Lyre::State::Episodes
   def open?: () -> bool
 
   def id: () -> String?
+
+  def previous: () -> String?
+
+  def awaited: () -> Lyre::State::Episode?
+
+  def full?: (Integer tokens) -> bool
 
   def over: () -> String?
 

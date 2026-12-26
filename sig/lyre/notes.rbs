@@ -6,6 +6,16 @@ module Lyre::Notes
   MAX_DAYS: Integer
   SECONDS_PER_DAY: Integer
 
+  def current: (
+    String? started,
+    previous: String?,
+    sessions: Lyre::State::Sessions,
+    learned: Lyre::State::Learned,
+    now: Time
+  ) -> String?
+
+  def late: (String? episode, sessions: Lyre::State::Sessions, learned: Lyre::State::Learned) -> String?
+
   def before: (
     String? episode,
     sessions: Lyre::State::Sessions,
@@ -14,6 +24,8 @@ module Lyre::Notes
   ) -> String?
 
   private
+
+  def note_of: (String episode, Lyre::State::Learned learned) -> String?
 
   def show: (String note, Time ended) -> String
 end

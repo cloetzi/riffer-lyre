@@ -14,7 +14,7 @@ describe Lyre::State::Conversations do
   after { FileUtils.remove_entry(dir) }
 
   def opened
-    settings = Lyre::Config::Episodes.new(idle_hours: 4, carry_messages: 6)
+    settings = Lyre::Config::Episodes.new(idle_hours: 4, carry_messages: 6, max_tokens: 24_000)
     Lyre::State::Conversations.new(sessions, settings:, fingerprint: "one", clock: -> { now.last })
   end
 
@@ -38,9 +38,33 @@ describe Lyre::State::Conversations do
     it "has the closed episodes of before a restart and the ones closed since" do
       %w[a b].each { |id| start(id, "room #{id}") }
       opened.episodes("room a").close("quiet")
-      conversations.episodes("room b").close("full")
+      conversations.episodes("room b").close("quiet")
 
       assert_equal(%w[a b], conversations.unreviewed.map(&:id))
+    end
+
+    it "has the one first whose room goes on as soon as it is reviewed" do
+      %w[a b].each { |id| start(id, "room #{id}") }
+      conversations.episodes("room a").close("quiet")
+      conversations.episodes("room b").close("full")
+
+      assert_equal(%w[b a], conversations.unreviewed.map(&:id))
+    end
+  end
+
+  describe "#awaited" do
+    before { start("a", "room") }
+
+    it "is nothing while the episode is open" do
+      assert_nil(conversations.awaited("room"))
+    end
+
+    it "is the full episode until it is reviewed" do
+      conversations.episodes("room").close("full")
+      awaited = conversations.awaited("room")
+      conversations.mark_reviewed(awaited, "done", [])
+
+      assert_equal(["a", nil], [awaited.id, conversations.awaited("room")])
     end
   end
 

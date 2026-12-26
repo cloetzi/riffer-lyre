@@ -418,6 +418,15 @@ describe Lyre::Actor do
       assert_equal([nil, false], waits)
     end
 
+    it "waits for the review of a full episode before the answer" do
+      waited = []
+      background.define_singleton_method(:settle) { |id, stopped:| waited << [id, stopped.call] }
+      ScriptedProvider.answer_with({content: "Hi."})
+      with_actor { |actor| actor.tap { it.post(OwnerPrompt.build("Hello"), output) }.finish }
+
+      assert_equal([["room", false]], waited)
+    end
+
     it "closes when idle and comes back with the next message" do
       provider = ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
       states = folder.open do |conversation|

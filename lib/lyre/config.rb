@@ -6,7 +6,7 @@ require "json"
 class Lyre::Config
   Server = Data.define(:name, :url, :headers, :secrets, :allow, :ask, :timeout, :max_result)
   Channel = Data.define(:name, :homeserver, :user, :allowed, :store_key)
-  Episodes = Data.define(:idle_hours, :carry_messages)
+  Episodes = Data.define(:idle_hours, :carry_messages, :max_tokens)
   Provider = Data.define(:name, :url, :key, :options)
   Model = Data.define(:role, :name, :reasoning)
   Written = Data.define(:settings, :sources, :extensions, :jobs, :fingerprint)
@@ -20,6 +20,7 @@ class Lyre::Config
   DEFAULT_MAX_STEPS = 50
   DEFAULT_IDLE_HOURS = 4
   DEFAULT_CARRY_MESSAGES = 6
+  DEFAULT_MAX_TOKENS = 24_000
   DEFAULT_TIMEOUT = 60
   DEFAULT_MAX_RESULT = 16_000
 
@@ -98,7 +99,8 @@ class Lyre::Config
     episodes = @written.settings["episodes"] || {}
     Episodes.new(
       idle_hours: episodes.fetch("idle_hours", DEFAULT_IDLE_HOURS),
-      carry_messages: episodes.fetch("carry_messages", DEFAULT_CARRY_MESSAGES)
+      carry_messages: episodes.fetch("carry_messages", DEFAULT_CARRY_MESSAGES),
+      max_tokens: episodes.fetch("max_tokens", DEFAULT_MAX_TOKENS)
     )
   end
 

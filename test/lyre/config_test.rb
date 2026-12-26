@@ -224,17 +224,20 @@ describe Lyre::Config do
     end
 
     it "loads when an episode ends and what the next one carries over" do
-      settings = {"model" => "mock/model", "episodes" => {"idle_hours" => 0.5, "carry_messages" => 0}}
+      settings = {
+        "model" => "mock/model",
+        "episodes" => {"idle_hours" => 0.5, "carry_messages" => 0, "max_tokens" => 9}
+      }
       profile.write_settings(settings)
       episodes = Lyre::Config.load(Lyre::Profile.new(profile.path), env: {}).episodes
 
-      assert_equal([0.5, 0], [episodes.idle_hours, episodes.carry_messages])
+      assert_equal([0.5, 0, 9], [episodes.idle_hours, episodes.carry_messages, episodes.max_tokens])
     end
 
     it "ends an episode after 4 hours and carries 6 messages over when the settings name neither" do
       episodes = load_fixture("no_shared").episodes
 
-      assert_equal([4, 6], [episodes.idle_hours, episodes.carry_messages])
+      assert_equal([4, 6, 24_000], [episodes.idle_hours, episodes.carry_messages, episodes.max_tokens])
     end
 
     it "builds the calendar server with resolved headers and tool rules" do

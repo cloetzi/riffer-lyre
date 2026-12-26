@@ -59,7 +59,9 @@ class Lyre::Conversation
 
   def end_episode: () -> void
 
-  def close_episode: (String reason, Array[Lyre::State::Entries::entry] carry) -> void
+  def close_episode: (String reason, ?Array[Lyre::State::Entries::entry]? carry) -> void
+
+  def end_full_episode: () -> void
 
   def repeated: (Array[Lyre::Prompt] prompts) -> Array[Lyre::Prompt]
 
@@ -82,9 +84,10 @@ class Lyre::Conversation
   def runtime_from: (
     String? episode,
     Array[Lyre::State::Entries::entry] entries,
-    Lyre::Extensions::Mcp::Offer mcp,
-    ?note: String?
+    Lyre::Extensions::Mcp::Offer mcp
   ) -> Riffer::Rig::Runtime
 
-  def offered: (String id, ?note: String?) -> Lyre::Extensions::Episode
+  def offered: (String id) -> Lyre::Extensions::Episode
+
+  def note_for: (String? started) -> String?
 end

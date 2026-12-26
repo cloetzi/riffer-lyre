@@ -290,6 +290,42 @@ describe Lyre::Conversation do
     end
   end
 
+  describe "#turn with a limit of tokens" do
+    let(:folder) { ConversationFolder.new({"episodes" => {"max_tokens" => 1000, "carry_messages" => 2}}) }
+
+    def answer(content, input_tokens)
+      {content:, token_usage: Riffer::Providers::TokenUsage.new(input_tokens:, output_tokens: 1)}
+    end
+
+    it "goes on in the same episode up to the limit" do
+      ScriptedProvider.answer_with(answer("One.", 1000), answer("Two.", 1000))
+      ask("First", "Second")
+
+      assert_equal([%w[First One. Second Two.]], in_episodes)
+    end
+
+    it "goes on after the limit with only one message of the owner, because a review leaves such an episode out" do
+      ScriptedProvider.answer_with(answer("One.", 1001), answer("Two.", 1000))
+      ask("First", "Second")
+
+      assert_equal([%w[First One. Second Two.]], in_episodes)
+    end
+
+    it "starts an episode after the limit with the last messages, and writes nothing about it" do
+      ScriptedProvider.answer_with(answer("One.", 10), answer("Two.", 1001), answer("Three.", 10))
+      ask("First", "Second", "Third")
+
+      assert_equal([[%w[First One. Second Two.], %w[Second Two. Third Three.]], []], [in_episodes, notices])
+    end
+
+    it "counts the characters when the provider reports nothing" do
+      ScriptedProvider.answer_with({content: "One."}, {content: "a" * 4000}, {content: "Three."})
+      ask("First", "Second", "Third")
+
+      assert_equal(2, in_episodes.size)
+    end
+  end
+
   describe "#turn with a message whose answer failed" do
     let(:overload) { Riffer::Error.new("overloaded") }
 
@@ -542,8 +578,8 @@ describe Lyre::Conversation do
   end
 
   describe "#turn with a note" do
-    def write_note(text, id: "room")
-      file = Lyre::State::Learned.note(folder.sessions.latest_episode(id).id)
+    def write_note(text, id: "room", episode: folder.sessions.latest_episode(id).id)
+      file = Lyre::State::Learned.note(episode)
       edit = Lyre::State::Learned::Edit.new(file:, before: nil, after: text)
       folder.learned.change([edit], source: "review", episode: nil, max_chars: nil)
     end
@@ -566,6 +602,25 @@ describe Lyre::Conversation do
       ask("Fourth")
 
       assert_equal([nil, nil, nil, "> About tea."], notes_seen(provider))
+    end
+
+    it "gives the model the note of a full episode once as an update when it comes later" do
+      token_usage = Riffer::Providers::TokenUsage.new(input_tokens: 30_000, output_tokens: 1)
+      provider = ScriptedProvider.answer_with(
+        {content: "One."},
+        {content: "Two.", token_usage:},
+        *Array.new(4, {content: "OK."})
+      )
+      folder.open do |conversation|
+        %w[First Second Third].each { |text| turn(conversation, text) }
+        write_note("About tea.", episode: folder.entries.fetch(1).previous)
+        %w[Fourth Fifth].each { |text| turn(conversation, text) }
+      end
+
+      ask("Sixth")
+      seen = provider.calls.map { |call| ConversationFolder.texts(call.fetch(:messages)).grep(/> About tea/).size }
+
+      assert_equal([[0, 0, 0, 1, 1, 1], [nil] * 6], [seen, notes_seen(provider)])
     end
 
     it "does not see the note of another room" do

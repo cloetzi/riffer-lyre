@@ -14,14 +14,35 @@ describe Lyre::Background do
   let(:events) { Queue.new }
   let(:waiting) { [] }
   let(:source) { build_source(waiting) }
-  let(:background) { build_background }
+  let(:conversations) { build_conversations }
+  let(:background) { build_background(conversations:) }
 
   after { FileUtils.remove_entry(dir) }
 
-  def build_background(sources: [source])
-    settings = Lyre::Config::Episodes.new(idle_hours: 4, carry_messages: 6)
-    conversations = Lyre::State::Conversations.new(sessions, settings:, fingerprint: "one", clock:)
-    Lyre::Background.new(conversations, sources, clock:, log: -> (line) { log << line })
+  def build_conversations
+    settings = Lyre::Config::Episodes.new(idle_hours: 4, carry_messages: 6, max_tokens: 24_000)
+    Lyre::State::Conversations.new(sessions, settings:, fingerprint: "one", clock:)
+  end
+
+  def build_background(sources: [source], conversations: build_conversations, **)
+    Lyre::Background.new(conversations, sources, clock:, log: -> (line) { log << line }, **)
+  end
+
+  def fill_episode
+    SavedEpisode.start(sessions)
+    conversations.episodes("room").close("full")
+  end
+
+  def finish_review = conversations.mark_reviewed(conversations.awaited("room"), "done", [])
+
+  def add_endless_work(id)
+    cancelled = Queue.new
+    add_work(id) do
+      yield if block_given?
+      cancelled.pop
+    end
+
+    waiting.last.define_singleton_method(:cancel) { cancelled << true }
   end
 
   def build_source(waiting, next_at: nil)
@@ -94,6 +115,109 @@ describe Lyre::Background do
       end
 
       assert_equal([[["review", :run], ["review", :cancel], ["review", :run]], []], [recorded, log])
+    end
+
+    it "does not cancel the review of a full episode for a message in its own room" do
+      fill_episode
+      add_work("a") do
+        background.busy("room")
+        finish_review
+      end
+
+      background.run_due
+
+      assert_equal([["a", :run]], recorded)
+    end
+  end
+
+  describe "#settle" do
+    def settle(stopped: -> { false }) = background.settle("room", stopped:)
+
+    def settle_beside_work(**)
+      background.start(broken: events.method(:<<).to_proc)
+      settle(**)
+    ensure
+      background.close
+    end
+
+    before { background.busy("room") }
+
+    it "waits for nothing when the last episode was not full" do
+      add_work("a")
+      settle_beside_work
+
+      assert_empty(recorded)
+    end
+
+    it "waits until the review of the full episode is done, and no other work starts" do
+      fill_episode
+      add_work("other")
+      add_work("a") { finish_review }
+      settle_beside_work
+
+      assert_equal([["a", :run]], recorded)
+    end
+
+    it "does not wait while another room is busy" do
+      fill_episode
+      add_work("a")
+      background.busy("other")
+      settle_beside_work
+
+      assert_empty(recorded)
+    end
+
+    it "ends when a message arrives in another room, which cancels the review" do
+      fill_episode
+      add_endless_work("a") { background.busy("other") }
+      settle_beside_work
+
+      assert_equal([["a", :run]], recorded)
+    end
+
+    it "ends when the review fails" do
+      fill_episode
+      add_work("a") { raise IOError }
+      settle_beside_work
+
+      assert_equal(["background work: IOError"], log)
+    end
+
+    it "ends when the owner says stop" do
+      fill_episode
+      stopped = false
+      add_endless_work("a") do
+        stopped = true
+        background.recheck
+      end
+
+      settle_beside_work(stopped: -> { stopped })
+
+      assert_equal([["a", :run]], recorded)
+    end
+
+    it "ends when the background work closes" do
+      fill_episode
+      add_endless_work("a")
+      background.start(broken: events.method(:<<).to_proc)
+      settling = Thread.new { settle }
+      next_event
+      background.close
+
+      assert_same(settling, settling.join(10))
+    end
+
+    it "cancels a review that takes too long, which starts again only when the room is quiet" do
+      fill_episode
+      impatient = build_background(conversations:, settle_seconds: 0)
+      add_endless_work("a")
+      impatient.start(broken: events.method(:<<).to_proc)
+      started = next_event
+      impatient.busy("room")
+      impatient.settle("room", stopped: -> { false })
+      impatient.close
+
+      assert_equal([["a", :run], []], [started, recorded])
     end
   end
 
