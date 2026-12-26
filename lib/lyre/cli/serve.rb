@@ -50,10 +50,15 @@ module Lyre::CLI::Serve
     name = settings.name
     journal = state.journal(name)
     Lyre::Daemon::Router.new(channel, journal, allowed: settings.allowed, clock: CLOCK, log:) do |room, broken|
+      episodes = state.episodes(
+        "#{name}:#{room}",
+        settings: agent.episodes,
+        fingerprint: agent.fingerprint,
+        clock: CLOCK
+      )
       conversation = Lyre::Conversation.new(
-        id: "#{name}:#{room}",
         agent:,
-        sessions: state.sessions,
+        episodes:,
         clock: CLOCK,
         on_turn: -> (messages, stop_reason, seconds) { turn_log.write(messages, stop_reason, seconds) }
       )

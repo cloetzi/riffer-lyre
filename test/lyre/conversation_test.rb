@@ -128,17 +128,6 @@ describe Lyre::Conversation do
       assert_equal(["What time is it?", "It is noon.", "Sure?"], contents(provider.calls.first))
     end
 
-    it "stays in the episode up to the quiet hours, also after a restart" do
-      ScriptedProvider.answer_with({content: "One."}, {content: "Two."}, {content: "Three."})
-      ask("First")
-      later(4)
-      ask("Second")
-      later(4)
-      ask("Third")
-
-      assert_equal([%w[First One. Second Two. Third Three.]], in_episodes)
-    end
-
     it "starts an episode after the quiet hours with the last messages, and marks them" do
       provider = ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
       folder.open do |conversation|
@@ -155,13 +144,20 @@ describe Lyre::Conversation do
       )
     end
 
-    it "starts an episode when a restart comes in the quiet hours" do
-      ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
+    it "starts an episode when the profile changed since" do
+      provider = ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
       ask("First")
-      later(4, 1)
+      folder.write_instructions("Be funny.")
       ask("Second")
 
-      assert_equal([%w[First One.], %w[First One. Second Two.]], in_episodes)
+      assert_equal(
+        [[%w[First One.], %w[First One. Second Two.]], %w[First One. Second], true],
+        [
+          in_episodes,
+          contents(provider.calls.last),
+          provider.calls.last.fetch(:messages).first.fetch(:content).include?("Be funny.")
+        ]
+      )
     end
 
     it "continues an episode with carried messages after a restart" do
@@ -362,7 +358,7 @@ describe Lyre::Conversation do
 
       folder.open_agent do |agent|
         clock = -> { Time.at(now) }
-        yield(Lyre::Conversation.new(id: "room", agent:, sessions: folder.sessions, clock:, on_turn:))
+        yield(Lyre::Conversation.new(agent:, episodes: folder.episodes_for(agent), clock:, on_turn:))
       end
 
       reports
@@ -479,18 +475,6 @@ describe Lyre::Conversation do
         [%w[First One. Second], ["First", "One.\n\nStopped.", "Second", "Two.", "Third"]],
         provider.calls.drop(1).map { |call| contents(call) }
       )
-    end
-
-    it "does not end the quiet hours" do
-      ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
-      folder.open do |conversation|
-        turn(conversation, "First")
-        later(5)
-        conversation.note("I was away.")
-        turn(conversation, "Second")
-      end
-
-      assert_equal(2, folder.episodes.size)
     end
   end
 

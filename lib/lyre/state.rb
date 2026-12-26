@@ -5,6 +5,11 @@ class Lyre::State
     {
       "runtime/sessions/*.jsonl" => -> (lines) { Lyre::State::Origins.add_to_session(lines) },
       "runtime/journals/*.jsonl" => -> (lines) { Lyre::State::Origins.add_to_journal(lines) }
+    },
+    {
+      "runtime/sessions/*.jsonl" => lambda { |lines|
+        lines.map { |line| line.fetch(:type) == "episode" ? {**line, fingerprint: nil} : line }
+      }
     }
   ].freeze
 
@@ -48,6 +53,10 @@ class Lyre::State
   end
 
   def channel_folder(name) = runtime_folder(name)
+
+  def episodes(conversation, settings:, fingerprint:, clock:)
+    Lyre::State::Episodes.new(conversation, sessions: @sessions, settings:, fingerprint:, clock:)
+  end
 
   def journal(channel) = Lyre::State::Journal.new(File.join(runtime_folder("journals"), "#{channel}.jsonl"))
 

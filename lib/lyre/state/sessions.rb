@@ -8,6 +8,10 @@ class Lyre::State::Sessions
     @dir = dir
   end
 
+  def start(id, entries)
+    Lyre::State::Lines.replace(path_of(id), entries.map { |entry| Lyre::State::Entries.dump(entry) })
+  end
+
   def append(id, entry)
     Lyre::State::Lines.append(
       path_of(id),
@@ -36,6 +40,14 @@ class Lyre::State::Sessions
     episodes.reject { |episode| followed.include?(episode.id) }.last
   end
 
+  def closed_episodes
+    episodes = paths.to_h { |path| [path, episode_of(path)] }.compact
+    followed = episodes.values.map(&:previous)
+    episodes
+      .select { |path, episode| followed.include?(episode.id) || entries(path).any?(Lyre::State::Closing) }
+      .values
+  end
+
   def delete(id)
     File.delete(path_of(id))
   rescue Errno::ENOENT
@@ -44,7 +56,7 @@ class Lyre::State::Sessions
 
   private
 
-  def paths = Dir.children(@dir).sort.map { |name| File.join(@dir, name) }
+  def paths = Dir.glob("*.jsonl", base: @dir).sort.map { |name| File.join(@dir, name) }
 
   def path_of(id)
     File.join(@dir, "#{id}.jsonl")

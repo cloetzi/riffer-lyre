@@ -25,8 +25,15 @@ class ConversationFolder
   end
 
   def conversation(agent, id: "room")
-    Lyre::Conversation.new(id:, agent:, sessions:, clock: -> { @now })
+    Lyre::Conversation.new(agent:, episodes: episodes_for(agent, id), clock: -> { @now })
   end
+
+  def episodes_for(agent, id = "room")
+    settings = agent.episodes
+    Lyre::State::Episodes.new(id, sessions:, settings:, fingerprint: agent.fingerprint, clock: -> { @now })
+  end
+
+  def write_instructions(text) = @profile.write("AGENTS.md", text)
 
   def open_agent(&)
     profile = Lyre::Profile.new(@profile.path)
