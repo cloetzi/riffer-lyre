@@ -17,6 +17,7 @@ module Lyre::CLI::Ask
     Lyre::Config config,
     Array[Lyre::Mcp::Server] servers,
     String profile_dir,
+    IO err,
     Hash[String, String] env
   ) { (Riffer::Rig::Runtime) -> Integer } -> Integer
 end

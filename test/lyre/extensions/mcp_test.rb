@@ -37,40 +37,98 @@ describe Lyre::Extensions::Mcp do
     registrar.tools
   end
 
+  def tool(name, description: "Runs", input_schema: {"type" => "object"})
+    MCP::Client::Tool.new(name:, description:, input_schema:)
+  end
+
+  def offer(*tools, allow: ["*"])
+    connection = Lyre::Mcp::Connection.new(url: "http://unused", timeout: 5)
+    server = Lyre::Mcp::Server.new(name: "notes", connection:, tools:, clock: -> { 0.0 })
+    extension, notices = Lyre::Extensions::Mcp.call([server], [settings("notes", allow:)])
+    [tools_of(extension).keys, notices]
+  end
+
+  def notice(name, reason) = "MCP tool #{name} of server \"notes\" was left out: #{reason}"
+
   def calls(server) = server.requests.count { |request| request.body&.fetch("method") == "tools/call" }
 
   describe ".call" do
-    it "returns a problem naming two tools of one server that would share a name" do
-      servers = connect({"notes" => run_server("say.hello", "say_hello")})
+    [nil, 5, "", " ", "caf\xE9"].each do |name|
+      it "leaves out a tool with the name #{name.inspect}, whatever the rules" do
+        notice = notice(name.to_s.inspect, "its name is not a non-empty string")
 
-      assert_equal(
-        "MCP tools \"say.hello\" of server \"notes\" and \"say_hello\" of server \"notes\" would have the same " \
-          "name, \"notes__say_hello\"",
-        Lyre::Extensions::Mcp.call(servers, [settings("notes", allow: ["say.hello"], ask: ["say_hello"])])
-      )
+        assert_equal([[], [notice]], offer(tool(name), allow: []))
+      end
     end
 
-    it "returns a line for each shared name, also between servers" do
-      servers = connect({"a" => run_server("b__c", "d.e", "d_e"), "a__b" => run_server("c")})
-      problem = Lyre::Extensions::Mcp.call(servers, [settings("a", allow: ["*"]), settings("a__b", allow: ["*"])])
+    it "cuts and escapes a name in a notice" do
+      notice = notice("\"\\e#{"a" * 63}\"", "its name with the server's is longer than 64 characters")
 
-      assert_equal(%w[a__b__c a__d_e], problem.lines.map { |line| line[/"([^"]*)"$/, 1] }.sort)
+      assert_equal([[], [notice]], offer(tool("\e#{"a" * 299}")))
+    end
+
+    it "takes a name of up to 64 characters, counted with the server's" do
+      longest = "a" * 57
+      names, notices = offer(tool(longest), tool("#{longest}a"))
+
+      assert_equal([["notes__#{longest}"], 1], [names, notices.length])
+    end
+
+    ["a string", nil, {}, {"type" => "string"}].each do |input_schema|
+      it "leaves out a tool with the input schema #{input_schema.inspect}" do
+        notice = notice("\"read\"", "its input schema is not an object with \"type\": \"object\"")
+
+        assert_equal([[], [notice]], offer(tool("read", input_schema:)))
+      end
+    end
+
+    it "takes a definition of up to 20,000 characters as JSON" do
+      rest = JSON.generate(["fits", "", {type: "object"}]).length
+      fitting = tool("fits", description: "a" * (20_000 - rest))
+      too_long = tool("long", description: "a" * (20_001 - rest))
+      notice = notice("\"long\"", "its definition is longer than 20000 characters")
+
+      assert_equal([["notes__fits"], [notice]], offer(fitting, too_long))
+    end
+
+    it "leaves out a tool whose definition is not valid UTF-8" do
+      notice = notice("\"read\"", "its definition is not valid UTF-8")
+
+      assert_equal([[], [notice]], offer(tool("read", description: "caf\xE9")))
+    end
+
+    it "leaves out every tool that shares a name, also when one of them can't be used anyway" do
+      shared = "another tool has the same name, \"notes__say_hi\""
+      schema = "its input schema is not an object with \"type\": \"object\""
+      notices = [notice("\"say.hi\"", shared), notice("\"say_hi\"", schema)]
+
+      assert_equal([["notes__read"], notices], offer(tool("say.hi"), tool("say_hi", input_schema: nil), tool("read")))
+    end
+
+    it "leaves out tools of different servers that share a name" do
+      servers = connect({"a" => run_server("b__c", "d"), "a__b" => run_server("c")})
+      extension, notices = Lyre::Extensions::Mcp.call(
+        servers,
+        [settings("a", allow: ["*"]), settings("a__b", allow: ["*"])]
+      )
+
+      assert_equal([["a__d"], 2], [tools_of(extension).keys, notices.length])
     end
 
     it "names the extension mcp" do
-      assert_equal("mcp", Lyre::Extensions::Mcp.call([], []).name)
+      assert_equal("mcp", Lyre::Extensions::Mcp.call([], []).first.name)
     end
 
     it "leaves out a hidden tool, also when its name would clash" do
       servers = connect({"notes" => run_server("say.hello", "say_hello", "delete")})
-      extension = Lyre::Extensions::Mcp.call(servers, [settings("notes", allow: ["say.hello"])])
+      extension, notices = Lyre::Extensions::Mcp.call(servers, [settings("notes", allow: ["say.hello"])])
 
-      assert_equal(["notes__say_hello"], tools_of(extension).keys)
+      assert_equal([["notes__say_hello"], []], [tools_of(extension).keys, notices])
     end
 
     it "answers a call to a tool that asks with an error, without calling the server" do
       server = run_server("delete")
-      extension = Lyre::Extensions::Mcp.call(connect({"notes" => server}), [settings("notes", ask: ["delete"])])
+      extension, = Lyre::Extensions::Mcp.call(connect({"notes" => server}), [settings("notes", ask: ["delete"])])
       response = tools_of(extension)
         .fetch("notes__delete")
         .new
@@ -84,7 +142,7 @@ describe Lyre::Extensions::Mcp do
 
     it "calls an allowed tool on its own server" do
       servers = {"notes" => run_server("read"), "calendar" => run_server("read")}
-      extension = Lyre::Extensions::Mcp.call(
+      extension, = Lyre::Extensions::Mcp.call(
         connect(servers),
         servers.keys.map { |name|
           settings(name, allow: ["read"])
@@ -101,7 +159,7 @@ describe Lyre::Extensions::Mcp do
     it "applies the time and size limits of the tool's own server" do
       servers = connect({"notes" => run_server("read"), "calendar" => run_server("read")})
       limits = [settings("calendar", allow: ["read"], timeout: 2, max_result: 4), settings("notes", allow: ["read"])]
-      tool = tools_of(Lyre::Extensions::Mcp.call(servers, limits)).fetch("calendar__read")
+      tool = tools_of(Lyre::Extensions::Mcp.call(servers, limits).first).fetch("calendar__read")
       response = tool.new.call_with_validation(context: Riffer::Agent::Context.new)
 
       assert_equal([2.0, "read\n[Cut 4 of 8 characters]"], [tool.timeout, response.content])

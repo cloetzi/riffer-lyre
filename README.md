@@ -45,7 +45,7 @@ Header values print as written in the file. For each `auth` entry the line names
 lyre ask profiles/example "What is on my calendar tomorrow?"
 ```
 
-This connects to the profile's MCP servers, asks the model, prints the answer as it arrives and exits. Nothing is saved. The answer goes to the standard output. Everything else goes to the error output: the settings' fingerprint, a line for each MCP server that could not be reached, and problems. The answer then does without the missing servers' tools.
+This connects to the profile's MCP servers, asks the model, prints the answer as it arrives and exits. Nothing is saved. The answer goes to the standard output. Everything else goes to the error output: the settings' fingerprint, a line for each MCP server that could not be reached, a line for each MCP tool that can't be used, and problems. The answer then does without those tools.
 
 Lyre refuses a profile it could write to, because it could then change its own settings. Mount the profile and `_shared` read-only, or pass `--dev` to skip this check while you work on a profile:
 

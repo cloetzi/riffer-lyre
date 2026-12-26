@@ -2,9 +2,9 @@ class Lyre::Mcp::Connection
   type json = Hash[String, json] | Array[json] | String | Integer | Float | bool | nil
 
   interface _ToolDefinition
-    def name: () -> String
-    def description: () -> String?
-    def input_schema: () -> Hash[String, json]
+    def name: () -> json
+    def description: () -> json
+    def input_schema: () -> json
   end
 
   interface _Cancellation

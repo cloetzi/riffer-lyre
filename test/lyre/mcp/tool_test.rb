@@ -23,16 +23,22 @@ describe Lyre::Mcp::Tool do
     connection = Lyre::Mcp::Connection.new(url: server.url, timeout: 5)
     connection.connect
     definition = connection.tools.find { |tool| tool.name == name }
-    yield(Lyre::Mcp::Tool.build("my server", connection, definition, timeout:, max_result:))
+    yield(Lyre::Mcp::Tool.build("test__tool", name, connection, definition, timeout:, max_result:))
   ensure
     events.close
     connection&.close
     server.stop
   end
 
+  describe ".identifier" do
+    it "joins the names of the server and the tool, with other characters replaced" do
+      assert_equal("my_server__say_hello", Lyre::Mcp::Tool.identifier("my server", "say.hello"))
+    end
+  end
+
   describe ".build" do
-    it "names the tool after its server, with other characters replaced" do
-      with_tool("say.hello") { |tool| assert_equal("my_server__say_hello", tool.identifier) }
+    it "gives the tool its identifier" do
+      with_tool("say.hello") { |tool| assert_equal("test__tool", tool.identifier) }
     end
 
     it "takes the description and the input schema from the server" do

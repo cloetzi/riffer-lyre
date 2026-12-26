@@ -9,7 +9,7 @@ module Lyre::CLI::Ask
     config = Lyre::Config.load(profile_dir, env:)
     err.puts("fingerprint #{config.fingerprint}")
     with_servers(config, err) do |servers|
-      with_runtime(config, servers, profile_dir, env) { |runtime|
+      with_runtime(config, servers, profile_dir, err, env) { |runtime|
         Lyre::CLI::Answer.call(runtime, question, out:, err:)
       }
     end
@@ -44,10 +44,9 @@ module Lyre::CLI::Ask
     end
   end
 
-  def with_runtime(config, servers, profile_dir, env)
-    mcp = Lyre::Extensions::Mcp.call(servers, config.servers)
-    raise Lyre::Runtime::Invalid, mcp if mcp.is_a?(String)
-
+  def with_runtime(config, servers, profile_dir, err, env)
+    mcp, notices = Lyre::Extensions::Mcp.call(servers, config.servers)
+    err.puts(notices)
     extensions = [Lyre::Extensions::Persona.call(profile_dir), Lyre::Extensions::Skills.call(profile_dir), mcp]
     runtime = Lyre::Runtime.build(config, profile_dir:, extensions:, host: Riffer::Rig::Hosts::Null.new, env:)
     begin

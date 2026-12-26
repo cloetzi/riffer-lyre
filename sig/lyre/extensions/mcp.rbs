@@ -1,11 +1,17 @@
 module Lyre::Extensions::Mcp
-  type offered_tool = [String, singleton(Riffer::Tool)]
+  type offered_tool = [String, String?, singleton(Riffer::Tool)?, String?]
 
-  def self.call: (Array[Lyre::Mcp::Server] servers, Array[Lyre::Config::Server] settings) -> (Riffer::Rig::Extension | String)
+  MAX_IDENTIFIER_LENGTH: Integer
+
+  MAX_DEFINITION_LENGTH: Integer
+
+  MAX_PRINTED_NAME_LENGTH: Integer
+
+  def self.call: (Array[Lyre::Mcp::Server] servers, Array[Lyre::Config::Server] settings) -> [Riffer::Rig::Extension, Array[String]]
 
   def self.offered_tools: (Lyre::Mcp::Server server, Lyre::Config::Server settings) -> Array[offered_tool]
 
   def self.caller_for: (Lyre::Mcp::Server server, String tool_name, Lyre::Config::Server settings) -> Lyre::Mcp::Tool::_ToolCaller?
 
-  def self.clashes: (Array[offered_tool] tools) -> Array[String]
+  def self.definition_fault: (String identifier, Lyre::Mcp::Connection::_ToolDefinition definition) -> String?
 end
