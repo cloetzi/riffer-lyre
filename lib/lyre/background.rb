@@ -7,15 +7,19 @@ class Lyre::Background
   PAUSES = [60, 10 * 60, 60 * 60].freeze
   LONGEST_WAIT = 60.0
   CLOSE_SECONDS = 5
+  SETTLE_SECONDS = 60
 
-  def initialize(conversations, sources, clock:, log:)
+  def initialize(conversations, sources, clock:, log:, settle_seconds: SETTLE_SECONDS)
     @conversations = conversations
     @sources = sources
     @clock = clock
     @log = log
+    @settle_seconds = settle_seconds
     @mutex = Mutex.new
     @changed = ConditionVariable.new
+    @settled = ConditionVariable.new
     @busy = []
+    @started_at = 0.0
     @failures = {}
     @closing = false
     @cancelled = false
@@ -29,9 +33,29 @@ class Lyre::Background
   def busy(conversation)
     @mutex.synchronize do
       @busy |= [conversation]
-      cancel
+      cancel unless awaited_runs?(conversation)
+      @settled.broadcast
     end
   end
+
+  def settle(conversation, stopped:)
+    @mutex.synchronize do
+      began = seconds_now
+      @settling = conversation if @busy == [conversation]
+      @changed.signal
+      while unsettled?(conversation) && !stopped.call
+        seconds = (awaited_runs?(conversation) ? @started_at : began) + @settle_seconds - seconds_now
+        break unless seconds.positive?
+
+        @settled.wait(@mutex, seconds)
+      end
+
+      cancel if awaited_runs?(conversation)
+      @settling = nil if @settling == conversation
+    end
+  end
+
+  def recheck = @mutex.synchronize { @settled.broadcast }
 
   def idle(conversation)
     @mutex.synchronize do
@@ -43,7 +67,7 @@ class Lyre::Background
   def make_way_for(source)
     @mutex.synchronize do
       running = @running
-      cancel if running && running.source != source && source.due(@clock.call).any?
+      cancel if @busy.empty? && running && running.source != source && source.due(@clock.call).any?
       @changed.signal
     end
   end
@@ -53,6 +77,7 @@ class Lyre::Background
       @closing = true
       cancel
       @changed.signal
+      @settled.broadcast
     end
 
     worker = @worker
@@ -66,10 +91,10 @@ class Lyre::Background
   end
 
   def seconds_to_wait
+    return 0.0 if startable.any?
     return if @busy.any?
 
-    ready, paused = due
-    return 0.0 if ready.any?
+    _, paused = due
 
     times = [
       @conversations.next_quiet_at,
@@ -95,20 +120,46 @@ class Lyre::Background
 
   def take
     @mutex.synchronize do
-      return if @closing || @busy.any?
+      return if @closing
 
-      @conversations.close_quiet
+      @conversations.close_quiet if @busy.empty?
       @cancelled = false
-      @running = due.first.first
+      @started_at = seconds_now
+      @running = startable.first
       @running&.work
     end
   end
 
+  def startable
+    ready, = due
+    return ready if @busy.empty?
+
+    conversation = @settling
+    return [] unless conversation && @busy == [conversation]
+
+    ready.select { |waiting| awaited_by?(conversation, waiting.work) }
+  end
+
+  def unsettled?(conversation)
+    return false if @closing || @settling != conversation || @busy != [conversation]
+
+    awaited_runs?(conversation) || startable.any?
+  end
+
+  def awaited_runs?(conversation)
+    running = @running
+    running ? awaited_by?(conversation, running.work) : false
+  end
+
+  def awaited_by?(conversation, work) = work.id == @conversations.awaited(conversation)&.id
+
+  def seconds_now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
   def due
-    now = @clock.call
-    @sources.flat_map { |source| source.due(now).map { |work| Due.new(source:, work:) } }.partition do |waiting|
+    time = @clock.call
+    @sources.flat_map { |source| source.due(time).map { |work| Due.new(source:, work:) } }.partition do |waiting|
       failure = @failures[waiting.work.id]
-      failure.nil? || now >= failure.again_at
+      failure.nil? || time >= failure.again_at
     end
   end
 
@@ -118,7 +169,10 @@ class Lyre::Background
   rescue StandardError => e
     note_failure(work, e) unless @cancelled
   ensure
-    @mutex.synchronize { @running = nil }
+    @mutex.synchronize do
+      @running = nil
+      @settled.broadcast
+    end
   end
 
   def note_failure(work, error)

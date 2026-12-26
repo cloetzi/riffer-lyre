@@ -6,6 +6,20 @@ module Lyre::Notes
   MAX_DAYS = 7
   SECONDS_PER_DAY = 86_400
 
+  def current(started, previous:, sessions:, learned:, now:)
+    late(previous, sessions:, learned:) || started || before(previous, sessions:, learned:, now:)
+  end
+
+  def late(episode, sessions:, learned:)
+    note = note_of(episode, learned) if episode
+    return unless episode && note
+
+    entries = sessions.read(episode)
+    return if entries.none? { |entry| entry.is_a?(Lyre::State::Closing) && entry.reason == "full" }
+
+    show(note, Lyre::State::Transcript.last_at(entries))
+  end
+
   def before(episode, sessions:, learned:, now:)
     id = episode
     while id
@@ -15,7 +29,7 @@ module Lyre::Notes
       ended = Lyre::State::Transcript.last_at(entries)
       return if now - ended > MAX_DAYS * SECONDS_PER_DAY
 
-      note = learned.entries(Lyre::State::Learned.note(id)).first
+      note = note_of(id, learned)
       return show(note, ended) if note
 
       id = entries
@@ -25,6 +39,8 @@ module Lyre::Notes
   end
 
   private
+
+  def note_of(episode, learned) = learned.entries(Lyre::State::Learned.note(episode)).first
 
   def show(note, ended)
     "# Your note on the last conversation here, which ended on #{ended.localtime.strftime("%Y-%m-%d")}\n\n" \

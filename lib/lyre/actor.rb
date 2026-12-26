@@ -115,6 +115,7 @@ class Lyre::Actor
   def cancel_turn
     @stopped = true
     @conversation.cancel
+    @background.recheck
   end
 
   def work
@@ -174,8 +175,10 @@ class Lyre::Actor
     # @type var stop_reason: Symbol?
     stop_reason = nil
     error = failure_of {
+      stopped = -> { @stopped }
       output.during_turn(prompts) do
-        stop_reason = @conversation.turn(prompts, output, again: !failed.nil?, stopped: -> { @stopped }, joining:)
+        @background.settle(@conversation.id, stopped:)
+        stop_reason = @conversation.turn(prompts, output, again: !failed.nil?, stopped:, joining:)
       end
     }
     if error

@@ -19,6 +19,8 @@ class Lyre::State::Conversations
 
   def unreviewed: () -> Array[Lyre::State::Episode]
 
+  def awaited: (String id) -> Lyre::State::Episode?
+
   def close_quiet: () -> void
 
   def next_quiet_at: () -> Time?

@@ -21,6 +21,62 @@ describe Lyre::Notes do
 
   def before(id) = Lyre::Notes.before(id, sessions:, learned: folder.learned, now:)
 
+  def close(id, reason)
+    recorded_at = Lyre::State::Transcript.timestamp(now)
+    sessions.append(id, Lyre::State::Closing.new(reason:, recorded_at:))
+  end
+
+  describe ".current" do
+    def current(started, previous)
+      Lyre::Notes.current(started, previous:, sessions:, learned: folder.learned, now:).lines.last
+    end
+
+    before { episode("a", days_ago: 1, note: "About tea.") }
+
+    it "is the note of a full episode, also when the prompt started with an older one" do
+      close("a", "full")
+
+      assert_equal("> About tea.", current("Older", "a"))
+    end
+
+    it "is what the prompt started with when the episode before was not full" do
+      assert_equal("Older", current("Older", "a"))
+    end
+
+    it "is the last note when the prompt has yet to start" do
+      assert_equal("> About tea.", current(nil, "a"))
+    end
+  end
+
+  describe ".late" do
+    def late(id) = Lyre::Notes.late(id, sessions:, learned: folder.learned)
+
+    it "is nothing before the first episode" do
+      assert_nil(late(nil))
+    end
+
+    it "is nothing without a note" do
+      episode("a", days_ago: 1)
+      close("a", "full")
+
+      assert_nil(late("a"))
+    end
+
+    it "is nothing when the episode was not closed as full" do
+      episode("a", days_ago: 1, note: "About tea.")
+      close("a", "quiet")
+
+      assert_nil(late("a"))
+    end
+
+    it "is the same text that an episode starts with" do
+      episode("a", days_ago: 1, note: "About tea.")
+      close("a", "full")
+
+      assert_equal(before("a"), late("a"))
+    end
+  end
+
   describe ".before" do
     it "is nothing before the first episode" do
       assert_nil(before(nil))

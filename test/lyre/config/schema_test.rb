@@ -208,6 +208,13 @@ describe Lyre::Config::Schema do
       end
     end
 
+    it "reports an episodes.max_tokens that is not a positive integer" do
+      assert_equal(
+        ["#{path}: \"episodes.max_tokens\" must be a positive integer"],
+        check({"model" => "mock/model", "episodes" => {"max_tokens" => 0}}, sources_for("model", "episodes.max_tokens"))
+      )
+    end
+
     it "reports a provider without a url" do
       assert_equal(["missing key \"providers.local.url\""], check_provider({"key" => ["LOCAL_KEY"]}, "key"))
     end
@@ -513,7 +520,7 @@ describe Lyre::Config::Schema do
         "models" => {"review" => {"model" => "mock/big", "reasoning" => "max"}},
         "timezone" => "America/New_York",
         "max_steps" => 20,
-        "episodes" => {"idle_hours" => 0.5, "carry_messages" => 0},
+        "episodes" => {"idle_hours" => 0.5, "carry_messages" => 0, "max_tokens" => 9000},
         "learning" => {"memory" => "off"},
         "memory" => {"max_chars" => 2000},
         "backup" => {"key" => %w[BACKUP_KEY]},
@@ -543,6 +550,7 @@ describe Lyre::Config::Schema do
         "max_steps",
         "episodes.idle_hours",
         "episodes.carry_messages",
+        "episodes.max_tokens",
         "learning.memory",
         "memory.max_chars",
         "backup.key",

@@ -217,17 +217,20 @@ On the day the clocks go forward, a run in the hour that is left out doesn't tak
 
 ### Decide when a chat starts afresh
 
-`episodes` says when a long chat starts afresh behind the scenes, so that the model never gets all of it: after `idle_hours` without a message from you (4 unless set), when it no longer fits the model, or when the profile changed since the last start. The model then sees the last `carry_messages` messages (6 unless set) of what was said before. Every message stays saved. `lyre ask` doesn't use this setting, because it saves nothing.
+`episodes` says when a long chat starts afresh behind the scenes, so that the model never gets all of it:
+after `idle_hours` without a message from you (4 unless set), when the model's input got longer than `max_tokens` (24,000 unless set), or when the profile changed since the last start. The model then sees the last `carry_messages` messages (6 unless set) of what was said before, and [its own note](#what-lyre-remembers) on the rest. Every message stays saved. `lyre ask` doesn't use this setting, because it saves nothing.
 
 ```json
-"episodes": { "idle_hours": 4, "carry_messages": 6 }
+"episodes": { "idle_hours": 4, "carry_messages": 6, "max_tokens": 24000 }
 ```
+
+Set `max_tokens` well below the context size that your model runs with, because the next message and its tool results come on top. It counts everything that the model gets, so it has to be well above what the persona, the memory and the descriptions of the tools need by themselves: otherwise the chat starts afresh after every second message. Lyre takes the number from the provider, and counts a token for every four characters when the provider reports none. If a request is still too long for the model, Lyre starts afresh at once, repeats the message and says so.
 
 ### What Lyre remembers
 
 In `lyre chat` and `lyre serve`, the model can keep a lasting fact for every later conversation, such as "I'm vegetarian, by the way". Lyre tells you about each change in one line of its own, `Noted: …` or `Removed: …`, and the model can't leave that out. A change needs a quote from the same chat, and Lyre checks that you said it there. The model's own words, a web page or another tool result can't be quoted, so a text that somebody planted in a result can't get in either, not even when the model repeats it.
 
-Lyre also learns without being asked. When a chat has been quiet for `episodes.idle_hours`, or started afresh for another reason, the model reads it once more while nobody is waiting for an answer. It keeps lasting facts, with the same check of quotes, and a note of at most 1,500 characters on what the chat was about, what was decided and what is still open. It sees which tools ran, with what arguments, but not what they returned. Lyre never writes to you because of this: you see the `Noted: …` lines before the answer to your next message. A chat in which you wrote only one message is left out. When you write in the meantime, your message goes first, and Lyre starts over later. A review that fails is tried three more times and then given up, and the log has the kind of error.
+Lyre also learns without being asked. When a chat has been quiet for `episodes.idle_hours`, or started afresh for another reason, the model reads it once more while nobody is waiting for an answer. It keeps lasting facts, with the same check of quotes, and a note of at most 1,500 characters on what the chat was about, what was decided and what is still open. It sees which tools ran, with what arguments, but not what they returned. Lyre never writes to you because of this: you see the `Noted: …` lines before the answer to your next message. A chat in which you wrote only one message is left out. When you write in the meantime, your message goes first, and Lyre starts over later. Only after a chat reached `episodes.max_tokens` does your next message there wait for the note, for up to a minute after the model began it and not while another room is busy. When the note takes longer, the model gets it with a later message. A review that fails is tried three more times and then given up, and the log has the kind of error.
 
 The facts are in the state folder, one paragraph each, in `learned/memory/USER.md` (about you) and `learned/memory/MEMORY.md` (the rest). You can edit both by hand. The notes are in `learned/episodes`. A new episode starts with the last note of its room, up to seven days old, so the model knows what was open. Disable the `note` extension to start without it. All rooms share them, and the model gets them at the start of an episode. [`lyre learned`](#see-what-lyre-learned) shows them and every change, and takes a change back.
 

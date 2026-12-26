@@ -29,30 +29,40 @@ class Lyre::Background
   PAUSES: Array[Integer]
   LONGEST_WAIT: Float
   CLOSE_SECONDS: Integer
+  SETTLE_SECONDS: Integer
 
   @conversations: Lyre::State::Conversations
   @sources: Array[_Source]
   @clock: ^() -> Time
   @log: ^(String) -> void
+  @settle_seconds: Integer | Float
   @mutex: Thread::Mutex
   @changed: Thread::ConditionVariable
+  @settled: Thread::ConditionVariable
   @busy: Array[String]
   @failures: Hash[String, Failure]
   @closing: bool
   @cancelled: bool
   @running: Due?
+  @started_at: Float
+  @settling: String?
   @worker: Thread?
 
   def initialize: (
     Lyre::State::Conversations conversations,
     Array[_Source] sources,
     clock: ^() -> Time,
-    log: ^(String) -> void
+    log: ^(String) -> void,
+    ?settle_seconds: Integer | Float
   ) -> void
 
   def start: (broken: ^(String problem) -> void) -> void
 
   def busy: (String conversation) -> void
+
+  def settle: (String conversation, stopped: ^() -> bool) -> void
+
+  def recheck: () -> void
 
   def idle: (String conversation) -> void
 
@@ -71,6 +81,16 @@ class Lyre::Background
   def cancel: () -> void
 
   def take: () -> _Work?
+
+  def startable: () -> Array[Due]
+
+  def unsettled?: (String conversation) -> bool
+
+  def awaited_runs?: (String conversation) -> bool
+
+  def awaited_by?: (String conversation, _Work work) -> bool
+
+  def seconds_now: () -> Float
 
   def due: () -> [Array[Due], Array[Due]]
 

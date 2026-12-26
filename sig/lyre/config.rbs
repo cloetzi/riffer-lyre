@@ -40,8 +40,9 @@ class Lyre::Config
   class Episodes < Data
     attr_reader idle_hours: Integer | Float
     attr_reader carry_messages: Integer
+    attr_reader max_tokens: Integer
 
-    def self.new: (idle_hours: Integer | Float, carry_messages: Integer) -> instance
+    def self.new: (idle_hours: Integer | Float, carry_messages: Integer, max_tokens: Integer) -> instance
   end
 
   class Provider < Data
@@ -95,6 +96,7 @@ class Lyre::Config
   DEFAULT_MAX_STEPS: Integer
   DEFAULT_IDLE_HOURS: Integer
   DEFAULT_CARRY_MESSAGES: Integer
+  DEFAULT_MAX_TOKENS: Integer
   DEFAULT_TIMEOUT: Integer
   DEFAULT_MAX_RESULT: Integer
 

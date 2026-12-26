@@ -8,7 +8,7 @@ module Lyre::Extensions::Note
   def self.call(episode)
     Riffer::Rig.extension("note") do |rig|
       rig.prompt(:note) do |runtime|
-        Lyre::Extensions::StartedPrompt.section(:note, runtime.agent.session.messages) || episode.note
+        episode.note.call(Lyre::Extensions::StartedPrompt.section(:note, runtime.agent.session.messages))
       end
     end
   end

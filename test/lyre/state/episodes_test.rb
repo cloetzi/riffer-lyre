@@ -22,7 +22,7 @@ describe Lyre::State::Episodes do
   end
 
   def opened(fingerprint: "one", carry_messages: 6)
-    settings = Lyre::Config::Episodes.new(idle_hours: 4, carry_messages:)
+    settings = Lyre::Config::Episodes.new(idle_hours: 4, carry_messages:, max_tokens: 24_000)
     Lyre::State::Episodes.new(
       "room",
       sessions:,
@@ -55,6 +55,41 @@ describe Lyre::State::Episodes do
 
   it "has no episode at first" do
     assert_equal([false, nil, nil, []], [episodes.open?, episodes.id, episodes.over, episodes.entries])
+  end
+
+  describe "#previous" do
+    it "is the episode before the open one" do
+      first = start
+      episodes.close("quiet")
+      closed = episodes.previous
+      start
+
+      assert_equal([first, first], [closed, episodes.previous])
+    end
+  end
+
+  describe "#awaited" do
+    it "is nothing for an episode that was closed for another reason" do
+      start
+      episodes.close("quiet")
+
+      assert_nil(episodes.awaited)
+    end
+
+    it "is the episode that was full, until the next one starts, also after a restart" do
+      first = start
+      episodes.close("full")
+      awaited = [episodes, opened].map { |each| each.awaited.id }
+      start
+
+      assert_equal([[first, first], nil], [awaited, episodes.awaited])
+    end
+  end
+
+  describe "#full?" do
+    it "is so only above the limit of the profile" do
+      assert_equal([false, true], [24_000, 24_001].map { |tokens| episodes.full?(tokens) })
+    end
   end
 
   describe "#over" do

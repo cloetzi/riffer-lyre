@@ -7,6 +7,8 @@ require "support/time_stamps"
 require "tmpdir"
 
 class ConversationFolder
+  SETTINGS = Lyre::Config::Episodes.new(idle_hours: 4, carry_messages: 6, max_tokens: 24_000)
+
   attr_reader :sessions, :learned
   attr_accessor :now
 
@@ -35,7 +37,10 @@ class ConversationFolder
     conversations(agent.episodes, agent.fingerprint).episodes(id)
   end
 
-  def conversations(settings = Lyre::Config::Episodes.new(idle_hours: 4, carry_messages: 6), fingerprint = "")
+  def conversations(
+    settings = Lyre::Config::Episodes.new(idle_hours: 4, carry_messages: 6, max_tokens: 24_000),
+    fingerprint = ""
+  )
     Lyre::State::Conversations.new(sessions, settings:, fingerprint:, clock: -> { @now })
   end
 

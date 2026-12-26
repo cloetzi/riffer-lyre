@@ -30,7 +30,9 @@ class Lyre::Conversation
     reported do
       end_episode
       @output = NotedOutput.new(output) { |line| note(line) }
-      answer(again ? repeated(prompts) : prompts, @output)
+      stop_reason = answer(again ? repeated(prompts) : prompts, @output)
+      end_full_episode
+      stop_reason
     end
   end
 
@@ -85,7 +87,14 @@ class Lyre::Conversation
     close unless @episodes.open?
   end
 
-  def close_episode(reason, carry)
+  def end_full_episode
+    runtime = @runtime
+    return unless runtime && @episodes.full?(Lyre::ContextSize.tokens(runtime.agent.session.messages))
+
+    close_episode("full") if Lyre::Review.enough?(Lyre::Review::Text.messages(@episodes.entries))
+  end
+
+  def close_episode(reason, carry = nil)
     close
     @episodes.close(reason, carry:)
   end
@@ -181,26 +190,26 @@ class Lyre::Conversation
 
   def start_episode(mcp)
     carried = @episodes.carried
-    note = Lyre::Notes.before(@episodes.id, sessions: @episodes.sessions, learned: @learned, now: @clock.call)
-    runtime = runtime_from(SecureRandom.uuid_v7, carried, mcp, note:)
+    runtime = runtime_from(SecureRandom.uuid_v7, carried, mcp)
     @episodes.start(runtime, carried)
     runtime
   end
 
-  def runtime_from(episode, entries, mcp, note: nil)
+  def runtime_from(episode, entries, mcp)
     snapshot = Lyre::State::Transcript.snapshot(episode, entries)
     @agent.build_runtime(
       host: Riffer::Rig::Hosts::Null.new,
       mcp:,
-      episode: offered(episode.to_s, note:),
+      episode: offered(episode.to_s),
       also: @joins,
       snapshot:
     )
   end
 
-  def offered(id, note: nil)
+  def offered(id)
     source = -> { @prompts.fetch(-1).source }
     tell = -> (line) { @output.notice(line) }
+    note = -> (started) { note_for(started) }
     Lyre::Extensions::Episode.new(
       id:,
       sessions: @episodes.sessions,
@@ -209,5 +218,10 @@ class Lyre::Conversation
       source:,
       tell:
     )
+  end
+
+  def note_for(started)
+    sessions = @episodes.sessions
+    Lyre::Notes.current(started, previous: @episodes.previous, sessions:, learned: @learned, now: @clock.call)
   end
 end

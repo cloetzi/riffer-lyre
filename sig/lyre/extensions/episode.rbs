@@ -12,7 +12,7 @@ class Lyre::Extensions::Episode < Data
   attr_reader id: String
   attr_reader sessions: Lyre::State::Sessions
   attr_reader learned: _Learned
-  attr_reader note: String?
+  attr_reader note: ^(String? started) -> String?
   attr_reader source: ^() -> String
   attr_reader tell: ^(String line) -> void
 
@@ -20,7 +20,7 @@ class Lyre::Extensions::Episode < Data
     id: String,
     sessions: Lyre::State::Sessions,
     learned: _Learned,
-    note: String?,
+    note: ^(String? started) -> String?,
     source: ^() -> String,
     tell: ^(String line) -> void
   ) -> instance

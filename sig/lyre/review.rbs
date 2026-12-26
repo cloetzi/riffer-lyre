@@ -16,6 +16,8 @@ class Lyre::Review
   @cancelled: bool
   @runtime: Riffer::Rig::Runtime?
 
+  def self.enough?: (Array[Hash[Symbol, untyped]] messages) -> bool
+
   def initialize: (
     Lyre::State::Episode episode,
     conversations: Lyre::State::Conversations,
