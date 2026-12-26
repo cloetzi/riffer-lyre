@@ -1,0 +1,63 @@
+class Lyre::Actor
+  class Dropped < Data
+    attr_reader reason: String
+    attr_reader lost: Integer
+
+    def self.new: (reason: String, lost: Integer) -> instance
+  end
+
+  STOP: Regexp
+  RETRY: Regexp
+  IDLE_SECONDS: Integer
+  CLOSE_SECONDS: Integer
+
+  @conversation: Lyre::Conversation
+  @output: Lyre::Turn::_Output
+  @log: ^(String) -> void
+  @idle_seconds: Integer | Float
+  @close_seconds: Integer | Float
+  @mutex: Thread::Mutex
+  @arrived: Thread::ConditionVariable
+  @waiting: Array[String | Dropped]
+  @running: bool
+  @stopped: bool
+  @closing: bool
+  @failed: String?
+  @worker: Thread
+
+  def initialize: (
+    Lyre::Conversation conversation,
+    output: Lyre::Turn::_Output,
+    log: ^(String) -> void,
+    ?idle_seconds: Integer | Float,
+    ?close_seconds: Integer | Float
+  ) -> void
+
+  def post: (String text) -> void
+
+  def close: () -> void
+
+  private
+
+  def stop: () -> void
+
+  def dropped: (String reason) -> Dropped
+
+  def cancel_turn: () -> void
+
+  def work: () -> void
+
+  def take: () -> (String | Dropped | nil)
+
+  def wait_for_entry: () -> void
+
+  def answer: (String text) -> void
+
+  def recover: (StandardError error, String message) -> void
+
+  def tell_dropped: (Dropped dropped) -> void
+
+  def tell: (String line) -> void
+
+  def failure_of: () { () -> void } -> StandardError?
+end

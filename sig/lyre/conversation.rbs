@@ -1,0 +1,24 @@
+class Lyre::Conversation
+  @id: String
+  @agent: Lyre::Agent
+  @sessions: Lyre::State::Sessions
+  @clock: ^() -> Time
+  @stopped: ^() -> bool
+  @runtime: Riffer::Rig::Runtime?
+
+  attr_reader id: String
+
+  def initialize: (id: String, agent: Lyre::Agent, sessions: Lyre::State::Sessions, clock: ^() -> Time) -> void
+
+  def turn: (String text, Lyre::Turn::_Output output, stopped: ^() -> bool) -> Symbol?
+
+  def cancel: () -> void
+
+  def open?: () -> bool
+
+  def close: () -> void
+
+  private
+
+  def build_runtime: () -> Riffer::Rig::Runtime
+end

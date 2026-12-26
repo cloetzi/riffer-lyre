@@ -1,0 +1,13 @@
+class Lyre::CLI::Terminal
+  @out: IO
+  @err: IO
+  @line_open: bool
+
+  def initialize: (out: IO, err: IO) -> void
+
+  def text: (String piece) -> void
+
+  def end_text: () -> void
+
+  def notice: (String line) -> void
+end

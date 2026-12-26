@@ -10,8 +10,4 @@ module Lyre::CLI::Answer
   private
 
   def cancel_on_interrupt: (Riffer::Rig::Runtime runtime) { () -> Symbol? } -> Symbol?
-
-  def print_turn: (Riffer::Rig::Runtime runtime, String question, IO out, IO err) -> Symbol?
-
-  def end_line: (String text, IO out) -> void
 end
