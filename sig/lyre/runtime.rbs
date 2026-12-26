@@ -11,7 +11,8 @@ module Lyre::Runtime
     profile_dir: String,
     extensions: Array[Riffer::Rig::Extension],
     host: Riffer::Rig::Hosts::_Host,
-    env: Hash[String, String]
+    env: Hash[String, String],
+    ?snapshot: Hash[Symbol, untyped]?
   ) -> Riffer::Rig::Runtime
 
   def self.endpoint_problems: (Hash[String, String] env) -> Array[String]

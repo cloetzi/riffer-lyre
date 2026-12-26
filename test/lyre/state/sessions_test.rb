@@ -1,0 +1,128 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "fileutils"
+require "support/session_header"
+require "tmpdir"
+
+describe Lyre::State::Sessions do
+  let(:dir) { Dir.mktmpdir }
+  let(:sessions) { Lyre::State::Sessions.new(dir) }
+  let(:path) { File.join(dir, "a.jsonl") }
+
+  after { FileUtils.remove_entry(dir) }
+
+  def said(content) = Riffer::Rig::Stores::MessageEntry.new(message: {role: "user", content:}, recorded_at: nil)
+
+  def save(*contents)
+    sessions.append("a", SessionHeader.build)
+    contents.each { |content| sessions.append("a", said(content)) }
+  end
+
+  def saved_messages = sessions.read("a").drop(1).map { |entry| entry.message.fetch(:content) }
+
+  describe "#append" do
+    it "refuses text that is not UTF-8" do
+      assert_raises_with_message(
+        Lyre::State::Sessions::Unwritable,
+        "session a: a message has text that is not valid UTF-8"
+      ) { sessions.append("a", said("secret \xFF")) }
+    end
+
+    it "does not show the refused text in the full error" do
+      shown = begin
+        sessions.append("a", said("secret \xFF"))
+      rescue Lyre::State::Sessions::Unwritable => e
+        e.full_message
+      end
+
+      refute_includes(shown, "secret")
+    end
+
+    it "refuses a message for a session without a header" do
+      assert_raises(Errno::ENOENT) { sessions.append("a", said("Hello")) }
+    end
+
+    it "creates a file that only its own user can read, whatever the umask" do
+      before = File.umask(0)
+      begin
+        save
+      ensure
+        File.umask(before)
+      end
+
+      assert_equal(0o600, File.stat(path).mode & 0o777)
+    end
+
+    it "closes an existing file to other users" do
+      save
+      File.chmod(0o644, path)
+      sessions.append("a", said("Hello"))
+
+      assert_equal(0o600, File.stat(path).mode & 0o777)
+    end
+
+    it "loses only the entry that a crash cut off" do
+      save("one", "två")
+      File.truncate(path, File.binread(path).index("\xA5".b))
+      sessions.append("a", said("three"))
+
+      assert_equal(%w[one three], saved_messages)
+    end
+  end
+
+  describe "#read" do
+    it "returns nothing for an unknown session" do
+      assert_empty(sessions.read("a"))
+    end
+
+    it "returns the entries in the order they were added" do
+      save("one\ntwo", "tre är")
+
+      assert_equal(["one\ntwo", "tre är"], saved_messages)
+    end
+  end
+
+  describe "#list" do
+    it "leaves out a session whose header a crash cut off" do
+      File.write(path, "{\"type\":\"header\",\"id\"")
+
+      assert_empty(sessions.list)
+    end
+
+    it "finds a header that was saved again after a crash cut it off" do
+      File.write(path, "{\"type\":\"header\",\"id\"")
+      save
+
+      assert_equal(["a"], sessions.list.map(&:id))
+    end
+
+    it "says when a session last changed" do
+      save
+      changed = Time.utc(2026, 1, 2)
+      File.utime(changed, changed, path)
+
+      assert_equal([changed], sessions.list.map(&:updated))
+    end
+
+    it "returns the sessions of one folder when asked for it" do
+      save
+      sessions.append("b", SessionHeader.build(id: "b", cwd: "/other"))
+
+      assert_equal(["b"], sessions.list(cwd: "/other").map(&:id))
+    end
+  end
+
+  describe "#delete" do
+    it "removes the session" do
+      save
+      sessions.delete("a")
+
+      assert_empty(sessions.list)
+    end
+
+    it "ignores an unknown session" do
+      assert_nil(sessions.delete("a"))
+    end
+  end
+end

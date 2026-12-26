@@ -1,0 +1,18 @@
+module Lyre::State::Transcript
+  extend ::Lyre::State::Transcript
+end
+
+module Lyre::State::Transcript
+  FORMAT_VERSION: Integer
+  FRACTION_DIGITS: Integer
+
+  def record: (Riffer::Rig::Runtime runtime, Lyre::State::Sessions sessions, clock: ^() -> Time) -> void
+
+  def snapshot: (Lyre::State::Sessions sessions, String id) -> Hash[Symbol, untyped]
+
+  private
+
+  def header: (Riffer::Rig::Runtime runtime, String now) -> Riffer::Rig::Stores::Header
+
+  def source_of: (Riffer::Messages::Base message) -> String
+end

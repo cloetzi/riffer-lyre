@@ -28,9 +28,9 @@ describe Lyre::Runtime do
     write(File.join(profile_dir, ".riffer", "settings.json"), JSON.generate(settings))
   end
 
-  def build(env: mock_key, extensions: [])
+  def build(env: mock_key, extensions: [], **)
     config = Lyre::Config.load(profile_dir, env:)
-    Lyre::Runtime.build(config, profile_dir:, extensions:, host:, env:)
+    Lyre::Runtime.build(config, profile_dir:, extensions:, host:, env:, **)
   end
 
   def assert_refused(message, **)
@@ -142,6 +142,13 @@ describe Lyre::Runtime do
       write_settings("model" => "mock/model", "extensions" => {"disabled" => ["persona"]})
 
       refute_includes(system_prompt(build(extensions: [extension("persona") { "Be terse." }])), "Be terse.")
+    end
+
+    it "continues a saved conversation" do
+      saved = {id: "a", messages: [{role: "user", content: "Hi"}], model: nil, reasoning: nil, skills: []}
+      runtime = build(snapshot: saved)
+
+      assert_equal(["a", ["Hi"]], [runtime.id, runtime.agent.session.messages.map(&:content)])
     end
 
     it "gives the agent no tools of its own" do
