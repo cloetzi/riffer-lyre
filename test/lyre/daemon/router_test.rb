@@ -120,6 +120,16 @@ describe Lyre::Daemon::Router do
       assert_equal([[:resume, "!home", nil]], asked)
     end
 
+    it "resumes a message after a restart that was answered without a text" do
+      start
+      say("One")
+      journal.answer("$One")
+      asked.clear
+      restart.move_to("s1")
+
+      assert_equal([[:resume, "!home", nil]], asked)
+    end
+
     it "forgets a waiting message whose sender is not allowed any more" do
       start
       say("One")

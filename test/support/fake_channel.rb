@@ -12,6 +12,7 @@ class FakeChannel
     @started = Queue.new
     @sent = Queue.new
     @said = 0
+    @refused = 0
   end
 
   def start(position:, broken:, moved:, &on_message)
@@ -36,11 +37,14 @@ class FakeChannel
   def move_to(position) = @moved.call(position)
 
   def send_text(room, text, id:)
-    raise IOError, "closed" if @events.include?(:close)
+    raise Lyre::Channel::NotSent, "closed" if @events.include?(:close)
+    raise Lyre::Channel::NotSent, "unreachable" if refused?
 
     @ids << id
     @sent << [room, text]
   end
+
+  def refuse(count) = @refused = count
 
   def show_typing(_room, active) = @events << (active ? :typing : :typed)
 
@@ -51,4 +55,11 @@ class FakeChannel
   def stop = @events << :stop
 
   def close = @events << :close
+
+  private
+
+  def refused?
+    @refused -= 1
+    @refused >= 0
+  end
 end

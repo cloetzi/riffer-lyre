@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
 class Lyre::Daemon::RoomOutput
-  def initialize(channel, journal, room:, id:)
+  def initialize(channel, journal, outbox, room:, id:)
     @channel = channel
     @journal = journal
+    @outbox = outbox
     @room = room
     @id = id
     @text = +""
-    @unsent = false
   end
 
   def during_turn(prompt)
@@ -30,16 +30,15 @@ class Lyre::Daemon::RoomOutput
 
   def last_notice(line) = write(line, last: true)
 
-  def answered? = @journal.texts(@id).any?(&:last)
+  def answered? = @journal.answered?(@id)
 
   def send_again
-    texts = @journal.texts(@id)
-    last = texts.index(&:last) || texts.size
-    texts[..last].to_a.each_with_index { |text, number| deliver(number, text.text) }
+    @journal.texts(@id).each_with_index { |text, number| @outbox.send_text(@id, number, text.text) }
   end
 
   def done
-    @journal.finish(@id) unless @unsent
+    @journal.answer(@id)
+    @outbox.finish(@id)
   end
 
   private
@@ -51,12 +50,6 @@ class Lyre::Daemon::RoomOutput
   end
 
   def write(text, last:)
-    deliver(@journal.write(@id, text, last:), text)
-  end
-
-  def deliver(number, text)
-    @unsent = true
-    @channel.send_text(@room, text, id: "#{@id}-#{number}")
-    @unsent = false
+    @outbox.send_text(@id, @journal.write(@id, text, last:), text)
   end
 end

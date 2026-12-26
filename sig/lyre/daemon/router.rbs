@@ -9,6 +9,7 @@ class Lyre::Daemon::Router
   @start_actor: ^(String room, ^(String problem) -> void broken) -> Lyre::Actor
   @actors: Hash[String, Lyre::Actor]
   @broken: ^(String problem) -> void
+  @outboxes: Hash[String, Lyre::Daemon::Outbox]
   @skipped: Array[Lyre::Channel::Message]
   @recovered: bool
 
@@ -39,6 +40,8 @@ class Lyre::Daemon::Router
   def tell_skipped: (Array[Lyre::Channel::Message] messages) -> void
 
   def output_for: (Lyre::Channel::Message message) -> Lyre::Daemon::RoomOutput
+
+  def outbox_of: (String room) -> Lyre::Daemon::Outbox
 
   def actor_of: (String room) -> Lyre::Actor
 end

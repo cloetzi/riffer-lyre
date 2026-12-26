@@ -318,14 +318,6 @@ describe Lyre::Actor do
   end
 
   describe "#resume" do
-    it "leaves a message unfinished whose texts can't be sent" do
-      broken = RecordedOutput.new
-      broken.define_singleton_method(:send_again) { raise IOError, "gone" }
-      with_actor { |actor| actor.resume("First", broken) }
-
-      assert_equal([0, ["conversation room: IOError"]], [broken.finished, log])
-    end
-
     it "only sends an answer again that was complete" do
       answered = RecordedOutput.new(answered: true)
       with_actor { |actor| actor.resume("First", answered) }
