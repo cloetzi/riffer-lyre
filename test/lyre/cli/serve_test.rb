@@ -86,10 +86,10 @@ describe Lyre::CLI::Serve do
     begun = Queue.new
     go_on = Queue.new
     provider = Riffer::Providers::Mock.new(responses: [{content: answer}])
-    provider.define_singleton_method(:execute_stream) do |params, events|
+    provider.define_singleton_method(:execute_stream) do |params, events, **kwargs|
       begun << true
       go_on.pop
-      super(params, events)
+      super(params, events, **kwargs)
     end
 
     ScriptedProvider.register { provider }

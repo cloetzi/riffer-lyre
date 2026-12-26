@@ -37,7 +37,7 @@ describe Lyre::Turn do
 
     it "ends each of two texts that follow each other" do
       provider = Riffer::Providers::Mock.new
-      provider.define_singleton_method(:execute_stream) do |_params, events|
+      provider.define_singleton_method(:execute_stream) do |_params, events, **_|
         %w[One. Two.].each do |text|
           events << Riffer::StreamEvents::TextDelta.new(text) << Riffer::StreamEvents::TextDone.new(text)
         end

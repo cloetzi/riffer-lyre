@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Lyre::Providers
-  ENDPOINT_VARIABLES = %w[OPENAI_BASE_URL ANTHROPIC_BASE_URL AZURE_OPENAI_ENDPOINT OPENAI_CUSTOM_HEADERS].freeze
+  ENDPOINT_VARIABLES = %w[OPENAI_BASE_URL ANTHROPIC_BASE_URL AZURE_OPENAI_ENDPOINT].freeze
 
   def self.prepare(providers, models, env:)
     problems = endpoint_problems(env)

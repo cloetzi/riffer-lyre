@@ -14,7 +14,7 @@ module Lyre::CLI::Ask
   rescue Lyre::Invalid => e
     err.puts(e.problems)
     1
-  rescue Riffer::Error, Riffer::ArgumentError, Faraday::Error, OpenAI::Errors::Error => e
+  rescue Riffer::Error, Riffer::ArgumentError, Faraday::Error => e
     err.puts("the model failed: #{Lyre::ModelFailure.message(e)}")
     1
   rescue Interrupt

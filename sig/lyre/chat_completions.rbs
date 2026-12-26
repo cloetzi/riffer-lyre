@@ -5,7 +5,7 @@ module Lyre::ChatCompletions
     options: Hash[String, Lyre::Config::Schema::json]
   ) -> singleton(Riffer::Providers::OpenRouter)
 
-  def self.client: (url: String, key: String?) -> OpenAI::Client
+  def self.client: (url: String, key: String?) -> Riffer::Providers::OpenAI::Client
 
-  def self.without_proxy: () -> OpenAI::NetHTTPClient
+  def self.without_proxy: () -> Faraday::Connection
 end

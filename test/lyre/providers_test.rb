@@ -16,20 +16,18 @@ describe Lyre::Providers do
   def problems(...) = assert_raises(Lyre::Invalid) { prepare(...) }.problems
 
   describe "ENDPOINT_VARIABLES" do
-    it "names what the openai gem reads and every endpoint variable riffer's providers name" do
+    it "names every endpoint variable riffer's providers name" do
       sources = Dir[File.join(Gem.loaded_specs.fetch("riffer").full_gem_path, "lib/riffer/providers/**/*.rb")]
       names = sources.flat_map { |source|
         File.read(source).scan(/["']([A-Z0-9_]+_(?:BASE_URL|ENDPOINT|URL|HOST))["']/)
       }
 
-      read_by_openai = %w[OPENAI_BASE_URL OPENAI_CUSTOM_HEADERS]
-
-      assert_equal((read_by_openai + names.flatten).uniq.sort, Lyre::Providers::ENDPOINT_VARIABLES.sort)
+      assert_equal(names.flatten.uniq.sort, Lyre::Providers::ENDPOINT_VARIABLES.sort)
     end
   end
 
   describe ".prepare" do
-    %w[OPENAI_BASE_URL ANTHROPIC_BASE_URL AZURE_OPENAI_ENDPOINT OPENAI_CUSTOM_HEADERS].each do |name|
+    %w[OPENAI_BASE_URL ANTHROPIC_BASE_URL AZURE_OPENAI_ENDPOINT].each do |name|
       it "refuses to start when #{name} is set" do
         assert_equal(
           ["#{name} is set; unset it, because the environment may not decide where conversations are sent"],

@@ -1,5 +1,3 @@
 module Lyre::ModelFailure
   def self.message: (StandardError error) -> String
-
-  def self.with_address: (StandardError error) -> String
 end

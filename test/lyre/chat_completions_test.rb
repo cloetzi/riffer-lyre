@@ -21,7 +21,7 @@ describe Lyre::ChatCompletions do
 
   def try_to_ask(url)
     ask(url:)
-  rescue OpenAI::Errors::APIConnectionError
+  rescue Faraday::ConnectionFailed
     nil
   end
 
@@ -44,23 +44,6 @@ describe Lyre::ChatCompletions do
 
     it "sends no key when there is none" do
       assert_equal("Bearer", request.headers["authorization"].strip)
-    end
-
-    it "sends nothing else that the environment sets for the openai gem" do
-      variables = {
-        "OPENAI_API_KEY" => "hunter2",
-        "OPENAI_ADMIN_KEY" => "hunter2",
-        "OPENAI_ORG_ID" => "hunter2",
-        "OPENAI_PROJECT_ID" => "hunter2"
-      }
-
-      refute_includes(Environment.with(variables) { request }.headers.values.join("\n"), "hunter2")
-    end
-
-    it "logs nothing when the environment turns on the openai gem's log" do
-      _out, err = capture_subprocess_io { Environment.with({"OPENAI_LOG" => "debug"}) { ask } }
-
-      assert_empty(err)
     end
 
     it "ignores a client that is set up for OpenRouter" do

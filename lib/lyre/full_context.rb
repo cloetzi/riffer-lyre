@@ -13,7 +13,7 @@ module Lyre::FullContext
 
   def self.or_stop_reason
     yield
-  rescue Riffer::Error, OpenAI::Errors::APIStatusError => e
+  rescue Riffer::Error => e
     raise unless reported_by?(e)
 
     :context_window
