@@ -10,7 +10,10 @@ class Lyre::Conversation
   @messages: Array[Riffer::Messages::Base]
   @stopped: ^() -> bool
   @runtime: Riffer::Rig::Runtime?
-  @prompt: Lyre::Prompt
+  @joining: ^() -> Array[Lyre::Prompt]
+  @joins: Array[Riffer::Rig::Extension]
+  @prompts: Array[Lyre::Prompt]
+  @rest: Array[Lyre::Prompt]
   @definitions: Hash[String, Lyre::Extensions::Mcp::definition?]
   @told: Array[String]
   @down: Array[String]
@@ -24,7 +27,13 @@ class Lyre::Conversation
 
   def id: () -> String
 
-  def turn: (Lyre::Prompt prompt, Lyre::Turn::_Output output, stopped: ^() -> bool, ?again: bool) -> Symbol?
+  def turn: (
+    Array[Lyre::Prompt] prompts,
+    Lyre::Turn::_Output output,
+    stopped: ^() -> bool,
+    ?again: bool,
+    ?joining: ^() -> Array[Lyre::Prompt]
+  ) -> Symbol?
 
   def note: (String line) -> void
 
@@ -40,17 +49,21 @@ class Lyre::Conversation
 
   def reported: () { () -> Symbol? } -> Symbol?
 
-  def answer: (String text, Lyre::Turn::_Output output) -> Symbol?
+  def answer: (Array[Lyre::Prompt] prompts, Lyre::Turn::_Output output) -> Symbol?
 
   def end_episode: () -> void
 
   def close_episode: (String reason, Array[Lyre::State::Entries::entry] carry) -> void
 
-  def repeated: (Lyre::Prompt prompt) -> Lyre::Prompt
+  def repeated: (Array[Lyre::Prompt] prompts) -> Array[Lyre::Prompt]
 
-  def attempt: (String text, Lyre::Turn::_Output output) -> Symbol?
+  def attempt: (Array[Lyre::Prompt] prompts, Lyre::Turn::_Output output) -> Symbol?
 
-  def repeat: (String text, Lyre::Turn::_Output output) -> Symbol?
+  def join: (Array[Riffer::Messages::Base] messages) -> Array[Riffer::Messages::Base]
+
+  def keep: (Riffer::Messages::Base message, Lyre::Prompt prompt) -> void
+
+  def repeat: (Lyre::Turn::_Output output) -> Symbol?
 
   def runtime_with: (Lyre::Extensions::Mcp::Offer mcp) -> Riffer::Rig::Runtime
 

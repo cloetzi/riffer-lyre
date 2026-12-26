@@ -4,7 +4,7 @@ class Lyre::Actor
   Message = Data.define(:prompt, :output)
   Notice = Data.define(:line, :output)
   Saying = Data.define(:text, :job, :output)
-  Interrupted = Data.define(:prompt, :output)
+  Interrupted = Data.define(:prompts, :outputs)
   Stopped = Data.define(:lost, :output)
 
   STOP = /\A[^[:alnum:]]*stop[^[:alnum:]]*\z/i
@@ -50,7 +50,7 @@ class Lyre::Actor
 
   def say(text, output, job:) = add(Saying.new(text:, job:, output:))
 
-  def resume(prompt, output) = add(Interrupted.new(prompt:, output:))
+  def resume(prompts, outputs) = add(Interrupted.new(prompts:, outputs:))
 
   def stop(output)
     @mutex.synchronize do
@@ -101,7 +101,7 @@ class Lyre::Actor
   def stoppable? = @waiting.any?(Message) || (@running && !@stopped)
 
   def drop_all(output)
-    messages = @waiting.grep(Message)
+    messages = messages_in(@waiting)
     stops = @waiting.flat_map { |entry| entry.is_a?(Stopped) ? [entry] : [] }
     (messages + stops).each { |entry| entry.output.done }
     lost = stops.sum(messages.size, &:lost)
@@ -154,39 +154,58 @@ class Lyre::Actor
 
   def answer(message)
     output = message.output
-    prompt = message.prompt
-    failed = @failed
-    again = !failed.nil? && owner_says?(prompt, RETRY)
-    if failed && again
-      prompt = failed
-      @failed = nil
+    outputs = [output]
+    failed = @failed if owner_says?(message.prompt, RETRY)
+    @failed = nil if failed
+    prompts = failed || [message.prompt]
+    joinable = prompts.all? { |prompt| prompt.source == "owner" }
+    joining = lambda do
+      joined = take_joining(joinable)
+      prompts += joined.map(&:prompt)
+      outputs += joined.map(&:output)
+      joined.each { |entry| output.join(entry.prompt) }
+      joined.map(&:prompt)
     end
 
     # @type var stop_reason: Symbol?
     stop_reason = nil
     error = failure_of {
-      output.during_turn(prompt) do
-        stop_reason = @conversation.turn(prompt, output, again:, stopped: -> { @stopped })
+      output.during_turn(prompts) do
+        stop_reason = @conversation.turn(prompts, output, again: !failed.nil?, stopped: -> { @stopped }, joining:)
       end
     }
     if error
-      recover(error, prompt, output)
+      recover(error, prompts, output)
     elsif !%i[completed cancelled].include?(stop_reason)
       write_last("The answer is not complete: #{stop_reason}", output)
     end
 
-    finish_output(output) unless @cut
+    outputs.each { |finished| finish_output(finished) } unless @cut
   end
+
+  def messages_in(entries) = entries.flat_map { |entry| entry.is_a?(Message) ? [entry] : [] }
+
+  def take_joining(joinable)
+    @mutex.synchronize do
+      joined = messages_in(
+        @waiting.take_while { |entry| joinable && entry.is_a?(Message) && joins?(entry.prompt) }
+      )
+      @waiting = @waiting.drop(joined.size)
+      joined
+    end
+  end
+
+  def joins?(prompt) = prompt.source == "owner" && !owner_says?(prompt, RETRY)
 
   def owner_says?(prompt, words)
     prompt.source == "owner" && (prompt.said || prompt.text).match?(words)
   end
 
-  def recover(error, prompt, output)
+  def recover(error, prompts, output)
     @conversation.close
     return if @stopped
 
-    @failed = prompt
+    @failed = prompts
     write_last("The answer failed: #{Lyre::ModelFailure.message(error)} (send \"retry\" to try again)", output)
   end
 
@@ -199,8 +218,9 @@ class Lyre::Actor
   end
 
   def recover_interrupted(entry)
-    @failed = entry.prompt
-    finish_with(INTERRUPTED, entry.output)
+    @failed = entry.prompts
+    entry.outputs.first(1).each { |output| write_last(INTERRUPTED, output) }
+    entry.outputs.each { |output| finish_output(output) }
   end
 
   def stopped_line(lost)

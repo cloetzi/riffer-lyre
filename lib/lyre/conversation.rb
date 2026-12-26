@@ -17,16 +17,17 @@ class Lyre::Conversation
     @definitions = {}
     @told = []
     @down = []
+    @joins = [Lyre::Joining.extension { |messages| join(messages) }]
   end
 
   def id = @episodes.conversation
 
-  def turn(prompt, output, stopped:, again: false)
+  def turn(prompts, output, stopped:, again: false, joining: -> { [] })
     @stopped = stopped
+    @joining = joining
     reported do
       end_episode
-      @prompt = again ? repeated(prompt) : prompt
-      answer(@prompt.text, NotedOutput.new(output) { |line| note(line) })
+      answer(again ? repeated(prompts) : prompts, NotedOutput.new(output) { |line| note(line) })
     end
   end
 
@@ -64,15 +65,15 @@ class Lyre::Conversation
     end
   end
 
-  def answer(text, output)
-    stop_reason = attempt(text, output)
+  def answer(prompts, output)
+    stop_reason = attempt(prompts, output)
     return stop_reason unless stop_reason == :context_window
 
     entries = @episodes.entries
     tools_ran = @messages.any?(Riffer::Messages::Tool)
     close_episode("full", tools_ran ? entries : Lyre::History.before_last_turn(entries, messages: @messages.size))
     output.notice(TOO_LONG)
-    tools_ran ? stop_reason : repeat(text, output)
+    tools_ran ? stop_reason : repeat(output)
   end
 
   def end_episode
@@ -85,38 +86,57 @@ class Lyre::Conversation
     @episodes.close(reason, carry:)
   end
 
-  def repeated(prompt)
-    ref = prompt.ref
-    return prompt unless ref
-
+  def repeated(prompts)
+    refs = prompts.filter_map(&:ref)
     entries = @episodes.entries
-    turn = Lyre::History.turn_of(entries, ref)
+    turn = Lyre::History.turn_of(entries, refs)
+    asked = turn.filter_map { |entry| entry.message[:ref] }
     if !@episodes.open?
       @episodes.carry(entries - turn)
-    elsif turn.size > 1
-      text = format(BROKEN_OFF, prompt.text)
-      return Lyre::Prompt.new(text:, source: "lyre", ref: nil, said: nil)
-    elsif turn.any?
+    elsif turn.size > asked.size
+      text = format(BROKEN_OFF, prompts.map(&:text).join("\n"))
+      return [Lyre::Prompt.new(text:, source: "lyre", ref: nil, said: nil)]
+    elsif asked.any?
       close
-      @episodes.withdraw(ref)
+      asked.each { |ref| @episodes.withdraw(ref) }
     end
 
-    prompt
+    prompts
   end
 
-  def attempt(text, output)
+  def attempt(prompts, output)
+    @prompts = prompts.first(1)
+    @rest = prompts.drop(1)
     mcp = @agent.mcp
     runtime = runtime_with(mcp)
     tell_missing(mcp, output)
-    Lyre::Turn.call(runtime, text, output)
+    Lyre::Turn.call(runtime, @prompts.fetch(0).text, output)
   rescue Riffer::Error, OpenAI::Errors::APIStatusError => e
     raise unless Lyre::FullContext.reported_by?(e)
 
     :context_window
   end
 
-  def repeat(text, output)
-    stop_reason = attempt(text, output)
+  def join(messages)
+    prompts = @rest + @joining.call
+    @rest = []
+    @prompts += prompts
+    joined = prompts.map do |prompt|
+      message = Riffer::Messages::User.new(prompt.text)
+      keep(message, prompt)
+      message
+    end
+
+    messages + joined
+  end
+
+  def keep(message, prompt)
+    @episodes.save(message, prompt)
+    @messages << message
+  end
+
+  def repeat(output)
+    stop_reason = attempt(@prompts, output)
     if stop_reason == :context_window
       output.notice(STILL_TOO_LONG)
       close_episode("full", [])
@@ -130,7 +150,7 @@ class Lyre::Conversation
     if runtime.nil?
       runtime = build_runtime(mcp)
     elsif mcp.definitions != @definitions
-      @agent.rebuild_runtime(runtime, mcp:)
+      @agent.rebuild_runtime(runtime, mcp:, also: @joins)
     end
 
     @definitions = mcp.definitions
@@ -149,8 +169,7 @@ class Lyre::Conversation
   def build_runtime(mcp)
     runtime = @episodes.open? ? runtime_from(@episodes.id, @episodes.entries, mcp) : start_episode(mcp)
     runtime.on_message do |message|
-      @episodes.save(message, @prompt)
-      @messages << message
+      keep(message, @prompts.fetch(0))
       runtime.cancel if @stopped.call
     end
 
@@ -166,6 +185,6 @@ class Lyre::Conversation
 
   def runtime_from(episode, entries, mcp)
     snapshot = Lyre::State::Transcript.snapshot(episode, entries)
-    @agent.build_runtime(host: Riffer::Rig::Hosts::Null.new, mcp:, snapshot:)
+    @agent.build_runtime(host: Riffer::Rig::Hosts::Null.new, mcp:, also: @joins, snapshot:)
   end
 end

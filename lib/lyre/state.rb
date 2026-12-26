@@ -16,6 +16,13 @@ class Lyre::State
       "runtime/journals/*.jsonl" => lambda { |lines|
         lines.map { |line| line.fetch(:type) == "received" ? {**line, reply_to: nil} : line }
       }
+    },
+    {
+      "runtime/journals/*.jsonl" => lambda { |lines|
+        lines.map do |line|
+          line.fetch(:type) == "started" ? {**line.except(:prompt), prompts: [line.fetch(:prompt)]} : line
+        end
+      }
     }
   ].freeze
 

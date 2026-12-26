@@ -12,7 +12,7 @@ module Lyre::History
 
   def before_last_turn: (Array[Lyre::State::Entries::entry] entries, messages: Integer) -> Array[Lyre::State::Entries::entry]
 
-  def turn_of: (Array[Lyre::State::Entries::entry] entries, String ref) -> Array[Riffer::Rig::Stores::MessageEntry]
+  def turn_of: (Array[Lyre::State::Entries::entry] entries, Array[String] refs) -> Array[Riffer::Rig::Stores::MessageEntry]
 
   private
 

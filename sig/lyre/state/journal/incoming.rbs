@@ -1,12 +1,18 @@
 class Lyre::State::Journal::Incoming
   class Entry < Data
     attr_reader cause: Lyre::State::Journal::cause
-    attr_reader prompt: Lyre::Prompt?
+    attr_reader turn: String
+    attr_reader prompts: Array[Lyre::Prompt]
     attr_reader answered: bool
 
-    def self.new: (cause: Lyre::State::Journal::cause, prompt: Lyre::Prompt?, answered: bool) -> instance
+    def self.new: (
+      cause: Lyre::State::Journal::cause,
+      turn: String,
+      prompts: Array[Lyre::Prompt],
+      answered: bool
+    ) -> instance
 
-    def with: (?prompt: Lyre::Prompt, ?answered: bool) -> instance
+    def with: (?turn: String, ?prompts: Array[Lyre::Prompt], ?answered: bool) -> instance
   end
 
   @entries: Hash[String, Entry]
@@ -36,7 +42,11 @@ class Lyre::State::Journal::Incoming
 
   def change: (String id) { (Entry entry) -> Entry } -> void
 
+  def answer: (String id) -> void
+
   def lines_of: (Entry entry) -> Array[Lyre::State::Journal::line?]
+
+  def start_of: (Entry entry, Array[Hash[Symbol, untyped]] prompts) -> Lyre::State::Journal::line?
 
   def message_from: (Lyre::State::Journal::line line) -> Lyre::Channel::Message
 
@@ -45,6 +55,8 @@ class Lyre::State::Journal::Incoming
   def saying_from: (Lyre::State::Journal::line line) -> Lyre::State::Journal::Saying
 
   def prompt_from: (Hash[Symbol, untyped] saved) -> Lyre::Prompt
+
+  def prompts_from: (Array[Hash[Symbol, untyped]] saved) -> Array[Lyre::Prompt]
 
   def time_from: (Lyre::State::Journal::line line) -> Time
 end

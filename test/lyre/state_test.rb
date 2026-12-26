@@ -131,11 +131,11 @@ describe Lyre::State do
       sources, prompt, texts = open_state { |state|
         messages = Lyre::State::Transcript.messages_in(state.sessions.read("a"))
         journal = state.journal("matrix")
-        [messages.map { |entry| entry.message.fetch(:source) }, journal.entries.first.prompt, journal.texts]
+        [messages.map { |entry| entry.message.fetch(:source) }, journal.entries.first.prompts, journal.texts]
       }
 
       assert_equal(
-        [%w[owner model], OwnerPrompt.build("Hi", ref: "$1"), [["$1-0", "!home", "Hello."]]],
+        [%w[owner model], [OwnerPrompt.build("Hi", ref: "$1")], [["$1-0", "!home", "Hello."]]],
         [sources, prompt, texts.map { |text| [text.id, text.room, text.text] }]
       )
     end

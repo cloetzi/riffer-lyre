@@ -10,13 +10,15 @@ class Lyre::Daemon::RoomOutput
     @text = +""
   end
 
-  def during_turn(prompt)
-    @journal.start(@id, prompt)
+  def during_turn(prompts)
+    @journal.start(@id, prompts)
     @channel.show_typing(@room, true)
     yield
   ensure
     @channel.show_typing(@room, false)
   end
+
+  def join(prompt) = @journal.join(@id, prompt)
 
   def text(piece)
     @text << piece

@@ -22,7 +22,7 @@ describe Lyre::Conversation do
   end
 
   def turn(conversation, text, stopped: -> { false }, **)
-    conversation.turn(OwnerPrompt.build(text), output, stopped:, **)
+    conversation.turn([OwnerPrompt.build(text)], output, stopped:, **)
   end
 
   def ask(*texts) = folder.open { |conversation| texts.map { |text| turn(conversation, text) } }
@@ -75,9 +75,9 @@ describe Lyre::Conversation do
   def count_rebuilds(agent)
     counted = SimpleDelegator.new(agent)
     seen = rebuilds
-    counted.define_singleton_method(:rebuild_runtime) do |runtime, mcp:|
+    counted.define_singleton_method(:rebuild_runtime) do |runtime, mcp:, **options|
       seen << mcp.definitions.keys
-      super(runtime, mcp:)
+      super(runtime, mcp:, **options)
     end
 
     counted
@@ -283,7 +283,7 @@ describe Lyre::Conversation do
     it "sends it as it is when it has no id" do
       ScriptedProvider.answer_with({content: "One."})
       folder.open do |conversation|
-        conversation.turn(OwnerPrompt.build("First", ref: nil), output, again: true, stopped: -> { false })
+        conversation.turn([OwnerPrompt.build("First", ref: nil)], output, again: true, stopped: -> { false })
       end
 
       assert_equal(%w[First One.], folder.said)
@@ -335,6 +335,78 @@ describe Lyre::Conversation do
         assert_equal(
           [["Greet me.", "", "Hello from greet", format(Lyre::Conversation::BROKEN_OFF, "Greet me.")], %w[owner lyre]],
           [sent, sources]
+        )
+      end
+    end
+  end
+
+  describe "#turn with messages that join it" do
+    def joining(*batches) = -> { batches.shift.to_a.map { |text| OwnerPrompt.build(text) } }
+
+    def origins(messages) = messages.map { |message| message.values_at(:content, :source, :ref) }
+
+    it "adds them after a tool call, in order, and saves each in its place with its origin" do
+      with_greeter do |served|
+        provider = ScriptedProvider.answer_with({tool_calls: [greeting]}, {content: "Done."}, {content: "Yes."})
+        served.open do |conversation|
+          turn(conversation, "Greet me.", joining: joining([], %w[Actually Tomorrow]))
+        end
+
+        served.open { |conversation| turn(conversation, "Sure?") }
+        said = ["Greet me.", "", "Hello from greet", "Actually\n\nTomorrow"]
+
+        assert_equal(
+          [said, [*said, "Done.", "Sure?"], [%w[Actually owner Actually], %w[Tomorrow owner Tomorrow]]],
+          [*provider.calls.drop(1).map { |call| contents(call) }, origins(served.episodes.last.drop(4).first(2))]
+        )
+      end
+    end
+
+    it "sends all of them again when the context is full" do
+      full = Riffer::Error.new("prompt is too long")
+      provider = ScriptedProvider.follow({content: "One."}, full, {content: "Two."})
+      folder.open do |conversation|
+        turn(conversation, "First")
+        turn(conversation, "Second", joining: joining(["Third"]))
+      end
+
+      assert_equal(["First", "One.\n\n#{too_long}", "Second\n\nThird"], contents(provider.calls.last))
+    end
+
+    it "keeps each once in the history when the answer failed and all are sent again" do
+      provider = ScriptedProvider.follow(Riffer::Error.new("overloaded"), {content: "Done."})
+      prompts = %w[First Second].map { |text| OwnerPrompt.build(text) }
+      folder.open do |conversation|
+        begin
+          turn(conversation, "First", joining: joining(["Second"]))
+        rescue Riffer::Error
+          nil
+        end
+
+        conversation.turn(prompts, output, again: true, stopped: -> { false })
+      end
+
+      assert_equal([%w[First Second Done.], ["First\n\nSecond"]], [folder.said, contents(provider.calls.last)])
+    end
+
+    it "goes on with all of them after the tool calls of the failed turn" do
+      with_greeter do |served|
+        overload = Riffer::Error.new("overloaded")
+        provider = ScriptedProvider.follow({tool_calls: [greeting]}, overload, {content: "Done."})
+        prompts = %w[First Second].map { |text| OwnerPrompt.build(text) }
+        served.open do |conversation|
+          begin
+            turn(conversation, "First", joining: joining([], ["Second"]))
+          rescue Riffer::Error
+            nil
+          end
+
+          conversation.turn(prompts, output, again: true, stopped: -> { false })
+        end
+
+        assert_equal(
+          "Second\n\n#{format(Lyre::Conversation::BROKEN_OFF, "First\nSecond")}",
+          contents(provider.calls.last).last
         )
       end
     end

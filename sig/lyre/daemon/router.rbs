@@ -49,7 +49,7 @@ class Lyre::Daemon::Router
 
   def forbidden?: (Lyre::State::Journal::cause cause) -> bool
 
-  def resume: (Lyre::State::Journal::Incoming::Entry entry) -> void
+  def resume: (Array[Lyre::State::Journal::Incoming::Entry] entries) -> void
 
   def old?: (Lyre::Channel::Message | Lyre::State::Journal::Run cause) -> bool
 
