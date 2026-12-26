@@ -5,10 +5,13 @@ require "json"
 
 class Lyre::Config
   Server = Data.define(:name, :url, :headers, :secrets, :allow, :ask, :timeout, :max_result)
+  Episodes = Data.define(:idle_hours, :carry_messages)
   Written = Data.define(:settings, :sources, :instructions, :fingerprint)
   CheckResult = Data.define(:problems, :variables, :notes)
 
   DEFAULT_MAX_STEPS = 50
+  DEFAULT_IDLE_HOURS = 4
+  DEFAULT_CARRY_MESSAGES = 6
   DEFAULT_TIMEOUT = 60
   DEFAULT_MAX_RESULT = 50_000
 
@@ -22,6 +25,7 @@ class Lyre::Config
       model: settings.fetch("model"),
       reasoning: settings["reasoning"],
       max_steps: settings.fetch("max_steps", DEFAULT_MAX_STEPS),
+      episodes: episodes(settings),
       disabled_extensions: disabled_extensions(settings),
       servers: servers,
       instructions: written.instructions,
@@ -52,11 +56,12 @@ class Lyre::Config
     )
   end
 
-  # @dynamic model, reasoning, max_steps, disabled_extensions, servers, instructions, fingerprint
+  # @dynamic model, reasoning, max_steps, episodes, disabled_extensions, servers, instructions, fingerprint
   attr_reader(
     :model,
     :reasoning,
     :max_steps,
+    :episodes,
     :disabled_extensions,
     :servers,
     :instructions,
@@ -67,6 +72,7 @@ class Lyre::Config
     model:,
     reasoning:,
     max_steps:,
+    episodes:,
     disabled_extensions:,
     servers:,
     instructions:,
@@ -75,6 +81,7 @@ class Lyre::Config
     @model = model
     @reasoning = reasoning
     @max_steps = max_steps
+    @episodes = episodes
     @disabled_extensions = disabled_extensions
     @servers = servers
     @instructions = instructions
@@ -123,6 +130,16 @@ class Lyre::Config
   end
 
   private_class_method :read_settings
+
+  def self.episodes(settings)
+    episodes = settings["episodes"] || {}
+    Episodes.new(
+      idle_hours: episodes.fetch("idle_hours", DEFAULT_IDLE_HOURS),
+      carry_messages: episodes.fetch("carry_messages", DEFAULT_CARRY_MESSAGES)
+    )
+  end
+
+  private_class_method :episodes
 
   def self.disabled_extensions(settings) = settings.dig("extensions", "disabled") || []
 

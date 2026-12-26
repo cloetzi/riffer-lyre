@@ -124,6 +124,14 @@ describe Lyre::Agent do
     end
   end
 
+  describe "#episodes" do
+    it "is what the profile says about episodes" do
+      write_settings({}, "episodes" => {"idle_hours" => 8})
+
+      assert_equal(8, open_agent(&:episodes).idle_hours)
+    end
+  end
+
   describe "#build_runtime" do
     it "gives the agent its persona" do
       write_settings

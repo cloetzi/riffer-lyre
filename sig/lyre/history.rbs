@@ -1,0 +1,19 @@
+module Lyre::History
+  extend ::Lyre::History
+end
+
+module Lyre::History
+  def last_said: (Array[Riffer::Rig::Stores::MessageEntry] entries, Integer count) -> Array[Riffer::Rig::Stores::MessageEntry]
+
+  def split_last_turn: (
+    Array[Riffer::Rig::Stores::MessageEntry] entries
+  ) -> [Array[Riffer::Rig::Stores::MessageEntry], Array[Riffer::Rig::Stores::MessageEntry]]
+
+  def tools_ran?: (Array[Riffer::Rig::Stores::MessageEntry] entries) -> bool
+
+  private
+
+  def carried: (Riffer::Rig::Stores::MessageEntry entry) -> Riffer::Rig::Stores::MessageEntry?
+
+  def source_of: (Riffer::Rig::Stores::MessageEntry entry) -> String
+end

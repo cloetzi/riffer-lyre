@@ -1,10 +1,16 @@
 class Lyre::Conversation
+  SECONDS_PER_HOUR: Integer
+  TOO_LONG: String
+  STILL_TOO_LONG: String
+
   @id: String
   @agent: Lyre::Agent
   @sessions: Lyre::State::Sessions
   @clock: ^() -> Time
   @stopped: ^() -> bool
   @runtime: Riffer::Rig::Runtime?
+  @episode: String?
+  @carried: Array[Riffer::Rig::Stores::MessageEntry]?
 
   attr_reader id: String
 
@@ -20,5 +26,23 @@ class Lyre::Conversation
 
   private
 
+  def prepare_episode: () -> void
+
+  def quiet_since?: (Time time) -> bool
+
+  def saved: () -> Array[Lyre::State::Entries::entry]
+
+  def messages_in: (Array[Lyre::State::Entries::entry] entries) -> Array[Riffer::Rig::Stores::MessageEntry]
+
+  def next_episode: (Array[Riffer::Rig::Stores::MessageEntry] messages) -> void
+
+  def attempt: (String text, Lyre::Turn::_Output output) -> Symbol?
+
+  def repeat: (String text, Lyre::Turn::_Output output) -> Symbol?
+
   def build_runtime: () -> Riffer::Rig::Runtime
+
+  def start_episode: (Array[Riffer::Rig::Stores::MessageEntry] carried) -> Riffer::Rig::Runtime
+
+  def runtime_from: (String? episode, Array[Lyre::State::Entries::entry] entries) -> Riffer::Rig::Runtime
 end

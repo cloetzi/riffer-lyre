@@ -140,6 +140,20 @@ describe Lyre::Config do
       assert_equal(50, load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).max_steps)
     end
 
+    it "loads when an episode ends and what the next one carries over" do
+      settings = {"model" => "mock/model", "episodes" => {"idle_hours" => 0.5, "carry_messages" => 0}}
+      profile.write_settings(settings)
+      episodes = Lyre::Config.load(Lyre::Profile.new(profile.path), env: {}).episodes
+
+      assert_equal([0.5, 0], [episodes.idle_hours, episodes.carry_messages])
+    end
+
+    it "ends an episode after 4 hours and carries 6 messages over when the settings name neither" do
+      episodes = load_fixture("no_shared").episodes
+
+      assert_equal([4, 6], [episodes.idle_hours, episodes.carry_messages])
+    end
+
     it "loads the disabled extensions" do
       assert_equal(["skills"], load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).disabled_extensions)
     end

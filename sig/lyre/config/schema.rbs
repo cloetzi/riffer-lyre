@@ -40,6 +40,7 @@ module Lyre::Config::Schema
   BOOLEAN_CHECK: ^(json) -> String?
   POSITIVE_NUMBER_CHECK: ^(json) -> String?
   POSITIVE_INTEGER_CHECK: ^(json) -> String?
+  COUNT_CHECK: ^(json) -> String?
   EXTENSIONS_CHECK: ^(json) -> String?
 
   MODEL_CHECK: ^(json) -> String?

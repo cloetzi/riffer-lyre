@@ -21,12 +21,13 @@ describe Lyre::State::Entries do
     end
 
     [
+      Lyre::State::Episode.new(id: "b", conversation: "room", previous: "a", recorded_at: "2026-01-02T03:04:05.000Z"),
       Riffer::Rig::Stores::MessageEntry.new(message: {role: "user"}, recorded_at: "2026-01-02T03:04:05.000Z"),
       Riffer::Rig::Stores::ModelEntry.new(model: "mock/other", recorded_at: "2026-01-02T03:04:05.000Z"),
       Riffer::Rig::Stores::ReasoningEntry.new(reasoning: "low", recorded_at: "2026-01-02T03:04:05.000Z"),
       Riffer::Rig::Stores::SkillEntry.new(skill: "travel", recorded_at: "2026-01-02T03:04:05.000Z")
     ].each do |entry|
-      it "returns the #{entry.type} entry that was dumped" do
+      it "returns the #{entry.class.name.split("::").last} entry that was dumped" do
         assert_equal(entry, Lyre::State::Entries.load(Lyre::State::Entries.dump(entry), updated:))
       end
     end

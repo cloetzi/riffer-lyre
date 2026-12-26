@@ -49,6 +49,8 @@ class Lyre::Agent
 
   def fingerprint = @config.fingerprint
 
+  def episodes = @config.episodes
+
   def build_runtime(host:, snapshot: nil)
     Lyre::Runtime.build(@config, cwd: @cwd, extensions: @extensions, host:, env: @env, snapshot:)
   end
