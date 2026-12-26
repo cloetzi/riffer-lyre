@@ -1,0 +1,36 @@
+module Lyre::CLI::Serve
+  extend ::Lyre::CLI::Serve
+end
+
+module Lyre::CLI::Serve
+  SIGNALS: Array[String]
+  CLOSE_SECONDS: Integer
+  CLOCK: ^() -> Time
+
+  def call: (
+    Lyre::Profile profile,
+    String state_dir,
+    channels: Hash[String, Lyre::Channel::_Channel],
+    dev: bool,
+    out: IO,
+    err: IO,
+    env: Hash[String, String]
+  ) -> Integer
+
+  private
+
+  def channel_problems: (
+    Array[Lyre::Config::Channel] configured,
+    Hash[String, Lyre::Channel::_Channel] available
+  ) -> Array[String]
+
+  def build_router: (
+    Lyre::Agent agent,
+    Lyre::State::Sessions sessions,
+    Hash[String, Lyre::Channel::_Channel] channels,
+    Hash[String, Lyre::Daemon::TurnLog] turn_logs,
+    log: ^(String) -> void
+  ) -> Lyre::Daemon::Router
+
+  def until_signalled: () { (Thread::Queue[String]) -> void } -> void
+end

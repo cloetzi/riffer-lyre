@@ -1,0 +1,13 @@
+class Lyre::Daemon::RoomOutput
+  @channel: Lyre::Channel::_Channel
+  @room: String
+  @text: String
+
+  def initialize: (Lyre::Channel::_Channel channel, String room) -> void
+
+  def text: (String piece) -> void
+
+  def end_text: () -> void
+
+  def notice: (String line) -> void
+end

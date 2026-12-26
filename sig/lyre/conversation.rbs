@@ -3,12 +3,20 @@ class Lyre::Conversation
   @agent: Lyre::Agent
   @sessions: Lyre::State::Sessions
   @clock: ^() -> Time
+  @on_turn: ^(Array[Riffer::Messages::Base], Symbol?, Float) -> void
+  @messages: Array[Riffer::Messages::Base]
   @stopped: ^() -> bool
   @runtime: Riffer::Rig::Runtime?
 
   attr_reader id: String
 
-  def initialize: (id: String, agent: Lyre::Agent, sessions: Lyre::State::Sessions, clock: ^() -> Time) -> void
+  def initialize: (
+    id: String,
+    agent: Lyre::Agent,
+    sessions: Lyre::State::Sessions,
+    clock: ^() -> Time,
+    ?on_turn: ^(Array[Riffer::Messages::Base] messages, Symbol? stop_reason, Float seconds) -> void
+  ) -> void
 
   def turn: (String text, Lyre::Turn::_Output output, stopped: ^() -> bool) -> Symbol?
 

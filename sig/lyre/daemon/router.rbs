@@ -1,0 +1,20 @@
+class Lyre::Daemon::Router
+  @allowed: Hash[String, Array[String]]
+  @log: ^(String) -> void
+  @start_actor: ^(String channel, String room) -> Lyre::Actor
+  @mutex: Thread::Mutex
+  @actors: Hash[[String, String], Lyre::Actor]
+
+  def initialize: (
+    Hash[String, Array[String]] allowed,
+    log: ^(String) -> void
+  ) { (String channel, String room) -> Lyre::Actor } -> void
+
+  def receive: (Lyre::Channel::Message message) -> void
+
+  def close: () -> void
+
+  private
+
+  def actor_of: (String channel, String room) -> Lyre::Actor
+end

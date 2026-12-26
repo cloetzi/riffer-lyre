@@ -1,0 +1,45 @@
+# frozen_string_literal: true
+
+class FakeChannel
+  WAIT_SECONDS = 10
+
+  attr_reader :events
+
+  def initialize(name: "matrix", problem: nil)
+    @name = name
+    @problem = problem
+    @events = []
+    @started = Queue.new
+    @sent = Queue.new
+  end
+
+  def start(&on_message)
+    @events << :start
+    raise Lyre::Invalid, [@problem] if @problem
+
+    @on_message = on_message
+    @started << true
+  end
+
+  def wait_until_started = @started.pop(timeout: WAIT_SECONDS)
+
+  def say(text, room: "!home", sender: "@owner")
+    @on_message.call(
+      Lyre::Channel::Message.new(channel: @name, room:, sender:, text:, id: "$1", sent_at: Time.at(0))
+    )
+  end
+
+  def send_text(room, text)
+    raise IOError, "closed" if @events.include?(:close)
+
+    @sent << [room, text]
+  end
+
+  def take(count) = Array.new(count) { @sent.pop(timeout: WAIT_SECONDS) }
+
+  def rest = Array.new(@sent.size) { @sent.pop }
+
+  def stop = @events << :stop
+
+  def close = @events << :close
+end

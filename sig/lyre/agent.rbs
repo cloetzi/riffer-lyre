@@ -26,5 +26,7 @@ class Lyre::Agent
 
   def fingerprint: () -> String
 
+  def channels: () -> Array[Lyre::Config::Channel]
+
   def build_runtime: (host: Riffer::Rig::Hosts::_Host, ?snapshot: Hash[Symbol, untyped]?) -> Riffer::Rig::Runtime
 end

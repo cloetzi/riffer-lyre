@@ -5,6 +5,7 @@ require "json"
 
 class Lyre::Config
   Server = Data.define(:name, :url, :headers, :secrets, :allow, :ask, :timeout, :max_result)
+  Channel = Data.define(:name, :allowed)
   Written = Data.define(:settings, :sources, :instructions, :fingerprint)
   CheckResult = Data.define(:problems, :variables, :notes)
 
@@ -24,6 +25,7 @@ class Lyre::Config
       max_steps: settings.fetch("max_steps", DEFAULT_MAX_STEPS),
       disabled_extensions: disabled_extensions(settings),
       servers: servers,
+      channels: channels(settings),
       instructions: written.instructions,
       fingerprint: written.fingerprint
     )
@@ -48,17 +50,18 @@ class Lyre::Config
     CheckResult.new(
       problems: [],
       variables: referenced_variables(merged.settings),
-      notes: provider_key_notes(merged.settings)
+      notes: provider_key_notes(merged.settings) + channel_notes(merged.settings)
     )
   end
 
-  # @dynamic model, reasoning, max_steps, disabled_extensions, servers, instructions, fingerprint
+  # @dynamic model, reasoning, max_steps, disabled_extensions, servers, channels, instructions, fingerprint
   attr_reader(
     :model,
     :reasoning,
     :max_steps,
     :disabled_extensions,
     :servers,
+    :channels,
     :instructions,
     :fingerprint
   )
@@ -69,6 +72,7 @@ class Lyre::Config
     max_steps:,
     disabled_extensions:,
     servers:,
+    channels:,
     instructions:,
     fingerprint:
   )
@@ -77,6 +81,7 @@ class Lyre::Config
     @max_steps = max_steps
     @disabled_extensions = disabled_extensions
     @servers = servers
+    @channels = channels
     @instructions = instructions
     @fingerprint = fingerprint
     freeze
@@ -127,6 +132,14 @@ class Lyre::Config
   def self.disabled_extensions(settings) = settings.dig("extensions", "disabled") || []
 
   private_class_method :disabled_extensions
+
+  def self.channels(settings)
+    (settings["channels"] || {}).map do |name, channel|
+      Channel.new(name: name, allowed: channel["allowed"] || [])
+    end
+  end
+
+  private_class_method :channels
 
   def self.resolve_servers(settings, env)
     results = (settings.dig("mcp", "servers") || {}).map { |name, server| resolve_server(name, server, env) }
@@ -184,6 +197,16 @@ class Lyre::Config
   end
 
   private_class_method :provider_key_notes
+
+  def self.channel_notes(settings)
+    channels(settings).filter_map do |channel|
+      next if channel.allowed.any?
+
+      "\"channels.#{channel.name}.allowed\" lists nobody, so Lyre answers nobody there"
+    end
+  end
+
+  private_class_method :channel_notes
 
   def self.provider_keys
     Riffer::Providers::Repository::REPO

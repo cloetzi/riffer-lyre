@@ -54,6 +54,15 @@ describe Lyre::Config::Schema do
       )
     end
 
+    it "reports a channel that Lyre does not have" do
+      settings = {"model" => "mock/model", "channels" => {"matirx" => {"allowed" => ["@owner"]}}}
+
+      assert_equal(
+        ["#{path}: unknown key \"channels.matirx\""],
+        check(settings, sources_for("model", "channels.matirx.allowed"))
+      )
+    end
+
     it "reports an unknown key inside a server" do
       assert_equal(
         ["#{path}: unknown key \"mcp.servers.calendar.timout\""],
@@ -313,6 +322,7 @@ describe Lyre::Config::Schema do
         "reasoning" => "high",
         "max_steps" => 20,
         "extensions" => {"disabled" => %w[mcp skills]},
+        "channels" => {"matrix" => {"allowed" => ["@owner:example.org"]}},
         "mcp" => {
           "servers" => {
             "calendar" => {
@@ -333,6 +343,7 @@ describe Lyre::Config::Schema do
         "reasoning",
         "max_steps",
         "extensions.disabled",
+        "channels.matrix.allowed",
         "mcp.servers.calendar.url",
         "mcp.servers.calendar.insecure_http",
         "mcp.servers.calendar.auth.key",

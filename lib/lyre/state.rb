@@ -6,7 +6,7 @@ class Lyre::State
     refusal = Lyre::State::Folder.refusal(path, profile:)
     raise Lyre::Invalid, ["#{dir}: #{refusal}"] if refusal
 
-    new(path)
+    block_given? ? yield(new(path)) : new(path)
   rescue SystemCallError => e
     raise Lyre::Invalid, ["#{dir}: cannot be the state folder: #{e.message}"]
   end

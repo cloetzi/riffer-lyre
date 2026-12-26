@@ -2,6 +2,7 @@ class Lyre::State
   attr_reader sessions: Lyre::State::Sessions
 
   def self.open: (String dir, profile: Lyre::Profile) -> Lyre::State
+                 | [T] (String dir, profile: Lyre::Profile) { (Lyre::State) -> T } -> T
 
   def initialize: (String path) -> void
 end
