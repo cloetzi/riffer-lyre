@@ -83,7 +83,7 @@ The command needs no network and no secrets, so it can run in CI on every pull r
 
 | Exit status | Meaning                                                                                                                                                                                                                                   |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0           | The profile is valid. A note on the standard output names each environment variable that a header, a URL or a provider's `key` uses but that is unset, and each `auth` entry that would let an MCP server get the key of a model provider, such as `ANTHROPIC_API_KEY` |
+| 0           | The profile is valid. A note on the standard output names each environment variable that a header, a URL or a provider's `key` uses but that is unset, and each `auth` entry that would let an MCP server get the key of a model provider, such as `ANTHROPIC_API_KEY`, and each channel on which nobody is allowed to write |
 | 1           | The profile has problems, one per line on the error output                                                                                                                                                                                |
 | 2           | The command was used wrongly, or the folder does not exist                                                                                                                                                                                |
 
@@ -135,6 +135,40 @@ A turn stops after 50 steps, where a step is one request to the model, and `lyre
 | 1           | The profile has a problem, Lyre could write to it, the model failed, or the answer stopped too early |
 | 2           | The command was used wrongly, or the folder does not exist                                           |
 | 130         | Ctrl-C cancelled the question                                                                        |
+
+## Run as a daemon
+
+```sh
+lyre serve --state /state profiles/example
+```
+
+This is the long-running process that connects chat channels to conversations. **No channel is built in yet**, so for now the command refuses every profile. [Matrix](https://github.com/cloetzi/riffer-lyre/issues/69) will be the first.
+
+`channels` in the settings names each channel and who may write there. Lyre ignores everyone else, and an empty or missing list allows nobody:
+
+```json
+"channels": { "matrix": { "allowed": ["@owner:example.org"] } }
+```
+
+Each room is a conversation of its own, saved in the state folder and continued after a restart. Rooms are answered at the same time, the messages of one room in turn. In a room, "stop" ends the running answer and "retry" repeats a message whose answer failed.
+
+Lyre doesn't start with a problem in the profile, a profile it could write to (unless you pass `--dev`), a channel that can't connect, or a state folder that another Lyre uses. It opens no port.
+
+On TERM or Ctrl-C it takes no more messages and gives running answers 20 seconds to finish. It drops the messages that were still waiting and says so in the room. Give it 35 seconds before you kill it: Docker waits only 10 by default.
+
+After each turn, one line of JSON goes to the standard output. It never holds the text of a message, a tool's arguments, a sender or a secret:
+
+```json
+{"profile":"example","fingerprint":"a6ec…","channel":"matrix","steps":2,"tools":["calendar__list_events"],"tokens":{"input_tokens":5120,"output_tokens":96},"seconds":3.4,"stop_reason":"completed"}
+```
+
+`tokens` is `null` when the provider doesn't report them. `stop_reason` is `failed` when the turn ended in an error. Everything else goes to the error output.
+
+| Exit status | Meaning                                                    |
+| ----------- | ---------------------------------------------------------- |
+| 0           | Lyre was told to stop and closed                           |
+| 1           | Lyre could not start, for the reasons on the error output  |
+| 2           | The command was used wrongly, or the folder does not exist |
 
 ## Development
 
