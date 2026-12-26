@@ -1,0 +1,15 @@
+module Lyre::State::Entries
+  extend ::Lyre::State::Entries
+end
+
+module Lyre::State::Entries
+  def dump: (Riffer::Rig::Stores::entry entry) -> Hash[Symbol, untyped]
+
+  def load: (Hash[Symbol, untyped] saved, updated: Time) -> Riffer::Rig::Stores::entry
+
+  private
+
+  def dump_header: (Riffer::Rig::Stores::Header header) -> Hash[Symbol, untyped]
+
+  def load_header: (Hash[Symbol, untyped] saved, Time updated) -> Riffer::Rig::Stores::Header
+end

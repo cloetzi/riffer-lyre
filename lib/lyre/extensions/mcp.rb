@@ -25,7 +25,7 @@ module Lyre::Extensions::Mcp
         timeout: settings.timeout,
         max_result: settings.max_result
       )
-      ["\"#{definition.name}\" of server \"#{server.name}\"", tool]
+      ["\"#{Lyre::Mcp::Server.one_line(definition.name)}\" of server \"#{server.name}\"", tool]
     end
   end
 

@@ -94,6 +94,34 @@ describe Lyre::Mcp::Server do
 
       assert_equal([[], [problem]], result)
     end
+
+    it "keeps a server's error message on one line, without its escape codes" do
+      error = {code: -32_603, message: "broken\n\e[2JMCP server \"other\" is fine"}
+      refuse = -> (request) { McpTestServer.json_rpc(request, error:) }
+      _connected, problems = connect_all({"calendar" => run_server(answers: {"tools/list" => refuse})})
+
+      assert_equal(
+        [
+          "MCP server \"calendar\" could not be connected, so its tools are missing: " \
+            "broken [2JMCP server \"other\" is fine"
+        ],
+        problems
+      )
+    end
+  end
+
+  describe ".one_line" do
+    it "replaces bytes that are not valid text" do
+      assert_equal("a\u{FFFD}b", Lyre::Mcp::Server.one_line("a\xFFb"))
+    end
+
+    it "puts one space for each run of line breaks, spaces and control characters" do
+      assert_equal("a b [2J c d", Lyre::Mcp::Server.one_line("a\r\n \tb\e[2J\u{2028}c\u{9B}d"))
+    end
+
+    it "cuts the text to 300 characters" do
+      assert_equal("x" * 300, Lyre::Mcp::Server.one_line("x" * 301))
+    end
   end
 
   describe "#call_tool" do
@@ -152,6 +180,13 @@ describe Lyre::Mcp::Server do
         [true, "Invalid params: Tool not found: nope", "Hello"],
         [result["isError"], text_of(result), greet(connected)]
       )
+    end
+
+    it "keeps the reason for a refused call on one line, without its escape codes" do
+      error = {code: -32_602, message: "Invalid\nparams", data: "\e[2Jno such tool"}
+      refuse = -> (request) { McpTestServer.json_rpc(request, error:) }
+
+      assert_equal("Invalid params: [2Jno such tool", greet(connect(run_server(answers: {"tools/call" => refuse}))))
     end
 
     it "leaves out a reason that is not a text" do

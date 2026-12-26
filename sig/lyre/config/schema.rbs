@@ -29,9 +29,11 @@ module Lyre::Config::Schema
 
   MODEL: Regexp
   SERVER_NAME: Regexp
+  HEADER_NAME: Regexp
+  HTTP_SCHEME: Regexp
+  PLAIN_HTTP_SCHEME: Regexp
   REASONING_LEVELS: Array[String]
 
-  STRING_CHECK: ^(json) -> String?
   STRING_ARRAY_CHECK: ^(json) -> String?
   BOOLEAN_CHECK: ^(json) -> String?
   POSITIVE_NUMBER_CHECK: ^(json) -> String?
@@ -39,6 +41,8 @@ module Lyre::Config::Schema
   MODEL_CHECK: ^(json) -> String?
   REASONING_CHECK: ^(json) -> String?
   URL_CHECK: ^(json) -> String?
+  HEADER_NAME_CHECK: ^(String) -> String?
+  HEADER_VALUE_CHECK: ^(json) -> String?
   SERVER_NAME_CHECK: ^(String) -> String?
   HTTP_CHECK: ^(Hash[String, json]) -> Array[[String, String]]
 
@@ -47,6 +51,8 @@ module Lyre::Config::Schema
   def check: (Hash[String, json] settings, Hash[String, String] sources) -> Array[String]
 
   private
+
+  def http_url?: (String value) -> bool
 
   def check_node: (node node, json value, Array[String] path, Hash[String, String] sources) -> Array[String]
 

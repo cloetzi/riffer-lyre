@@ -3,6 +3,7 @@
 class Lyre::Mcp::Server
   CONNECT_SECONDS = 10
   MAX_PAUSE_SECONDS = 300
+  MAX_REASON_LENGTH = 300
 
   def self.connect_all(connections, clock:, connect_seconds: CONNECT_SECONDS)
     results = connections
@@ -34,7 +35,11 @@ class Lyre::Mcp::Server
 
   def self.reason(error)
     cause = error.original_error if error.is_a?(MCP::Client::RequestHandlerError)
-    (cause || error).message
+    one_line((cause || error).message)
+  end
+
+  def self.one_line(text)
+    text.scrub.gsub(/[[:cntrl:][:space:]]+/, " ").slice(0, MAX_REASON_LENGTH).to_s
   end
 
   # @dynamic name, tools
@@ -62,7 +67,7 @@ class Lyre::Mcp::Server
     result
   rescue MCP::Client::ServerError => e
     resume
-    error([e.message, e.data].grep(String).join(": "))
+    error(Lyre::Mcp::Server.one_line([e.message, e.data].grep(String).join(": ")))
   rescue MCP::Client::InputRequiredError
     resume
     error("The tool asks for user input, which is not supported.")

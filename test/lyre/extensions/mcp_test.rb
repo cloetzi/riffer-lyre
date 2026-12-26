@@ -8,8 +8,8 @@ describe Lyre::Extensions::Mcp do
 
   after { running.each(&:stop) }
 
-  def run_server(*tool_names)
-    server = McpTestServer.modern do |mcp|
+  def run_server(*tool_names, answers: {})
+    server = McpTestServer.modern(answers:) do |mcp|
       tool_names.each do |name|
         mcp.define_tool(name:, description: "Runs", input_schema: {type: "object"}) do
           MCP::Tool::Response.new([{type: "text", text: "#{name} ran"}])
@@ -55,6 +55,18 @@ describe Lyre::Extensions::Mcp do
       problem = Lyre::Extensions::Mcp.call(servers, [settings("a", allow: ["*"]), settings("a__b", allow: ["*"])])
 
       assert_equal(%w[a__b__c a__d_e], problem.lines.map { |line| line[/"([^"]*)"$/, 1] }.sort)
+    end
+
+    it "keeps a tool's name on one line, without its escape codes" do
+      tools = ["say\n\e[2Jhello", "say___2Jhello"].map { |name| {name:, inputSchema: {type: "object"}} }
+      list = -> (request) { McpTestServer.json_rpc(request, result: {tools:}) }
+      servers = connect({"notes" => run_server(answers: {"tools/list" => list})})
+
+      assert_equal(
+        "MCP tools \"say [2Jhello\" of server \"notes\" and \"say___2Jhello\" of server \"notes\" would have " \
+          "the same name, \"notes__say___2Jhello\"",
+        Lyre::Extensions::Mcp.call(servers, [settings("notes", allow: ["*"])])
+      )
     end
 
     it "names the extension mcp" do
