@@ -1,5 +1,9 @@
 module Lyre::ChatCompletions
-  def self.provider: (url: String, key: String?) -> singleton(Riffer::Providers::OpenRouter)
+  def self.provider: (
+    url: String,
+    key: String?,
+    options: Hash[String, Lyre::Config::Schema::json]
+  ) -> singleton(Riffer::Providers::OpenRouter)
 
   def self.client: (url: String, key: String?) -> OpenAI::Client
 

@@ -63,7 +63,11 @@ module Lyre::Runtime
 
   def self.register_providers(providers)
     providers.each do |provider|
-      provider_class = Lyre::ChatCompletions.provider(url: provider.url, key: provider.key)
+      provider_class = Lyre::ChatCompletions.provider(
+        url: provider.url,
+        key: provider.key,
+        options: provider.options
+      )
       Riffer::Providers::Repository.register(provider.name) { provider_class }
     end
   end
