@@ -93,7 +93,7 @@ describe Lyre::Channel::Matrix::Sidecar do
 
   describe "#write" do
     it "does nothing once the program has ended" do
-      sidecar = start("exit")
+      sidecar = start("exec 0<&-")
       sidecar.each_event { nil }
 
       assert_nil(sidecar.write({"command" => "stop"}))
