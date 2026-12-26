@@ -1,11 +1,9 @@
 class Lyre::Agent
   @config: Lyre::Config
   @cwd: String
-  @extensions: Array[Riffer::Rig::Extension]
+  @servers: Array[Lyre::Mcp::Server]
   @env: Hash[String, String]
-  @missing: Array[String]
 
-  attr_reader missing: Array[String]
 
   def self.open: [T] (
     Lyre::Profile profile,
@@ -19,14 +17,27 @@ class Lyre::Agent
   def initialize: (
     config: Lyre::Config,
     cwd: String,
-    extensions: Array[Riffer::Rig::Extension],
-    env: Hash[String, String],
-    missing: Array[String]
+    servers: Array[Lyre::Mcp::Server],
+    env: Hash[String, String]
   ) -> void
 
   def fingerprint: () -> String
 
   def channels: () -> Array[Lyre::Config::Channel]
 
-  def build_runtime: (host: Riffer::Rig::Hosts::_Host, ?snapshot: Hash[Symbol, untyped]?) -> Riffer::Rig::Runtime
+  def mcp: () -> Lyre::Extensions::Mcp::Offer
+
+  def missing: () -> Array[String]
+
+  def build_runtime: (
+    host: Riffer::Rig::Hosts::_Host,
+    ?mcp: Lyre::Extensions::Mcp::Offer,
+    ?snapshot: Hash[Symbol, untyped]?
+  ) -> Riffer::Rig::Runtime
+
+  def rebuild_runtime: (Riffer::Rig::Runtime runtime, mcp: Lyre::Extensions::Mcp::Offer) -> void
+
+  private
+
+  def extensions: (Lyre::Extensions::Mcp::Offer mcp) -> Array[Riffer::Rig::Extension]
 end
