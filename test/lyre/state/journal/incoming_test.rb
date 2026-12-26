@@ -66,11 +66,25 @@ describe Lyre::State::Journal::Incoming do
     it "takes the prompt of the turn that started" do
       message = receive("$1")
       prompt = OwnerPrompt.build("[20:15] Hello", said: "Hello")
-      apply("started", id: "$1", prompt: prompt.to_h)
+      apply("started", id: "$1", prompts: [prompt.to_h])
 
       assert_equal(
-        [Lyre::State::Journal::Incoming::Entry.new(cause: message, prompt:, answered: false)],
+        [Lyre::State::Journal::Incoming::Entry.new(cause: message, turn: "$1", prompts: [prompt], answered: false)],
         incoming.entries
+      )
+    end
+  end
+
+  describe "#apply with a message that joined a turn" do
+    it "takes the turn and the prompt, and an answer to one for an answer to all of the turn" do
+      %w[$1 $2 $3].each { |id| receive(id) }
+      prompt = OwnerPrompt.build("Hello")
+      apply("joined", id: "$2", turn: "$1", prompt: prompt.to_h)
+      apply("text", id: "a", cause: "$1", last: true)
+
+      assert_equal(
+        [["$1", [], true], ["$1", [prompt], true], ["$3", [], false]],
+        incoming.entries.map { |entry| [entry.turn, entry.prompts, entry.answered] }
       )
     end
   end
@@ -82,7 +96,9 @@ describe Lyre::State::Journal::Incoming do
 
     it "says in a new file what is open and where the last message was" do
       receive("$1")
-      apply("started", id: "$1", prompt: OwnerPrompt.build("Hello").to_h)
+      apply("started", id: "$1", prompts: [OwnerPrompt.build("Hello").to_h])
+      receive("$4")
+      apply("joined", id: "$4", turn: "$1", prompt: OwnerPrompt.build("Bye").to_h)
       apply("answered", id: "$1")
       receive("$2", room: "!last")
       apply("done", id: "$2")

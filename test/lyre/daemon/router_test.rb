@@ -129,11 +129,23 @@ describe Lyre::Daemon::Router do
       failed = OwnerPrompt.build("The failed question")
       start
       say("One")
-      journal.start("$One", failed)
+      journal.start("$One", [failed])
       asked.clear
       restart.move_to("s1")
 
-      assert_equal([[:resume, "!home", failed]], asked)
+      assert_equal([[:resume, "!home", [failed]]], asked)
+    end
+
+    it "resumes the messages of one turn together" do
+      start
+      %w[One Two Three].each { |text| say(text) }
+      one, two, = %w[One Two].map { |text| OwnerPrompt.build(text, ref: "$#{text}") }
+      journal.start("$One", [one])
+      journal.join("$One", two)
+      asked.clear
+      restart.move_to("s1")
+
+      assert_equal([[:resume, "!home", [one, two]], post("!home", "Three")], asked)
     end
 
     it "sends the rest of a finished answer after a restart and forgets its message" do
@@ -155,7 +167,7 @@ describe Lyre::Daemon::Router do
     it "sends a waiting text after a restart, also when its turn was cut off" do
       start
       say("One")
-      journal.start("$One", OwnerPrompt.build("One"))
+      journal.start("$One", [OwnerPrompt.build("One")])
       write("$One", "Let me look.", last: false)
       asked.clear
       restarted = restart
@@ -256,11 +268,11 @@ describe Lyre::Daemon::Router do
       say("One")
       journal.finish("$One")
       run_brief(router)
-      journal.start("run-1", brief.last)
+      journal.start("run-1", [brief.last])
       asked.clear
       restart.move_to("s1")
 
-      assert_equal([[:resume, "!home", brief.last]], asked)
+      assert_equal([[:resume, "!home", [brief.last]]], asked)
     end
 
     it "skips a turn after a restart that waited for more than 15 minutes, and logs that" do

@@ -32,12 +32,12 @@ describe Lyre::State::Journal do
 
   def fill
     journal.receive(received("$1"))
-    journal.start("$1", prompt)
+    journal.start("$1", [prompt])
     arrived = journal.write("$1", "!home", "Let me look.", last: false)
     journal.write("$1", "!home", "Noon.", last: true)
     journal.arrive(arrived.id, [Lyre::Channel::Shown.new(id: "$shown", text: "Let me look.")])
     journal.receive(brief)
-    journal.start("run-1", prompt)
+    journal.start("run-1", [prompt])
   end
 
   it "is empty at first" do

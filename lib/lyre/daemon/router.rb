@@ -98,18 +98,18 @@ class Lyre::Daemon::Router
     forbidden, open = @journal.entries.partition { |entry| forbidden?(entry.cause) }
     forbidden.each { |entry| @journal.finish(entry.cause.id) }
     @journal.texts.map(&:room).uniq.each { |room| outbox_of(room) }
-    open.each { |entry| resume(entry) }
+    answered, unanswered = open.partition(&:answered)
+    answered.each { |entry| outbox_of(entry.cause.room).finish(entry.cause.id) }
+    unanswered.group_by(&:turn).each_value { |entries| resume(entries) }
   end
 
   def forbidden?(cause) = cause.is_a?(Lyre::Channel::Message) && !@allowed.include?(cause.sender)
 
-  def resume(entry)
-    cause = entry.cause
-    prompt = entry.prompt
-    if entry.answered
-      outbox_of(cause.room).finish(cause.id)
-    elsif prompt
-      actor_of(cause.room).resume(prompt, output_for(cause))
+  def resume(entries)
+    cause = entries.fetch(0).cause
+    prompts = entries.flat_map(&:prompts)
+    if prompts.any?
+      actor_of(cause.room).resume(prompts, entries.map { |entry| output_for(entry.cause) })
     elsif cause.is_a?(Lyre::Channel::Message)
       admit(cause)
     elsif cause.is_a?(Lyre::State::Journal::Run) && old?(cause)

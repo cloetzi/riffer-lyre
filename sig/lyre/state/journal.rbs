@@ -43,7 +43,9 @@ class Lyre::State::Journal
 
   def receive: (cause cause) -> void
 
-  def start: (String id, Lyre::Prompt prompt) -> void
+  def start: (String id, Array[Lyre::Prompt] prompts) -> void
+
+  def join: (String turn, Lyre::Prompt prompt) -> void
 
   def write: (String cause, String room, String text, last: bool) -> Lyre::State::Journal::Outgoing::Text
 

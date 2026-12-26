@@ -343,7 +343,7 @@ lyre serve --state /state profiles/example
 
 This is the long-running process that connects the channels under `channels` in the settings to conversations. [Matrix](#chat-in-matrix) is the only one so far, and needs `lyre login` first.
 
-Each room is a conversation of its own, saved in the state folder and continued after a restart. Rooms are answered at the same time, the messages of one room in turn. In a room, "stop" ends the running answer and "retry" repeats a message whose answer failed. When tools ran before it failed, the model goes on from what they did.
+Each room is a conversation of its own, saved in the state folder and continued after a restart. Rooms are answered at the same time, the messages of one room in turn. What you write while Lyre works on an answer reaches the model with its next step, such as after a tool call, so you can still change your mind. If there is no such step, it gets an answer of its own. In a room, "stop" ends the running answer and "retry" repeats a message whose answer failed. When tools ran before it failed, the model goes on from what they did.
 
 A restart loses no message, whether it was planned or a crash:
 

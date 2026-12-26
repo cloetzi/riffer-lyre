@@ -77,7 +77,12 @@ describe Lyre::CLI::Chat do
 
     it "answers each line that is not blank and returns 0 at the end of the input" do
       ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
-      status = chat(StringIO.new("First\n \nSecond"))
+      status = chat_with_keyboard do |input|
+        input.puts("First", " ")
+        sleep(0.01) until out.string.include?("One.")
+        input.puts("Second")
+        input.close
+      end
 
       assert_equal([0, "One. \nTwo. \n", fingerprint], [status, out.string, err.string])
     end

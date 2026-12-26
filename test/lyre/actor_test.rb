@@ -85,18 +85,34 @@ describe Lyre::Actor do
       }
     end
 
-    it "answers messages that arrive during a turn in order, as later turns" do
-      answer_when_told_to_go_on("One.", "Two.", "Three.")
+    it "answers messages that arrive during the last answer together, as the next turn" do
+      answer_when_told_to_go_on("One.", "Two.")
       with_actor do |actor|
         actor.post(prompt("First"), output)
         wait_until_begun
         actor.post(prompt("Second"), output)
         actor.post(prompt("Third"), output)
-        3.times { go_on << true }
-        output.take(3)
+        2.times { go_on << true }
+        output.take(2)
       end
 
-      assert_equal(%w[First One. Second Two. Third Three.], folder.said)
+      assert_equal([%w[First One. Second Third Two.], 3], [folder.said, output.finished])
+    end
+
+    it "keeps what a job asks, retry and what comes after them for later turns" do
+      answer_when_told_to_go_on("One.", "Two.", "Three.", "Four.", "Five.")
+      with_actor do |actor|
+        actor.post(prompt("First"), output)
+        wait_until_begun
+        actor.post(prompt("Second"), output)
+        actor.post(prompt("Brief", source: "job"), output)
+        actor.post(prompt("Third"), output)
+        actor.post(prompt("retry"), output)
+        5.times { go_on << true }
+        output.take(5)
+      end
+
+      assert_equal(%w[First One. Second Two. Brief Three. Third Four. retry Five.], folder.said)
     end
 
     it "takes a message with bytes that are not valid text" do
@@ -177,6 +193,22 @@ describe Lyre::Actor do
       )
     end
 
+    it "stops a turn that a message has joined, and drops only what came later" do
+      answer_when_told_to_go_on("One.", "Two.")
+      lines = with_actor do |actor|
+        actor.post(prompt("First"), output)
+        wait_until_begun
+        %w[Second Third].each { |text| actor.post(prompt(text), output) }
+        go_on << true
+        wait_until_begun
+        actor.post(prompt("Fourth"), output)
+        actor.post(prompt("stop"), output)
+        output.take(3)
+      end
+
+      assert_equal([[:notice, "Stopped. 1 waiting message was dropped."], 5], [lines.last, output.finished])
+    end
+
     it "ignores stop when nothing is running" do
       ScriptedProvider.answer_with({content: "Hello."})
       lines = with_actor do |actor|
@@ -213,6 +245,28 @@ describe Lyre::Actor do
       end
 
       assert_equal([[:answer, "One."], %w[First One.]], [lines.last, folder.said])
+    end
+
+    it "repeats the failed message with the ones that joined it" do
+      answer_when_told_to_go_on("One.", "Done.").then do |provider|
+        failures = [nil, Riffer::Error.new("overloaded")]
+        provider.define_singleton_method(:merge_consecutive_messages) do |messages|
+          failure = failures.shift
+          failure ? raise(failure) : super(messages)
+        end
+      end
+
+      with_actor do |actor|
+        actor.post(prompt("First"), output)
+        wait_until_begun
+        actor.post(prompt("Second"), output)
+        actor.post(prompt("Third"), output)
+        actor.post(prompt("retry"), output)
+        2.times { go_on << true }
+        output.take(3)
+      end
+
+      assert_equal(%w[First One. Second Third Done.], folder.said)
     end
 
     it "passes retry on to the model when the last turn did not fail" do
@@ -274,9 +328,10 @@ describe Lyre::Actor do
       fail_once(Riffer::Error.new("overloaded"), "Two.")
       with_actor do |actor|
         actor.post(prompt("First"), output)
+        output.take(2)
         actor.post(prompt("Second"), output)
         2.times { actor.post(prompt("retry"), output) }
-        output.take(6)
+        output.take(4)
       end
 
       assert_equal(%w[First Second First retry], output.prompts.map(&:text))
@@ -307,8 +362,9 @@ describe Lyre::Actor do
 
       lines = with_actor do |actor|
         actor.post(prompt("First"), broken)
+        broken.take(1)
         actor.post(prompt("Second"), broken)
-        broken.take(2)
+        broken.take(1)
       end
 
       assert_equal([[:answer, "Two."], ["conversation room: IOError"] * 2], [lines.last, log])
@@ -385,17 +441,17 @@ describe Lyre::Actor do
   end
 
   describe "#resume" do
-    it "says that a turn was interrupted and runs it again on retry" do
+    it "says once that a turn was interrupted and runs it again with all its messages on retry" do
       ScriptedProvider.answer_with({content: "One."})
       lines = with_actor do |actor|
-        actor.resume(prompt("First"), output)
+        actor.resume([prompt("First"), prompt("Second")], [output, output])
         actor.post(prompt("retry"), output)
         output.take(2)
       end
 
       assert_equal(
-        [[[:notice, Lyre::Actor::INTERRUPTED], [:answer, "One."]], ["First"]],
-        [lines, output.prompts.map(&:text)]
+        [[[:notice, Lyre::Actor::INTERRUPTED], [:answer, "One."]], %w[First Second], 3],
+        [lines, output.prompts.map(&:text), output.finished]
       )
     end
   end
@@ -422,14 +478,19 @@ describe Lyre::Actor do
 
   describe "#finish" do
     it "answers the waiting messages" do
-      ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
+      answer_when_told_to_go_on("One.", "Two.")
       with_actor do |actor|
         actor.post(prompt("First"), output)
+        wait_until_begun
         actor.post(prompt("Second"), output)
+        2.times { go_on << true }
         actor.finish
       end
 
-      assert_equal([%w[First One. Second Two.], [[:answer, "One."], [:answer, "Two."]]], [folder.said, output.rest])
+      assert_equal(
+        [%w[First One. Second Two.], [[:answer, "Let me see. One."], [:answer, "Let me see. Two."]]],
+        [folder.said, output.rest]
+      )
     end
 
     it "takes no more messages" do

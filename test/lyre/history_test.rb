@@ -15,7 +15,7 @@ describe Lyre::History do
     Riffer::Rig::Stores::MessageEntry.new(message:, recorded_at: "2026-01-02T03:04:05.000Z")
   end
 
-  def owner(content) = entry("owner", content)
+  def owner(content, **) = entry("owner", content, **)
 
   def model(content, **) = entry("model", content, **)
 
@@ -104,7 +104,7 @@ describe Lyre::History do
     let(:first) { [entry("owner", "First", ref: "$1"), model("Let me see."), tool] }
 
     it "is empty for a message that was never saved" do
-      assert_empty(Lyre::History.turn_of(first, "$2"))
+      assert_empty(Lyre::History.turn_of(first, ["$2"]))
     end
 
     it "is the message and what the model did for it" do
@@ -112,13 +112,23 @@ describe Lyre::History do
         first,
         Lyre::History.turn_of(
           [model("Hi."), *first, line("Stopped."), entry("lyre", "It is Friday."), owner("Second")],
-          "$1"
+          ["$1"]
         )
       )
     end
 
+    it "is empty without an id" do
+      assert_empty(Lyre::History.turn_of([model("Hi."), *first], []))
+    end
+
+    it "takes the messages that joined it" do
+      joined = [*first, owner("Second", ref: "$2"), model("Two.")]
+
+      assert_equal(joined, Lyre::History.turn_of([*joined, owner("Third", ref: "$3")], ["$1", "$2"]))
+    end
+
     it "ends where a job starts" do
-      assert_equal(first, Lyre::History.turn_of([*first, entry("job", "Check the mail"), model("None.")], "$1"))
+      assert_equal(first, Lyre::History.turn_of([*first, entry("job", "Check the mail"), model("None.")], ["$1"]))
     end
   end
 end

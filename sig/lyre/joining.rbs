@@ -1,0 +1,5 @@
+module Lyre::Joining
+  def self.extension: () {
+    (Array[Riffer::Messages::Base] messages) -> Array[Riffer::Messages::Base]
+  } -> Riffer::Rig::Extension
+end

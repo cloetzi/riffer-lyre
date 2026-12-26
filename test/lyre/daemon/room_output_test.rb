@@ -50,7 +50,7 @@ describe Lyre::Daemon::RoomOutput do
     it "shows typing until the turn ends, however it ends" do
       seen = []
       ignore_failure do
-        output.during_turn(OwnerPrompt.build("Hello?")) do
+        output.during_turn([OwnerPrompt.build("Hello?")]) do
           seen = channel.events.dup
           raise IOError
         end
@@ -59,11 +59,20 @@ describe Lyre::Daemon::RoomOutput do
       assert_equal([[:typing], %i[typing typed]], [seen, channel.events])
     end
 
-    it "notes that the turn started, and with which prompt" do
+    it "notes that the turn started, and with which prompts" do
       failed = OwnerPrompt.build("The failed question")
-      output.during_turn(failed) { :completed }
+      output.during_turn([failed]) { :completed }
 
-      assert_equal(failed, entry.prompt)
+      assert_equal([failed], entry.prompts)
+    end
+  end
+
+  describe "#join" do
+    it "notes that the message belongs to the turn" do
+      prompt = OwnerPrompt.build("Hello?", ref: "$1")
+      output.join(prompt)
+
+      assert_equal(["$1", [prompt]], [entry.turn, entry.prompts])
     end
   end
 

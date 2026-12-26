@@ -20,12 +20,14 @@ module Lyre::History
     entries.take_while { |entry| !entry.equal?(first) }
   end
 
-  def turn_of(entries, ref)
+  def turn_of(entries, refs)
+    return [] if refs.empty?
+
     messages = Lyre::State::Transcript.messages_in(entries)
-    question, *later = messages.drop(messages.rindex { |entry| entry.message[:ref] == ref } || messages.size)
+    question, *later = messages.drop(messages.rindex { |entry| entry.message[:ref] == refs.first } || messages.size)
     answer = later
-      .take_while { |entry| !ASKING.include?(source_of(entry)) }
-      .select { |entry| ANSWERING.include?(source_of(entry)) }
+      .take_while { |entry| !ASKING.include?(source_of(entry)) || refs.include?(entry.message[:ref]) }
+      .select { |entry| ANSWERING.include?(source_of(entry)) || refs.include?(entry.message[:ref]) }
     [question, *answer].compact
   end
 

@@ -33,8 +33,12 @@ class Lyre::State::Journal
     @mutex.synchronize { add(Lyre::State::Journal::Incoming.line_of(cause)) }
   end
 
-  def start(id, prompt)
-    @mutex.synchronize { add({type: "started", id:, prompt: prompt.to_h}) }
+  def start(id, prompts)
+    @mutex.synchronize { add({type: "started", id:, prompts: prompts.map(&:to_h)}) }
+  end
+
+  def join(turn, prompt)
+    @mutex.synchronize { add({type: "joined", id: prompt.ref, turn:, prompt: prompt.to_h}) }
   end
 
   def write(cause, room, text, last:)

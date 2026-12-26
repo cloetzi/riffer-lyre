@@ -2,7 +2,8 @@ class Lyre::Actor
   interface _Output
     include Lyre::Turn::_Output
 
-    def during_turn: (Lyre::Prompt prompt) { () -> Symbol? } -> Symbol?
+    def during_turn: (Array[Lyre::Prompt] prompts) { () -> Symbol? } -> Symbol?
+    def join: (Lyre::Prompt prompt) -> void
     def last_notice: (String line) -> void
     def done: () -> void
   end
@@ -30,10 +31,10 @@ class Lyre::Actor
   end
 
   class Interrupted < Data
-    attr_reader prompt: Lyre::Prompt
-    attr_reader output: _Output
+    attr_reader prompts: Array[Lyre::Prompt]
+    attr_reader outputs: Array[_Output]
 
-    def self.new: (prompt: Lyre::Prompt, output: _Output) -> instance
+    def self.new: (prompts: Array[Lyre::Prompt], outputs: Array[_Output]) -> instance
   end
 
   class Stopped < Data
@@ -64,7 +65,7 @@ class Lyre::Actor
   @stopped: bool
   @closing: bool
   @cut: bool
-  @failed: Lyre::Prompt?
+  @failed: Array[Lyre::Prompt]?
   @worker: Thread
 
   def initialize: (
@@ -82,7 +83,7 @@ class Lyre::Actor
 
   def say: (String text, _Output output, job: String) -> void
 
-  def resume: (Lyre::Prompt prompt, _Output output) -> void
+  def resume: (Array[Lyre::Prompt] prompts, Array[_Output] outputs) -> void
 
   def stop: (_Output output) -> bool
 
@@ -108,9 +109,15 @@ class Lyre::Actor
 
   def answer: (Message message) -> void
 
+  def messages_in: (Array[entry] entries) -> Array[Message]
+
+  def take_joining: (bool joinable) -> Array[Message]
+
+  def joins?: (Lyre::Prompt prompt) -> bool
+
   def owner_says?: (Lyre::Prompt prompt, Regexp words) -> bool
 
-  def recover: (StandardError error, Lyre::Prompt prompt, _Output output) -> void
+  def recover: (StandardError error, Array[Lyre::Prompt] prompts, _Output output) -> void
 
   def say_now: (Saying entry) -> void
 

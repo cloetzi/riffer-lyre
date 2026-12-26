@@ -12,10 +12,12 @@ class RecordedOutput
     @finished = 0
   end
 
-  def during_turn(prompt)
-    @prompts << prompt
+  def during_turn(prompts)
+    @prompts += prompts
     yield
   end
+
+  def join(prompt) = @prompts << prompt
 
   def text(piece) = @text << piece
 

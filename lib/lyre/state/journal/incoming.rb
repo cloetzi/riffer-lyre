@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class Lyre::State::Journal::Incoming
-  Entry = Data.define(:cause, :prompt, :answered)
+  Entry = Data.define(:cause, :turn, :prompts, :answered)
 
   # @dynamic room
   attr_reader :room
@@ -39,11 +39,14 @@ class Lyre::State::Journal::Incoming
     when "saying"
       add(saying_from(line))
     when "started"
-      change(line.fetch(:id)) { |entry| entry.with(prompt: prompt_from(line.fetch(:prompt))) }
+      change(line.fetch(:id)) { |entry| entry.with(prompts: prompts_from(line.fetch(:prompts))) }
+    when "joined"
+      prompts = prompts_from([line.fetch(:prompt)])
+      change(line.fetch(:id)) { |entry| entry.with(turn: line.fetch(:turn), prompts:) }
     when "text"
-      change(line.fetch(:cause)) { |entry| entry.with(answered: true) } if line.fetch(:last)
+      answer(line.fetch(:cause)) if line.fetch(:last)
     when "answered"
-      change(line.fetch(:id)) { |entry| entry.with(answered: true) }
+      answer(line.fetch(:id))
     when "done"
       @entries.delete(line.fetch(:id))
     when "room"
@@ -66,21 +69,33 @@ class Lyre::State::Journal::Incoming
   end
 
   def add(cause)
-    @entries[cause.id] = Entry.new(cause:, prompt: nil, answered: false)
+    @entries[cause.id] = Entry.new(cause:, turn: cause.id, prompts: [], answered: false)
   end
 
   def change(id)
     @entries[id] = yield(@entries.fetch(id))
   end
 
+  def answer(id)
+    turn = @entries.fetch(id).turn
+    @entries.transform_values! { |entry| entry.turn == turn ? entry.with(answered: true) : entry }
+  end
+
   def lines_of(entry)
     id = entry.cause.id
-    prompt = entry.prompt
     [
       Lyre::State::Journal::Incoming.line_of(entry.cause),
-      ({type: "started", id:, prompt: prompt.to_h} if prompt),
+      start_of(entry, entry.prompts.map(&:to_h)),
       ({type: "answered", id:} if entry.answered)
     ]
+  end
+
+  def start_of(entry, prompts)
+    id = entry.cause.id
+    turn = entry.turn
+    return {type: "joined", id:, turn:, prompt: prompts.first} unless turn == id
+
+    {type: "started", id:, prompts:} if prompts.any?
   end
 
   def message_from(line)
@@ -121,6 +136,8 @@ class Lyre::State::Journal::Incoming
       said: saved.fetch(:said)
     )
   end
+
+  def prompts_from(saved) = saved.map { |prompt| prompt_from(prompt) }
 
   def time_from(line) = Time.at(0, line.fetch(:sent_at_ms), :millisecond)
 end
