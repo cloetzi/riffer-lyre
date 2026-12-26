@@ -25,6 +25,8 @@ class Lyre::Agent
 
   def channels: () -> Array[Lyre::Config::Channel]
 
+  def episodes: () -> Lyre::Config::Episodes
+
   def mcp: () -> Lyre::Extensions::Mcp::Offer
 
   def missing: () -> Array[String]

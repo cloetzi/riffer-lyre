@@ -49,7 +49,7 @@ module Lyre::CLI::Serve
   def build_router(agent, sessions, channels, turn_logs, log:)
     Lyre::Daemon::Router.new(agent.channels.to_h { |channel| [channel.name, channel.allowed] }, log:) do |name, room|
       conversation = Lyre::Conversation.new(
-        id: Lyre::Channel.conversation_id(name, room),
+        id: "#{name}:#{room}",
         agent:,
         sessions:,
         clock: CLOCK,

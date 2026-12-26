@@ -1,4 +1,8 @@
 class Lyre::Conversation
+  SECONDS_PER_HOUR: Integer
+  TOO_LONG: String
+  STILL_TOO_LONG: String
+
   @id: String
   @agent: Lyre::Agent
   @sessions: Lyre::State::Sessions
@@ -7,6 +11,8 @@ class Lyre::Conversation
   @messages: Array[Riffer::Messages::Base]
   @stopped: ^() -> bool
   @runtime: Riffer::Rig::Runtime?
+  @episode: String?
+  @carried: Array[Riffer::Rig::Stores::MessageEntry]?
   @definitions: Hash[String, Lyre::Extensions::Mcp::definition?]
   @told: Array[String]
   @down: Array[String]
@@ -33,9 +39,33 @@ class Lyre::Conversation
 
   def reported: () { () -> Symbol? } -> Symbol?
 
+  def answer: (String text, Lyre::Turn::_Output output) -> Symbol?
+
+  def prepare_episode: () -> void
+
+  def quiet_since?: (Time time) -> bool
+
+  def saved: () -> Array[Lyre::State::Entries::entry]
+
+  def messages_in: (Array[Lyre::State::Entries::entry] entries) -> Array[Riffer::Rig::Stores::MessageEntry]
+
+  def next_episode: (Array[Riffer::Rig::Stores::MessageEntry] messages) -> void
+
+  def attempt: (String text, Lyre::Turn::_Output output) -> Symbol?
+
+  def repeat: (String text, Lyre::Turn::_Output output) -> Symbol?
+
   def runtime_with: (Lyre::Extensions::Mcp::Offer mcp) -> Riffer::Rig::Runtime
 
   def tell_missing: (Lyre::Extensions::Mcp::Offer mcp, Lyre::Turn::_Output output) -> void
 
   def build_runtime: (Lyre::Extensions::Mcp::Offer mcp) -> Riffer::Rig::Runtime
+
+  def start_episode: (Array[Riffer::Rig::Stores::MessageEntry] carried, Lyre::Extensions::Mcp::Offer mcp) -> Riffer::Rig::Runtime
+
+  def runtime_from: (
+    String? episode,
+    Array[Lyre::State::Entries::entry] entries,
+    Lyre::Extensions::Mcp::Offer mcp
+  ) -> Riffer::Rig::Runtime
 end

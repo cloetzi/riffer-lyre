@@ -23,6 +23,4 @@ module Lyre::Channel
       sent_at: Time
     ) -> instance
   end
-
-  def self.conversation_id: (String channel, String room) -> String
 end

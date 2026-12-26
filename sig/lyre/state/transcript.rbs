@@ -6,11 +6,26 @@ module Lyre::State::Transcript
   FORMAT_VERSION: Integer
   FRACTION_DIGITS: Integer
 
+  def start: (
+    Riffer::Rig::Runtime runtime,
+    Lyre::State::Sessions sessions,
+    conversation: String,
+    previous: String?,
+    carried: Array[Riffer::Rig::Stores::MessageEntry],
+    clock: ^() -> Time
+  ) -> void
+
   def record: (Riffer::Rig::Runtime runtime, Lyre::State::Sessions sessions, clock: ^() -> Time) -> void
 
-  def snapshot: (Lyre::State::Sessions sessions, String id) -> Hash[Symbol, untyped]
+  def snapshot: (String? id, Array[Lyre::State::Entries::entry] entries) -> Hash[Symbol, untyped]
+
+  def last_at: (Array[Lyre::State::Entries::entry] entries) -> Time
+
+  def messages_in: (Array[Lyre::State::Entries::entry] entries) -> Array[Riffer::Rig::Stores::MessageEntry]
 
   private
+
+  def timestamp: (^() -> Time clock) -> String
 
   def header: (Riffer::Rig::Runtime runtime, String now) -> Riffer::Rig::Stores::Header
 

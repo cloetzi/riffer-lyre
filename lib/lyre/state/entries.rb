@@ -7,6 +7,8 @@ module Lyre::State::Entries
     case entry
     when Riffer::Rig::Stores::Header
       dump_header(entry)
+    when Lyre::State::Episode
+      {type: "episode", **entry.to_h}
     when Riffer::Rig::Stores::MessageEntry
       {type: "message", message: entry.message, recorded_at: entry.recorded_at}
     when Riffer::Rig::Stores::ModelEntry
@@ -24,6 +26,13 @@ module Lyre::State::Entries
 
     recorded_at = saved.fetch(:recorded_at)
     case type
+    when "episode"
+      Lyre::State::Episode.new(
+        id: saved.fetch(:id),
+        conversation: saved.fetch(:conversation),
+        previous: saved.fetch(:previous),
+        recorded_at:
+      )
     when "message"
       Riffer::Rig::Stores::MessageEntry.new(message: saved.fetch(:message), recorded_at:)
     when "model"

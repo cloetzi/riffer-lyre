@@ -99,9 +99,10 @@ describe Lyre::CLI::Serve do
         rooms = channel.take(2).map(&:first).sort
       end
 
-      sessions = Dir.children(File.join(state_dir, "runtime/sessions"))
+      sessions = Lyre::State::Sessions.new(File.join(state_dir, "runtime/sessions"))
+      saved = %w[matrix:!home matrix:!work].map { |id| sessions.latest_episode(id)&.conversation }
 
-      assert_equal([%w[!home !work], 2], [rooms, sessions.size])
+      assert_equal([%w[!home !work], %w[matrix:!home matrix:!work]], [rooms, saved])
     end
 
     it "does not answer someone who is not allowed" do

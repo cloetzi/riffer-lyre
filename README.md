@@ -57,6 +57,12 @@ The part of `model` before the first `/` is the name of the provider, which you 
 
 Conversations only go where the settings say. Lyre refuses to start when a variable such as `OPENAI_BASE_URL` or `OPENAI_CUSTOM_HEADERS` is set.
 
+`episodes` says when a long chat starts afresh behind the scenes, so that the model never gets all of it: after `idle_hours` of quiet (4 unless set), or when it no longer fits the model. The model then sees the last `carry_messages` messages (6 unless set) of what was said before. Every message stays saved. `lyre ask` doesn't use this setting, because it saves nothing.
+
+```json
+"episodes": { "idle_hours": 4, "carry_messages": 6 }
+```
+
 Five commands work on a profile. From a checkout of this repository, run them as `exe/lyre`:
 
 | Command       | What it does                                            |

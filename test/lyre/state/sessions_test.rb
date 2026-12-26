@@ -113,6 +113,38 @@ describe Lyre::State::Sessions do
     end
   end
 
+  describe "#latest_episode" do
+    def start(id, conversation: "room", previous: nil)
+      sessions.append(id, SessionHeader.build(id:))
+      sessions.append(
+        id,
+        Lyre::State::Episode.new(id:, conversation:, previous:, recorded_at: "2026-01-02T03:04:05.000Z")
+      )
+    end
+
+    it "leaves out a session that a crash cut off before it named its conversation" do
+      start("a")
+      sessions.append("b", SessionHeader.build(id: "b"))
+
+      assert_equal("a", sessions.latest_episode("room").id)
+    end
+
+    it "leaves out the episodes of other conversations" do
+      start("a", conversation: "!other/room:example.org")
+
+      assert_nil(sessions.latest_episode("room"))
+    end
+
+    it "is the episode that no other one follows, whatever the file names" do
+      start("c")
+      start("a", previous: "c")
+      start("b", previous: "a")
+      start("d", conversation: "other")
+
+      assert_equal("b", sessions.latest_episode("room").id)
+    end
+  end
+
   describe "#delete" do
     it "removes the session" do
       save

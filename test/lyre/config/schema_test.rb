@@ -154,6 +154,25 @@ describe Lyre::Config::Schema do
       )
     end
 
+    it "reports an episodes.idle_hours that is not a positive number" do
+      assert_equal(
+        ["#{path}: \"episodes.idle_hours\" must be a positive number"],
+        check({"model" => "mock/model", "episodes" => {"idle_hours" => 0}}, sources_for("model", "episodes.idle_hours"))
+      )
+    end
+
+    [-1, 1.5].each do |count|
+      it "reports an episodes.carry_messages of #{count}" do
+        assert_equal(
+          ["#{path}: \"episodes.carry_messages\" must be a whole number, 0 or more"],
+          check(
+            {"model" => "mock/model", "episodes" => {"carry_messages" => count}},
+            sources_for("model", "episodes.carry_messages")
+          )
+        )
+      end
+    end
+
     it "reports a provider without a url" do
       assert_equal(["missing key \"providers.local.url\""], check_provider({"key" => ["LOCAL_KEY"]}, "key"))
     end
@@ -401,6 +420,7 @@ describe Lyre::Config::Schema do
         "model" => "anthropic/claude-sonnet-4-5",
         "reasoning" => "high",
         "max_steps" => 20,
+        "episodes" => {"idle_hours" => 0.5, "carry_messages" => 0},
         "extensions" => {"disabled" => %w[mcp skills]},
         "channels" => {"matrix" => {"allowed" => ["@owner:example.org"]}},
         "mcp" => {
@@ -422,6 +442,8 @@ describe Lyre::Config::Schema do
         "model",
         "reasoning",
         "max_steps",
+        "episodes.idle_hours",
+        "episodes.carry_messages",
         "extensions.disabled",
         "channels.matrix.allowed",
         "mcp.servers.calendar.url",

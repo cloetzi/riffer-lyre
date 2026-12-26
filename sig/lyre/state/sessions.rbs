@@ -8,11 +8,13 @@ class Lyre::State::Sessions
 
   def initialize: (String dir) -> void
 
-  def append: (String id, Riffer::Rig::Stores::entry entry) -> void
+  def append: (String id, Lyre::State::Entries::entry entry) -> void
 
-  def read: (String id) -> Array[Riffer::Rig::Stores::entry]
+  def read: (String id) -> Array[Lyre::State::Entries::entry]
 
   def list: (?cwd: String?) -> Array[Riffer::Rig::Stores::Header]
+
+  def latest_episode: (String conversation) -> Lyre::State::Episode?
 
   def delete: (String id) -> void
 
@@ -20,13 +22,17 @@ class Lyre::State::Sessions
 
   def path_of: (String id) -> String
 
-  def line_of: (String id, Riffer::Rig::Stores::entry entry) -> String
+  def line_of: (String id, Lyre::State::Entries::entry entry) -> String
 
   def broken_end?: (File file) -> bool
 
-  def entries: (String path) -> Enumerator::Lazy[Riffer::Rig::Stores::entry, void]
+  def entries: (String path) -> Enumerator::Lazy[Lyre::State::Entries::entry, void]
 
-  def entry_of: (String line, Time updated) -> Riffer::Rig::Stores::entry?
+  def entry_of: (String line, Time updated) -> Lyre::State::Entries::entry?
+
+  def paths: () -> Array[String]
+
+  def episode_of: (String path) -> Lyre::State::Episode?
 
   def header_of: (String path) -> Riffer::Rig::Stores::Header?
 end

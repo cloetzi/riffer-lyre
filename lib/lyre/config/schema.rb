@@ -55,6 +55,10 @@ module Lyre::Config::Schema
     value.is_a?(Integer) && value.positive? ? nil : "must be a positive integer"
   end
 
+  COUNT_CHECK = lambda do |value|
+    value.is_a?(Integer) && !value.negative? ? nil : "must be a whole number, 0 or more"
+  end
+
   EXTENSIONS_CHECK = lambda do |value|
     problem = STRING_ARRAY_CHECK.call(value)
     next problem if problem
@@ -123,6 +127,12 @@ module Lyre::Config::Schema
       "model" => Leaf.new(check: MODEL_CHECK, required: true),
       "reasoning" => Leaf.new(check: REASONING_CHECK),
       "max_steps" => Leaf.new(check: POSITIVE_INTEGER_CHECK),
+      "episodes" => Branch.new(
+        children: {
+          "idle_hours" => Leaf.new(check: POSITIVE_NUMBER_CHECK),
+          "carry_messages" => Leaf.new(check: COUNT_CHECK)
+        }
+      ),
       "providers" => Branch.new(
         dynamic: Branch.new(
           children: {
