@@ -1,0 +1,53 @@
+class Lyre::State::Episodes
+  SECONDS_PER_HOUR: Integer
+  FRACTION_DIGITS: Integer
+
+  @sessions: Lyre::State::Sessions
+  @settings: Lyre::Config::Episodes
+  @fingerprint: String
+  @clock: ^() -> Time
+  @latest: Lyre::State::Episode?
+  @open: bool
+  @used_at: Time
+  @carried: Array[Lyre::State::Entries::entry]?
+
+  attr_reader conversation: String
+
+  def initialize: (
+    String conversation,
+    sessions: Lyre::State::Sessions,
+    settings: Lyre::Config::Episodes,
+    fingerprint: String,
+    clock: ^() -> Time
+  ) -> void
+
+  def open?: () -> bool
+
+  def id: () -> String?
+
+  def over: () -> String?
+
+  def entries: () -> Array[Lyre::State::Entries::entry]
+
+  def close: (String reason, carry: Array[Lyre::State::Entries::entry]) -> void
+
+  def carry: (Array[Lyre::State::Entries::entry] entries) -> void
+
+  def carried: () -> Array[Riffer::Rig::Stores::MessageEntry]
+
+  def start: (Riffer::Rig::Runtime runtime, Array[Riffer::Rig::Stores::MessageEntry] carried) -> void
+
+  def save: (Riffer::Messages::Base message, Lyre::Prompt prompt) -> void
+
+  def note: (String line) -> void
+
+  def withdraw: (String ref) -> void
+
+  private
+
+  def read: () -> Array[Lyre::State::Entries::entry]
+
+  def append: (Lyre::State::Entries::entry entry) -> void
+
+  def timestamp: () -> String
+end

@@ -20,6 +20,13 @@ class Lyre::State
 
   def channel_folder: (String name) -> String
 
+  def episodes: (
+    String conversation,
+    settings: Lyre::Config::Episodes,
+    fingerprint: String,
+    clock: ^() -> Time
+  ) -> Lyre::State::Episodes
+
   def journal: (String channel) -> Lyre::State::Journal
 
   private

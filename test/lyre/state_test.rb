@@ -135,6 +135,17 @@ describe Lyre::State do
       assert_equal([%w[owner model], OwnerPrompt.build("Hi", ref: "$1")], [sources, prompt])
     end
 
+    it "gives the episodes of milestone 1 no profile" do
+      File.write(
+        File.join(FileUtils.mkdir_p(File.join(dir, "runtime/sessions"), mode: 0o700).fetch(0), "a.jsonl"),
+        "{\"type\":\"episode\",\"id\":\"a\",\"conversation\":\"room\",\"previous\":null,\"recorded_at\":\"2026\"}\n"
+      )
+      File.chmod(0o700, dir)
+      episode = open_state { |state| state.sessions.read("a").first }
+
+      assert_equal(["room", nil], [episode.conversation, episode.fingerprint])
+    end
+
     it "can be opened again after the block raised" do
       begin
         open_state { raise IOError, "gone" }

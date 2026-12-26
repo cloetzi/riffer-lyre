@@ -7,6 +7,8 @@ class Lyre::State::Sessions
 
   def initialize: (String dir, Lyre::State::WriteLock writes) -> void
 
+  def start: (String id, Array[Lyre::State::Entries::entry] entries) -> void
+
   def append: (String id, Lyre::State::Entries::entry entry) -> void
 
   def read: (String id) -> Array[Lyre::State::Entries::entry]
@@ -14,6 +16,8 @@ class Lyre::State::Sessions
   def list: (?cwd: String?) -> Array[Riffer::Rig::Stores::Header]
 
   def latest_episode: (String conversation) -> Lyre::State::Episode?
+
+  def closed_episodes: () -> Array[Lyre::State::Episode]
 
   def delete: (String id) -> void
 

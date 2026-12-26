@@ -1,0 +1,14 @@
+{"event":"password_needed"}
+{"event":"signed_in","user":"@lyre:example.org"}
+{"event":"verification_needed","user":"@owner:example.org"}
+{"event":"compare","user":"@owner:example.org","emoji":[{"symbol":"🐶","name":"Dog"},{"symbol":"🔑","name":"Key"}]}
+{"event":"verified","user":"@owner:example.org"}
+{"event":"verification_failed","user":"@owner:example.org","problem":"cancelled"}
+{"event":"done"}
+{"event":"ready"}
+{"event":"message","room":"!home:example.org","sender":"@owner:example.org","id":"$1","sent_at_ms":1500,"text":"Hi"}
+{"event":"position","position":"s2"}
+{"event":"sent","request":1}
+{"event":"not_sent","request":2,"problem":"no such room"}
+{"event":"note","text":"left a room"}
+{"event":"failed","problem":"the homeserver does not answer"}
