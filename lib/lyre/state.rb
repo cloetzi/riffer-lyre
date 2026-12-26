@@ -22,33 +22,54 @@ class Lyre::State
     end
   end
 
-  def self.claim(dir, profile, migrations)
-    path = File.realdirpath(dir)
-    refusal = Lyre::State::Folder.refusal(path, profile:)
-    raise Lyre::Invalid, ["#{dir}: #{refusal}"] if refusal
+  def self.open_beside(dir, profile:, migrations: MIGRATIONS)
+    yield(beside(dir, profile, migrations))
+  end
 
+  def self.claim(dir, profile, migrations)
+    path = allowed_path(dir, profile)
     lock = Lyre::State::Folder.lock(Lyre::State::Folder.create(path))
     raise Lyre::Invalid, ["#{dir}: another Lyre is using the state folder"] unless lock
 
-    problem = Lyre::State::Upgrade.call(path, migrations)
+    writes = Lyre::State::WriteLock.new(path)
+    problem = writes.share { Lyre::State::Upgrade.call(path, migrations) }
     if problem
       lock.close
       raise Lyre::Invalid, ["#{dir}: #{problem}"]
     end
 
-    [new(path), lock]
+    [new(path, writes), lock]
   rescue SystemCallError => e
     raise Lyre::Invalid, ["#{dir}: cannot be the state folder: #{e.message}"]
   end
 
-  private_class_method :new, :claim
+  def self.beside(dir, profile, migrations)
+    path = allowed_path(dir, profile)
+    problem = Lyre::State::Upgrade.outdated(path, migrations)
+    raise Lyre::Invalid, ["#{dir}: #{problem}"] if problem
+
+    Lyre::State::Beside.new(path, Lyre::State::WriteLock.new(path))
+  rescue SystemCallError => e
+    raise Lyre::Invalid, ["#{dir}: cannot be the state folder: #{e.message}"]
+  end
+
+  def self.allowed_path(dir, profile)
+    path = File.realdirpath(dir)
+    refusal = Lyre::State::Folder.refusal(path, profile:)
+    raise Lyre::Invalid, ["#{dir}: #{refusal}"] if refusal
+
+    path
+  end
+
+  private_class_method :new, :claim, :beside, :allowed_path
 
   # @dynamic sessions
   attr_reader :sessions
 
-  def initialize(path)
+  def initialize(path, writes)
+    @writes = writes
     @runtime = Lyre::State::Folder.create(File.join(path, "runtime"))
-    @sessions = Lyre::State::Sessions.new(runtime_folder("sessions"))
+    @sessions = Lyre::State::Sessions.new(runtime_folder("sessions"), writes)
     freeze
   end
 
@@ -58,7 +79,9 @@ class Lyre::State
     Lyre::State::Episodes.new(conversation, sessions: @sessions, settings:, fingerprint:, clock:)
   end
 
-  def journal(channel) = Lyre::State::Journal.new(File.join(runtime_folder("journals"), "#{channel}.jsonl"))
+  def journal(channel)
+    Lyre::State::Journal.new(File.join(runtime_folder("journals"), "#{channel}.jsonl"), @writes)
+  end
 
   private
 

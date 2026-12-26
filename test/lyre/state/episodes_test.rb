@@ -8,7 +8,7 @@ require "tmpdir"
 
 describe Lyre::State::Episodes do
   let(:dir) { Dir.mktmpdir }
-  let(:sessions) { Lyre::State::Sessions.new(dir) }
+  let(:sessions) { Lyre::State::Sessions.new(dir, Lyre::State::WriteLock.new(dir)) }
   let(:now) { [Time.new(2026, 1, 2, 3, 4, 5.678r, "+01:00")] }
   let(:episodes) { opened }
 

@@ -14,7 +14,7 @@ describe Lyre::Daemon::Router do
 
   after { FileUtils.remove_entry(dir) }
 
-  def journal = Lyre::State::Journal.new(File.join(dir, "matrix.jsonl"))
+  def journal = Lyre::State::Journal.new(File.join(dir, "matrix.jsonl"), Lyre::State::WriteLock.new(dir))
 
   def start(channel: self.channel(), allowed: ["@owner"], broken: -> (_problem) { }, &)
     clock = -> { now }

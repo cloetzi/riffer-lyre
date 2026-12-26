@@ -1,0 +1,8 @@
+class Lyre::State::Beside
+  @path: String
+  @writes: Lyre::State::WriteLock
+
+  def initialize: (String path, Lyre::State::WriteLock writes) -> void
+
+  def hold_writes: [T] () { (String path) -> T } -> T
+end

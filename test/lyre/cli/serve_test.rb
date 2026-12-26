@@ -168,7 +168,10 @@ describe Lyre::CLI::Serve do
         rooms = channel.take(2).map(&:first).sort
       end
 
-      sessions = Lyre::State::Sessions.new(File.join(state_dir, "runtime/sessions"))
+      sessions = Lyre::State::Sessions.new(
+        File.join(state_dir, "runtime/sessions"),
+        Lyre::State::WriteLock.new(state_dir)
+      )
       saved = %w[matrix:!home matrix:!work].map { |id| sessions.latest_episode(id)&.conversation }
 
       assert_equal([%w[!home !work], %w[matrix:!home matrix:!work]], [rooms, saved])

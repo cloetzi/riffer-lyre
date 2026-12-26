@@ -8,11 +8,19 @@ module Lyre::State::Upgrade
   FIRST: Integer
   FILE: String
   UNFINISHED: String
+  INVALID: String
+  OLDER: String
   NUMBER: Regexp
 
   def call: (String dir, Array[migration] migrations) -> String?
 
+  def outdated: (String dir, Array[migration] migrations) -> String?
+
   private
+
+  def newer: (Integer found, Integer current) -> String
+
+  def used?: (String dir) -> bool
 
   def version_of: (String dir, Integer current) -> Integer?
 
