@@ -37,7 +37,11 @@ module Lyre::Mcp::ToolResult
   def self.cut(text, max_result)
     return [text].reject(&:empty?) if text.length <= max_result
 
-    [text[0, max_result].to_s, "[Cut #{text.length - max_result} of #{text.length} characters]"]
+    [
+      text[0, max_result].to_s,
+      "[Cut: these are the first #{max_result} of #{text.length} characters. " \
+        "To see the rest, ask for less or for a later part, if the tool allows it.]"
+    ]
   end
 
   private_class_method :cut

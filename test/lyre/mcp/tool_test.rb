@@ -70,7 +70,7 @@ describe Lyre::Mcp::Tool do
       with_tool("say.hello", max_result: 5) do |tool|
         response = tool.new.call_with_validation(context:, name: "Ada")
 
-        assert_equal("Hello\n[Cut 4 of 9 characters]", response.content)
+        assert_match(/\AHello\n\[Cut: these are the first 5 of 9 characters\./, response.content)
       end
     end
 
