@@ -11,6 +11,9 @@ class Lyre::Conversation
   @runtime: Riffer::Rig::Runtime?
   @episode: String?
   @carried: Array[Riffer::Rig::Stores::MessageEntry]?
+  @definitions: Hash[String, Lyre::Extensions::Mcp::definition?]
+  @told: Array[String]
+  @down: Array[String]
 
   attr_reader id: String
 
@@ -40,9 +43,17 @@ class Lyre::Conversation
 
   def repeat: (String text, Lyre::Turn::_Output output) -> Symbol?
 
-  def build_runtime: () -> Riffer::Rig::Runtime
+  def runtime_with: (Lyre::Extensions::Mcp::Offer mcp) -> Riffer::Rig::Runtime
 
-  def start_episode: (Array[Riffer::Rig::Stores::MessageEntry] carried) -> Riffer::Rig::Runtime
+  def tell_missing: (Lyre::Extensions::Mcp::Offer mcp, Lyre::Turn::_Output output) -> void
 
-  def runtime_from: (String? episode, Array[Lyre::State::Entries::entry] entries) -> Riffer::Rig::Runtime
+  def build_runtime: (Lyre::Extensions::Mcp::Offer mcp) -> Riffer::Rig::Runtime
+
+  def start_episode: (Array[Riffer::Rig::Stores::MessageEntry] carried, Lyre::Extensions::Mcp::Offer mcp) -> Riffer::Rig::Runtime
+
+  def runtime_from: (
+    String? episode,
+    Array[Lyre::State::Entries::entry] entries,
+    Lyre::Extensions::Mcp::Offer mcp
+  ) -> Riffer::Rig::Runtime
 end

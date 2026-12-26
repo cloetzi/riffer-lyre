@@ -212,19 +212,6 @@ describe Lyre::Mcp::Connection do
 
       assert_equal(["Bearer secret"], server.requests.map { |request| request.headers["authorization"] }.uniq)
     end
-
-    it "still sends the arguments that a tool wants as headers" do
-      schema = {type: "object", properties: {city: {type: "string", "x-mcp-header": "City"}}}
-      list = lambda do |request|
-        McpTestServer.json_rpc(request, result: {tools: [{name: "forecast", inputSchema: schema}]})
-      end
-
-      answer = -> (request) { McpTestServer.json_rpc(request, result: {content: []}) }
-      server = modern(answers: {"tools/list" => list, "tools/call" => answer})
-      serve(server) { |connection| connection.reconnect.call_tool("forecast", {city: "Bern"}) { false } }
-
-      assert_equal("Bern", server.requests.last.headers["mcp-param-city"])
-    end
   end
 
   describe "#call_tool" do

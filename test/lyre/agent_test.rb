@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/conversation_folder"
 require "support/mcp_test_server"
 require "support/profile_folder"
 require "support/scripted_provider"
@@ -98,23 +99,6 @@ describe Lyre::Agent do
     end
   end
 
-  describe "#missing" do
-    it "is empty when every server and tool can be used" do
-      write_settings
-
-      assert_empty(open_agent(&:missing))
-    end
-
-    it "names the servers that could not be reached and the tools that can't be used" do
-      write_settings({"greeter" => run_server.url, "down" => "http://127.0.0.1:9/mcp"})
-
-      assert_equal(
-        ["MCP server \"down\"", "MCP tool \"say.hi\"", "MCP tool \"say_hi\""],
-        open_agent(&:missing).map { |notice| notice[/\AMCP \w+ "[^"]+"/] }
-      )
-    end
-  end
-
   describe "#fingerprint" do
     it "is the fingerprint of the profile" do
       write_settings
@@ -129,6 +113,23 @@ describe Lyre::Agent do
       write_settings({}, "episodes" => {"idle_hours" => 8})
 
       assert_equal(8, open_agent(&:episodes).idle_hours)
+    end
+  end
+
+  describe "#missing" do
+    it "is empty when every server and tool can be used" do
+      write_settings
+
+      assert_empty(open_agent(&:missing))
+    end
+
+    it "names the servers that could not be reached and the tools that can't be used" do
+      write_settings({"greeter" => run_server.url, "down" => "http://127.0.0.1:9/mcp"})
+
+      assert_equal(
+        ["MCP server \"down\"", "MCP tool \"say.hi\"", "MCP tool \"say_hi\""],
+        open_agent(&:missing).map { |notice| notice[/\AMCP \w+ "[^"]+"/] }
+      )
     end
   end
 
@@ -207,6 +208,37 @@ describe Lyre::Agent do
       saved = {id: "a", messages: [{role: "user", content: "Hi"}], model: nil, reasoning: nil, skills: []}
 
       assert_equal("a", open_agent { |agent| build_runtime(agent, snapshot: saved).id })
+    end
+  end
+
+  describe "#rebuild_runtime" do
+    it "gives an open conversation the new tools and keeps its persona and messages" do
+      write_settings
+      profile.write("AGENTS.md", "Be terse.")
+      provider = ScriptedProvider.answer_with({content: "Hello."}, {content: "Bye."})
+      tool = Lyre::Mcp::Tool.build(
+        "a__b",
+        "b",
+        nil,
+        MCP::Client::Tool.new(name: "b", description: "", input_schema: {}),
+        timeout: 1,
+        max_result: 1
+      )
+      extension = Riffer::Rig.extension("mcp") { |rig| rig.tool(tool) }
+      open_agent do |agent|
+        runtime = build_runtime(agent)
+        runtime.ask("Hello?")
+        agent.rebuild_runtime(runtime, mcp: agent.mcp.with(extension:))
+        runtime.ask("Bye?")
+      end
+
+      first, second = provider.calls
+      system, *messages = ConversationFolder.texts(second.fetch(:messages))
+
+      assert_equal(
+        [[], ["a__b"], true, ["Hello?", "Hello.", "Bye?"]],
+        [*[first, second].map { |call| call.fetch(:tools).map(&:name) }, system.include?("Be terse."), messages]
+      )
     end
   end
 end

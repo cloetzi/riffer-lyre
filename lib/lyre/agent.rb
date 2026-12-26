@@ -6,12 +6,9 @@ class Lyre::Agent
     raise Lyre::Invalid, [Lyre::Config::ReadOnly.problem(writable)] if writable
 
     config = Lyre::Config.load(profile, env:)
-    servers, unreachable = Lyre::Mcp::Server.connect_all(connections(config), clock:)
+    servers = Lyre::Mcp::Server.connect_all(connections(config), clock:)
     begin
-      mcp, left_out = Lyre::Extensions::Mcp.call(servers, config.servers)
-      persona = Lyre::Extensions::Persona.call(config.instructions.persona)
-      extensions = [persona, Lyre::Extensions::Skills.call(config.instructions.skills), mcp]
-      yield(new(config:, cwd: profile.path, extensions:, env:, missing: unreachable + left_out))
+      yield(new(config:, cwd: profile.path, servers:, env:))
     ensure
       servers.each(&:close)
     end
@@ -35,15 +32,11 @@ class Lyre::Agent
 
   private_class_method :connections
 
-  # @dynamic missing
-  attr_reader :missing
-
-  def initialize(config:, cwd:, extensions:, env:, missing:)
+  def initialize(config:, cwd:, servers:, env:)
     @config = config
     @cwd = cwd
-    @extensions = extensions
+    @servers = servers
     @env = env
-    @missing = missing
     freeze
   end
 
@@ -51,7 +44,29 @@ class Lyre::Agent
 
   def episodes = @config.episodes
 
-  def build_runtime(host:, snapshot: nil)
-    Lyre::Runtime.build(@config, cwd: @cwd, extensions: @extensions, host:, env: @env, snapshot:)
+  def mcp = Lyre::Extensions::Mcp.call(@servers, @config.servers)
+
+  def missing
+    offer = mcp
+    offer.down.values + offer.left_out
+  end
+
+  def build_runtime(host:, mcp: self.mcp(), snapshot: nil)
+    Lyre::Runtime.build(@config, cwd: @cwd, extensions: extensions(mcp), host:, env: @env, snapshot:)
+  end
+
+  def rebuild_runtime(runtime, mcp:)
+    Lyre::Runtime.rebuild(runtime, @config, extensions: extensions(mcp))
+  end
+
+  private
+
+  def extensions(mcp)
+    instructions = @config.instructions
+    [
+      Lyre::Extensions::Persona.call(instructions.persona),
+      Lyre::Extensions::Skills.call(instructions.skills),
+      mcp.extension
+    ]
   end
 end

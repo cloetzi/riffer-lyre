@@ -5,6 +5,7 @@ require "support/mcp_test_server"
 
 describe Lyre::Mcp::Server do
   let(:events) { Queue.new }
+  let(:go_on) { Queue.new }
   let(:running) { [] }
   let(:clock) { -> { @now } }
 
@@ -33,12 +34,22 @@ describe Lyre::Mcp::Server do
     running.delete(server).stop
   end
 
-  def connect_all(servers, connect_seconds: 5)
+  def connect_all(servers, connect_seconds: 5, wait: -> (_seconds) { sleep })
     connections = servers.transform_values { |server| Lyre::Mcp::Connection.new(url: server.url, timeout: 5) }
-    Lyre::Mcp::Server.connect_all(connections, clock:, connect_seconds:)
+    Lyre::Mcp::Server.connect_all(connections, clock:, connect_seconds:, wait:)
   end
 
-  def connect(server, **) = connect_all({"calendar" => server}, **).first.fetch(0)
+  def connect(server, **) = connect_all({"calendar" => server}, **).fetch(0)
+
+  def problem_of(server, **) = connect(server, **).listing.problem
+
+  def tool_names(connected) = connected.listing.tools.map(&:name)
+
+  def connect_when_told_to(server, **)
+    connected = connect(server, wait: -> (seconds) { (events << seconds) && go_on.pop }, **)
+    pauses = events
+    [connected, -> { pauses.pop(timeout: 5) }]
+  end
 
   def text_of(result) = result["content"].first["text"]
 
@@ -91,54 +102,129 @@ describe Lyre::Mcp::Server do
   end
 
   describe ".connect_all" do
-    it "returns the servers that work, with their tools, when another is down" do
+    it "takes the tools of the servers that work when another is down" do
       dead = run_server
       kill(dead)
-      connected, _problems = connect_all({"calendar" => dead, "notes" => run_server})
-
-      assert_equal([["notes", %w[greet wait]]], connected.map { |server| [server.name, server.tools.map(&:name)] })
-    end
-
-    it "returns a problem for each server that is down" do
-      dead = run_server
-      kill(dead)
-      _connected, problems = connect_all({"calendar" => dead, "notes" => run_server})
-      starts = problems.map { |problem| problem[/\A.*: Failed to open TCP connection/] }
+      connected = connect_all({"calendar" => dead, "notes" => run_server})
 
       assert_equal(
-        ["MCP server \"calendar\" could not be connected, so its tools are missing: Failed to open TCP connection"],
-        starts
+        [["calendar", []], ["notes", %w[greet wait]]],
+        connected.map { |server| [server.name, tool_names(server)] }
+      )
+    end
+
+    it "names the problem of each server that is down" do
+      dead = run_server
+      kill(dead)
+      problems = connect_all({"calendar" => dead, "notes" => run_server}).map { |server| server.listing.problem }
+
+      assert_equal(
+        [
+          "MCP server \"calendar\" could not be connected, so its tools are missing: Failed to open TCP connection",
+          nil
+        ],
+        problems.map { |problem| problem&.slice(/\A.*: Failed to open TCP connection/) }
       )
     end
 
     it "gives up on a server that does not answer in time" do
       hanging = run_server(answers: {"server/discover" => slow})
-      result = connect_all({"calendar" => hanging}, connect_seconds: 0.2)
-      problem = "MCP server \"calendar\" could not be connected, so its tools are missing: no answer within 0.2 seconds"
 
-      assert_equal([[], [problem]], result)
+      assert_equal(
+        "MCP server \"calendar\" could not be connected, so its tools are missing: no answer within 0.2 seconds",
+        problem_of(hanging, connect_seconds: 0.2)
+      )
     end
 
     it "gives up on a server that does not list its tools" do
       refuse = -> (request) { McpTestServer.json_rpc(request, error: {code: -32_601, message: "Method not found"}) }
-      result = connect_all({"calendar" => run_server(answers: {"tools/list" => refuse})})
-      problem = "MCP server \"calendar\" could not be connected, so its tools are missing: Method not found"
 
-      assert_equal([[], [problem]], result)
+      assert_equal(
+        "MCP server \"calendar\" could not be connected, so its tools are missing: Method not found",
+        problem_of(run_server(answers: {"tools/list" => refuse}))
+      )
     end
 
     it "keeps a server's error message on one line, without its escape codes" do
       error = {code: -32_603, message: "broken\n\e[2JMCP server \"other\" is fine"}
       refuse = -> (request) { McpTestServer.json_rpc(request, error:) }
-      _connected, problems = connect_all({"calendar" => run_server(answers: {"tools/list" => refuse})})
 
       assert_equal(
-        [
-          "MCP server \"calendar\" could not be connected, so its tools are missing: " \
-            "broken [2JMCP server \"other\" is fine"
-        ],
-        problems
+        "MCP server \"calendar\" could not be connected, so its tools are missing: " \
+          "broken [2JMCP server \"other\" is fine",
+        problem_of(run_server(answers: {"tools/list" => refuse}))
       )
+    end
+
+    %i[modern legacy].each do |era|
+      it "takes the tools of a #{era} server that comes back, and can call them" do
+        server = run_server(era)
+        kill(server)
+        connected, pause = connect_when_told_to(server)
+        @now = pause.call
+        run_server(era, port: server.port)
+        go_on << true
+        wait_until { connected.listing.problem.nil? }
+
+        assert_equal([%w[greet wait], "Hello"], [tool_names(connected), greet(connected)])
+      end
+    end
+
+    it "tries again after pauses that grow like those after a failed call" do
+      server = run_server
+      kill(server)
+      connected, pause = connect_when_told_to(server)
+      pauses = Array.new(11) do
+        seconds = pause.call
+        @now += seconds
+        go_on << true
+        seconds
+      end
+
+      connected.close
+
+      assert_equal([1, 2, 4, 8, 16, 32, 64, 128, 256, 300, 300], pauses)
+    end
+
+    it "does not wait when the pause is already over" do
+      server = run_server(answers: {"tools/list" => status(500)})
+      times = [0.0, 5.0]
+      connection = Lyre::Mcp::Connection.new(url: server.url, timeout: 5)
+      wait = -> (seconds) { (events << seconds) && sleep }
+      Lyre::Mcp::Server.connect_all({"calendar" => connection}, clock: -> { times.shift }, wait:)
+
+      assert_in_delta(0.0, events.pop(timeout: 5))
+    end
+
+    it "starts with a short pause again once the server came back" do
+      server = run_server
+      kill(server)
+      connected, pause = connect_when_told_to(server)
+      2.times do
+        @now += pause.call
+        go_on << true
+      end
+
+      pause.call
+      restarted = run_server(port: server.port)
+      go_on << true
+      wait_until { connected.listing.problem.nil? }
+      @now += 4
+      kill(restarted)
+      greet(connected)
+
+      assert_match(/in 1 seconds/, greet(connected))
+    end
+
+    it "ends the session of a try that got no tools" do
+      server = run_server(:legacy, answers: {"tools/list" => status(500)})
+      _connected, pause = connect_when_told_to(server)
+      pause.call
+      go_on << true
+      pause.call
+      wait_until { methods_seen(server).count("DELETE") == 2 }
+
+      assert_equal(2, methods_seen(server).count("initialize"))
     end
   end
 
@@ -155,7 +241,8 @@ describe Lyre::Mcp::Server do
         headers: {"X-Key" => "header-key"},
         secrets: [secret, "header-key"]
       )
-      Lyre::Mcp::Server.connect_all({"calendar" => connection}, clock:, connect_seconds: 5)
+      wait = -> (_seconds) { sleep }
+      Lyre::Mcp::Server.connect_all({"calendar" => connection}, clock:, connect_seconds: 5, wait:).fetch(0)
     end
 
     def refuse(message:, data: nil)
@@ -176,34 +263,31 @@ describe Lyre::Mcp::Server do
     it "does not print them when the connection is refused" do
       dead = run_server
       kill(dead)
-      _connected, problems = connect_with_secrets(dead)
+      problem = connect_with_secrets(dead).listing.problem
 
-      assert(refused_without_traces?(problems.join))
+      assert(refused_without_traces?(problem))
     end
 
     it "puts [secret] in their place when connecting answers with a status 500" do
       server = run_server(answers: {"tools/list" => status(500)})
-      _connected, problems = connect_with_secrets(server)
 
       assert_equal(
-        [
-          "MCP server \"calendar\" could not be connected, so its tools are missing: the server responded with " \
-            "status 500 for POST #{server.url}/[secret]?api_key=[secret]"
-        ],
-        problems
+        "MCP server \"calendar\" could not be connected, so its tools are missing: the server responded with " \
+          "status 500 for POST #{server.url}/[secret]?api_key=[secret]",
+        connect_with_secrets(server).listing.problem
       )
     end
 
     it "puts [secret] in their place when a call answers with a status 500" do
       server = run_server(answers: {"tools/call" => status(500)})
-      text = greet(connect_with_secrets(server).first.fetch(0))
+      text = greet(connect_with_secrets(server))
 
       assert_match(%r{status 500 for POST #{server.url}/\[secret\]\?api_key=\[secret\]\z}, text)
     end
 
     it "puts [secret] in their place when reconnecting answers with a status 500" do
       server = run_server
-      connected = connect_with_secrets(server).first.fetch(0)
+      connected = connect_with_secrets(server)
       kill(server)
       greet(connected)
       run_server(port: server.port, answers: {"server/discover" => status(500), "initialize" => status(500)})
@@ -214,7 +298,7 @@ describe Lyre::Mcp::Server do
 
     it "does not print them when the connection for a call is refused" do
       server = run_server
-      connected = connect_with_secrets(server).first.fetch(0)
+      connected = connect_with_secrets(server)
       kill(server)
 
       assert(refused_without_traces?(greet(connected)))
@@ -222,14 +306,14 @@ describe Lyre::Mcp::Server do
 
     it "puts [secret] in their place when a JSON-RPC error repeats them" do
       answer = refuse(message: "no user #{secret}", data: "/mcp/#{encoded} with header-key")
-      connected = connect_with_secrets(run_server(answers: {"tools/call" => answer})).first.fetch(0)
+      connected = connect_with_secrets(run_server(answers: {"tools/call" => answer}))
 
       assert_equal("no user [secret]: /mcp/[secret] with [secret]", greet(connected))
     end
 
     it "leaves no part of a secret where a long message is cut" do
       answer = refuse(message: "#{"x" * 298}#{secret}")
-      connected = connect_with_secrets(run_server(answers: {"tools/call" => answer})).first.fetch(0)
+      connected = connect_with_secrets(run_server(answers: {"tools/call" => answer}))
 
       assert_equal("#{"x" * 298}[s", greet(connected))
     end
@@ -244,7 +328,7 @@ describe Lyre::Mcp::Server do
       text = greet(connected)
 
       assert_equal(
-        ["Hello", %w[tools/call server/discover initialize notifications/initialized tools/call]],
+        ["Hello", %w[tools/call server/discover initialize notifications/initialized tools/list tools/call]],
         [text, methods_seen(restarted)]
       )
     end
@@ -260,7 +344,7 @@ describe Lyre::Mcp::Server do
       greet(connected)
 
       assert_equal(
-        [nil, 1, %w[notifications/initialized tools/call]],
+        [nil, 1, %w[tools/list tools/call]],
         [result, sent, methods_seen(restarted).last(2)]
       )
     end
@@ -378,6 +462,48 @@ describe Lyre::Mcp::Server do
 
         assert_equal(["Connection refused", "Hello"], [failure, greet(connected)])
       end
+    end
+
+    it "reads the tool list again when it reconnects" do
+      server = run_server
+      connected = connect(server)
+      kill(server)
+      greet(connected)
+      running <<
+        McpTestServer.modern(port: server.port) do |mcp|
+          define_tools(mcp)
+          mcp.define_tool(name: "wave", description: "Waves", input_schema: {type: "object"}) { nil }
+        end
+
+      @now = 1.0
+      greet(connected)
+
+      assert_equal(%w[greet wait wave], tool_names(connected))
+    end
+
+    it "keeps the tools of a server that goes down" do
+      server = run_server
+      connected = connect(server)
+      kill(server)
+      greet(connected)
+      @now = 1.0
+      greet(connected)
+
+      assert_equal([%w[greet wait], nil], [tool_names(connected), connected.listing.problem])
+    end
+
+    it "still sends the arguments that a tool wants as headers after it reconnects" do
+      schema = {type: "object", properties: {city: {type: "string", "x-mcp-header": "City"}}}
+      list = -> (r) { McpTestServer.json_rpc(r, result: {tools: [{name: "forecast", inputSchema: schema}]}) }
+      server = run_server
+      connected = connect(server)
+      kill(server)
+      greet(connected)
+      restarted = run_server(port: server.port, answers: {"tools/list" => list})
+      @now = 1.0
+      connected.call_tool("forecast", {city: "Bern"}) { false }
+
+      assert_equal("Bern", restarted.requests.last.headers["mcp-param-city"])
     end
 
     it "repeats the call only once when the session expires again" do
@@ -590,6 +716,19 @@ describe Lyre::Mcp::Server do
       connected.close
 
       assert_equal(2, methods_seen(server).count("DELETE"))
+    end
+
+    it "stops trying to connect a server that was down" do
+      server = run_server
+      kill(server)
+      connected, pause = connect_when_told_to(server)
+      pause.call
+      connected.close
+      restarted = run_server(port: server.port)
+      go_on << true
+      sleep(0.2)
+
+      assert_empty(restarted.requests)
     end
 
     it "stops reconnecting" do
