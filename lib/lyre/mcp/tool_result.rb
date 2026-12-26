@@ -4,15 +4,27 @@ module Lyre::Mcp::ToolResult
   OTHER_TYPES = %w[image audio resource resource_link].freeze
 
   def self.to_response(result, max_result:)
-    content = result["content"]
-    return Riffer::Tools::Response.error("The server's answer has no content.") unless content.is_a?(Array)
+    content, structured = result.values_at("content", "structuredContent")
+    unless content.is_a?(Array) || structured.is_a?(Hash)
+      return Riffer::Tools::Response.error("The server's answer has no content.")
+    end
 
-    texts = content.filter_map { |item| item["text"] if item.is_a?(Hash) && item["type"] == "text" }
-    left_out = content.filter_map { |item| type_name(item["type"]) if item.is_a?(Hash) && item["type"] != "text" }
-    left_out += ["structured content"] if texts.empty? && result["structuredContent"]
-    answer = (cut(texts.join("\n"), max_result) + left_out_notice(left_out.tally)).join("\n")
+    items = Array(content)
+    text = items
+      .filter_map { |item| item["text"] if item.is_a?(Hash) && item["type"] == "text" }
+      .join("\n")
+    left_out = items.filter_map { |item| type_name(item["type"]) if item.is_a?(Hash) && item["type"] != "text" }
+    if text.empty? && structured.is_a?(Hash)
+      text = JSON.generate(structured)
+    elsif text.empty? && structured
+      left_out += ["structured content"]
+    end
+
+    answer = (cut(text, max_result) + left_out_notice(left_out.tally)).join("\n")
 
     result["isError"] ? Riffer::Tools::Response.error(answer) : Riffer::Tools::Response.text(answer)
+  rescue JSON::GeneratorError
+    Riffer::Tools::Response.error("The server's structured answer can't be written as JSON.")
   end
 
   def self.type_name(type)
