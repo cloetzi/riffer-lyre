@@ -148,6 +148,13 @@ describe Lyre::Channel::Matrix do
   end
 
   describe "#stop" do
+    it "tells the program, so that later messages stay on the homeserver" do
+      start
+      channel.stop
+
+      assert_equal({"command" => "stop"}, sidecar.written.pop(timeout: 5))
+    end
+
     it "keeps later messages out, but still sends" do
       start
       channel.stop

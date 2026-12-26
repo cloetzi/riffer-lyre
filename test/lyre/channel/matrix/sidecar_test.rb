@@ -90,6 +90,16 @@ describe Lyre::Channel::Matrix::Sidecar do
     end
   end
 
+  describe "#write" do
+    it "does nothing once the program has ended" do
+      sidecar = start("exit")
+      sidecar.each_event { nil }
+
+      assert_nil(sidecar.write({"command" => "stop"}))
+      sidecar.close
+    end
+  end
+
   describe "#close" do
     it "ends a program that does not end by itself" do
       sidecar = start("exec sleep 60")

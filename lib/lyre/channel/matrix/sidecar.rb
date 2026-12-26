@@ -41,6 +41,9 @@ class Lyre::Channel::Matrix::Sidecar
       @input.puts(JSON.generate(command))
       @input.flush
     end
+
+  rescue Errno::EPIPE
+    nil
   end
 
   def each_event

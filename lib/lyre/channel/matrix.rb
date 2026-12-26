@@ -41,6 +41,7 @@ class Lyre::Channel::Matrix
 
   def stop
     @mutex.synchronize { @receiving = false }
+    write({"command" => "stop"})
   end
 
   def close
