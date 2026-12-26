@@ -1,0 +1,6 @@
+class Lyre::State::Line < Data
+  attr_reader text: String
+  attr_reader recorded_at: String
+
+  def self.new: (text: String, recorded_at: String) -> instance
+end

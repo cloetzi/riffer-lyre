@@ -13,15 +13,35 @@ module Lyre::State::Transcript
     [header(runtime, recorded_at), episode, *carried].each { |entry| sessions.append(id, entry) }
   end
 
-  def record(runtime, sessions, clock:)
+  def record(runtime, sessions, prompt:, clock:)
     runtime.on_message do |message|
       sessions.append(
         runtime.id,
         Riffer::Rig::Stores::MessageEntry.new(
-          message: {**message.to_h, source: source_of(message)},
+          message: {**message.to_h, **origin_of(message, prompt.call)},
           recorded_at: timestamp(clock)
         )
       )
+    end
+  end
+
+  def note(id, sessions, line, clock:)
+    entry = Lyre::State::Line.new(text: line, recorded_at: timestamp(clock))
+    sessions.append(id, entry)
+    entry
+  end
+
+  def withdraw(id, sessions, ref, clock:)
+    sessions.append(id, Lyre::State::Withdrawal.new(ref:, recorded_at: timestamp(clock)))
+  end
+
+  def standing(entries)
+    withdrawn = entries
+      .each_with_index
+      .filter_map { |entry, index| [entry.ref, index] if entry.is_a?(Lyre::State::Withdrawal) }
+      .to_h
+    entries.each_with_index.filter_map do |entry, index|
+      entry unless entry.is_a?(Riffer::Rig::Stores::MessageEntry) && index < withdrawn.fetch(entry.message[:ref], 0)
     end
   end
 
@@ -32,7 +52,13 @@ module Lyre::State::Transcript
   end
 
   def last_at(entries)
-    times = entries.filter_map { |entry| entry.recorded_at unless entry.is_a?(Riffer::Rig::Stores::Header) }
+    times = entries.filter_map do |entry|
+      case entry
+      when Riffer::Rig::Stores::MessageEntry, Lyre::State::Episode
+        entry.recorded_at
+      end
+    end
+
     Time.new(times.last)
   end
 
@@ -57,14 +83,16 @@ module Lyre::State::Transcript
     )
   end
 
-  def source_of(message)
-    case message
-    when Riffer::Messages::Assistant
-      "model"
-    when Riffer::Messages::Tool
-      "tool"
+  def origin_of(message, prompt)
+    case message.role
+    when :assistant
+      {source: "model"}
+    when :tool
+      {source: "tool"}
+    when :user
+      message.content == prompt.text ? prompt.to_h.slice(:source, :ref, :said).compact : {source: "lyre"}
     else
-      message.instance_of?(Riffer::Messages::User) ? "owner" : "lyre"
+      {source: "lyre"}
     end
   end
 end

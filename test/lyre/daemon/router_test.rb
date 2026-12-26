@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "support/fake_channel"
+require "support/owner_prompt"
 require "tmpdir"
 
 describe Lyre::Daemon::Router do
@@ -29,12 +30,14 @@ describe Lyre::Daemon::Router do
     asked = self.asked()
     actor = Object.new
     %i[post tell resume].each do |name|
-      actor.define_singleton_method(name) { |text, _output| asked << [name, room, text] }
+      actor.define_singleton_method(name) { |said, _output| asked << [name, room, said] }
     end
 
     actor.define_singleton_method(:close) { yield(room) }
     actor
   end
+
+  def post(room, text) = [:post, room, OwnerPrompt.build(text, ref: "$#{text}")]
 
   def say(text, id: "$#{text}", room: "!home", sender: "@owner", age: 0, channel: self.channel())
     channel.say(text, id:, room:, sender:, sent_at: now - age)
@@ -70,7 +73,7 @@ describe Lyre::Daemon::Router do
       say("Two")
       say("Three", room: "!work")
 
-      assert_equal([[:post, "!home", "One"], [:post, "!home", "Two"], [:post, "!work", "Three"]], asked)
+      assert_equal([post("!home", "One"), post("!home", "Two"), post("!work", "Three")], asked)
     end
 
     it "gives an actor the way to tell that it broke down" do
@@ -88,7 +91,7 @@ describe Lyre::Daemon::Router do
       journal.finish("$One")
       say("One", channel: restart)
 
-      assert_equal([[:post, "!home", "One"]], asked)
+      assert_equal([post("!home", "One")], asked)
     end
 
     it "answers a message after a restart that was still waiting, before newer ones" do
@@ -97,17 +100,18 @@ describe Lyre::Daemon::Router do
       asked.clear
       say("Two", channel: restart)
 
-      assert_equal([[:post, "!home", "One"], [:post, "!home", "Two"]], asked)
+      assert_equal([post("!home", "One"), post("!home", "Two")], asked)
     end
 
     it "resumes a message after a restart whose turn had started" do
+      failed = OwnerPrompt.build("The failed question")
       start
       say("One")
-      journal.start("$One", "The failed question")
+      journal.start("$One", failed)
       asked.clear
       restart.move_to("s1")
 
-      assert_equal([[:resume, "!home", "The failed question"]], asked)
+      assert_equal([[:resume, "!home", failed]], asked)
     end
 
     it "resumes a message after a restart that got a notice in place of a turn" do
@@ -143,7 +147,7 @@ describe Lyre::Daemon::Router do
       start
       say("One", age: 15 * 60)
 
-      assert_equal([[:post, "!home", "One"]], asked)
+      assert_equal([post("!home", "One")], asked)
     end
 
     it "skips older messages and says so once in each room" do

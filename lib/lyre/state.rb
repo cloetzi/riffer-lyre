@@ -1,9 +1,12 @@
 # frozen_string_literal: true
 
 class Lyre::State
-  # @type var none: Array[Lyre::State::Upgrade::migration]
-  none = []
-  MIGRATIONS = none.freeze
+  MIGRATIONS = [
+    {
+      "runtime/sessions/*.jsonl" => -> (lines) { Lyre::State::Origins.add_to_session(lines) },
+      "runtime/journals/*.jsonl" => -> (lines) { Lyre::State::Origins.add_to_journal(lines) }
+    }
+  ].freeze
 
   def self.open(dir, profile:, migrations: MIGRATIONS)
     state, lock = claim(dir, profile, migrations)

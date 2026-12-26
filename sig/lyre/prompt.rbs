@@ -1,0 +1,10 @@
+class Lyre::Prompt < Data
+  attr_reader text: String
+  attr_reader source: String
+  attr_reader ref: String?
+  attr_reader said: String?
+
+  def self.new: (text: String, source: String, ref: String?, said: String?) -> instance
+
+  def with: (?text: String, ?source: String, ?ref: String?, ?said: String?) -> instance
+end

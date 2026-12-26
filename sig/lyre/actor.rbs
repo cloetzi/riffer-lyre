@@ -2,7 +2,7 @@ class Lyre::Actor
   interface _Output
     include Lyre::Turn::_Output
 
-    def during_turn: (String prompt) { () -> Symbol? } -> Symbol?
+    def during_turn: (Lyre::Prompt prompt) { () -> Symbol? } -> Symbol?
     def last_notice: (String line) -> void
     def done: () -> void
   end
@@ -15,10 +15,10 @@ class Lyre::Actor
   end
 
   class Message < Data
-    attr_reader text: String
+    attr_reader prompt: Lyre::Prompt
     attr_reader output: _Output
 
-    def self.new: (text: String, output: _Output) -> instance
+    def self.new: (prompt: Lyre::Prompt, output: _Output) -> instance
   end
 
   class Notice < Data
@@ -29,10 +29,10 @@ class Lyre::Actor
   end
 
   class Interrupted < Data
-    attr_reader prompt: String?
+    attr_reader prompt: Lyre::Prompt?
     attr_reader output: _ResumableOutput
 
-    def self.new: (prompt: String?, output: _ResumableOutput) -> instance
+    def self.new: (prompt: Lyre::Prompt?, output: _ResumableOutput) -> instance
   end
 
   class Stopped < Data
@@ -63,7 +63,7 @@ class Lyre::Actor
   @stopped: bool
   @closing: bool
   @cut: bool
-  @failed: String?
+  @failed: Lyre::Prompt?
   @worker: Thread
 
   def initialize: (
@@ -75,11 +75,11 @@ class Lyre::Actor
     ?cancel_seconds: Integer | Float
   ) -> void
 
-  def post: (String text, _Output output) -> void
+  def post: (Lyre::Prompt prompt, _Output output) -> void
 
   def tell: (String line, _Output output) -> void
 
-  def resume: (String? prompt, _ResumableOutput output) -> void
+  def resume: (Lyre::Prompt? prompt, _ResumableOutput output) -> void
 
   def stop: (_Output output) -> bool
 
@@ -105,9 +105,9 @@ class Lyre::Actor
 
   def answer: (Message message) -> void
 
-  def prompt_of: (String text) -> String
+  def owner_says?: (Lyre::Prompt prompt, Regexp words) -> bool
 
-  def recover: (StandardError error, String prompt, _Output output) -> void
+  def recover: (StandardError error, Lyre::Prompt prompt, _Output output) -> void
 
   def recover_interrupted: (Interrupted entry) -> void
 

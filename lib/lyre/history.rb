@@ -3,37 +3,53 @@
 module Lyre::History
   extend self
 
+  ANSWERING = %w[model tool].freeze
+  ASKING = %w[owner job].freeze
+  SAID = %w[owner model].freeze
+
   def last_said(entries, count)
     entries
       .filter_map { |entry| carried(entry) }
       .last(count)
-      .drop_while { |entry| entry.message.fetch(:source) == "model" }
+      .drop_while { |entry| source_of(entry) != "owner" }
   end
 
-  def split_last_turn(entries)
-    reply = entries.reverse.take_while { |entry| source_of(entry) != "owner" }
-    earlier = entries.take(entries.size - reply.size - 1)
-    [earlier, entries.drop(earlier.size)]
+  def before_last_turn(entries, messages:)
+    first = Lyre::State::Transcript.messages_in(entries).last(messages).first
+    entries.take_while { |entry| !entry.equal?(first) }
   end
 
-  def tools_ran?(entries)
-    entries.any? { |entry| source_of(entry) == "tool" }
+  def turn_of(entries, ref)
+    messages = Lyre::State::Transcript.messages_in(entries)
+    question, *later = messages.drop(messages.rindex { |entry| entry.message[:ref] == ref } || messages.size)
+    answer = later
+      .take_while { |entry| !ASKING.include?(source_of(entry)) }
+      .select { |entry| ANSWERING.include?(source_of(entry)) }
+    [question, *answer].compact
   end
 
   private
 
   def carried(entry)
-    source = source_of(entry)
-    return unless %w[owner model].include?(source)
+    case entry
+    when Lyre::State::Line
+      copy({role: "assistant", content: entry.text, source: "lyre"}, entry.recorded_at)
+    when Riffer::Rig::Stores::MessageEntry
+      saved = entry.message
+      said(saved, entry.recorded_at) if saved[:carried] || SAID.include?(source_of(entry))
+    end
+  end
 
-    message = Riffer::Messages::Base.from_hash(entry.message)
-    content = message.content
+  def said(saved, recorded_at)
+    message = Riffer::Messages::Base.from_hash(saved)
+    content = saved[:said] || message.content
     return if content.strip.empty?
 
-    Riffer::Rig::Stores::MessageEntry.new(
-      message: {role: message.role.to_s, content:, source:, carried: true},
-      recorded_at: entry.recorded_at
-    )
+    copy({role: message.role.to_s, content:, **saved.slice(:source, :ref)}, recorded_at)
+  end
+
+  def copy(message, recorded_at)
+    Riffer::Rig::Stores::MessageEntry.new(message: {**message, carried: true}, recorded_at:)
   end
 
   def source_of(entry) = entry.message.fetch(:source)
