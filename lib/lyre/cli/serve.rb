@@ -24,7 +24,6 @@ module Lyre::CLI::Serve
         conversations = state.conversations(settings: agent.episodes, fingerprint: agent.fingerprint, clock: CLOCK)
         learned = state.learned(clock: CLOCK)
         last_runs = state.last_runs
-        last_runs.watch(agent.jobs.map(&:name), CLOCK.call)
         quiet_jobs, chat_jobs = agent.jobs.partition(&:quiet)
 
         turn_logs = channels.to_h { |settings, _channel|
@@ -32,9 +31,16 @@ module Lyre::CLI::Serve
         }
         # @type var routers: Hash[String, Lyre::Daemon::Router]
         routers = {}
+        reminders = Lyre::Daemon::Reminders.new(
+          Lyre::Reminders.new(learned),
+          last_runs,
+          routers,
+          on: agent.chat_jobs?,
+          log:
+        )
         quiet = Lyre::Daemon::QuietJobs
           .new(
-            Lyre::Schedule::Timetable.new(quiet_jobs, last_runs),
+            Lyre::Schedule::Timetable.new(last_runs) { quiet_jobs + reminders.quiet_jobs },
             last_runs,
             routers,
             clock: CLOCK,
@@ -52,7 +58,7 @@ module Lyre::CLI::Serve
               end
           end
 
-        reviews = Lyre::Review::Source.new(conversations:, sessions: state.sessions, learned:, agent:)
+        reviews = Lyre::Review::Source.new(conversations:, sessions: state.sessions, learned:, agent:, clock: CLOCK)
         background = Lyre::Background.new(conversations, [quiet, reviews], clock: CLOCK, log:)
         channels.each do |settings, channel|
           name = settings.name
@@ -69,9 +75,11 @@ module Lyre::CLI::Serve
         end
 
         jobs = Lyre::Daemon::Jobs.new(
-          Lyre::Schedule::Timetable.new(chat_jobs, last_runs),
+          agent.jobs.map(&:name),
+          Lyre::Schedule::Timetable.new(last_runs) { chat_jobs },
           last_runs,
           routers,
+          reminders:,
           quiet:,
           background:,
           clock: CLOCK,

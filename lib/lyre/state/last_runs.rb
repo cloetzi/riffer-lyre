@@ -21,9 +21,9 @@ class Lyre::State::LastRuns
     end
   end
 
-  def last_at(name) = @mutex.synchronize { @runs.fetch(name).at }
+  def last_at(name) = @mutex.synchronize { @runs[name]&.at }
 
-  def last_told(name) = @mutex.synchronize { @runs.fetch(name).told }
+  def last_told(name) = @mutex.synchronize { @runs[name]&.told }
 
   def start(name, now) = change(name) { |run| run.with(at: now) }
 
@@ -32,7 +32,10 @@ class Lyre::State::LastRuns
   private
 
   def change(name)
-    @mutex.synchronize { save({**@runs, name => yield(@runs.fetch(name))}) }
+    @mutex.synchronize do
+      run = @runs[name]
+      save({**@runs, name => yield(run)}) if run
+    end
   end
 
   def read(path)

@@ -2,6 +2,8 @@ class Lyre::State::Learned
   USER: String
   MEMORY: String
   MEMORY_FILES: Array[String]
+  JOBS: String
+  LISTS: Array[String]
   NAMED_FILES: Regexp
   OWNER: String
   FRACTION_DIGITS: Integer

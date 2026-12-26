@@ -1,0 +1,39 @@
+class Lyre::Daemon::Reminders
+  LATE_SECONDS: Integer
+
+  @reminders: Lyre::Reminders
+  @last_runs: Lyre::State::LastRuns
+  @routers: Hash[String, Lyre::Daemon::Router]
+  @on: bool
+  @log: ^(String) -> void
+  @current: Array[Lyre::Reminders::Saved]
+  @texts: Lyre::Schedule::Timetable
+
+  def initialize: (
+    Lyre::Reminders reminders,
+    Lyre::State::LastRuns last_runs,
+    Hash[String, Lyre::Daemon::Router] routers,
+    on: bool,
+    log: ^(String) -> void
+  ) -> void
+
+  def read: () -> void
+
+  def names: () -> Array[String]
+
+  def quiet_jobs: () -> Array[Lyre::Schedule::Job]
+
+  def run_due: (Time now) -> void
+
+  def next_at: (Time now) -> Time?
+
+  private
+
+  def repeated: () { (Lyre::Reminders::Reminder reminder) -> String? } -> Array[Lyre::Schedule::Job]
+
+  def run_once: (Lyre::Daemon::Router router, Lyre::Reminders::Saved saved, Time at, Time now) -> void
+
+  def say_again: (Lyre::Daemon::Router router, Lyre::Schedule::Job job, Time now) -> void
+
+  def name_of: (Lyre::Reminders::Saved saved) -> String
+end

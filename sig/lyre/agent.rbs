@@ -32,6 +32,8 @@ class Lyre::Agent
 
   def jobs: () -> Array[Lyre::Schedule::Job]
 
+  def chat_jobs?: () -> bool
+
   def env: () -> Hash[String, String]
 
   def mcp: () -> Lyre::Extensions::Mcp::Offer

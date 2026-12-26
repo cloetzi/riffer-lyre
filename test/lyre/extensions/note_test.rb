@@ -14,7 +14,15 @@ describe Lyre::Extensions::Note do
     end
 
     it "builds the extension otherwise" do
-      episode = Lyre::Extensions::Episode.new(id: "a", sessions: nil, learned: nil, note: nil, source: nil, tell: nil)
+      episode = Lyre::Extensions::Episode.new(
+        id: "a",
+        sessions: nil,
+        learned: nil,
+        note: nil,
+        source: nil,
+        clock: nil,
+        tell: nil
+      )
 
       assert_equal("note", build(episode).name)
     end

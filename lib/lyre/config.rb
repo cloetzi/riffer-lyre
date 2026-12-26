@@ -110,6 +110,8 @@ class Lyre::Config
 
   def jobs = @written.jobs
 
+  def chat_jobs? = Lyre::Config.chat_jobs?(@written.settings)
+
   def fingerprint = @written.fingerprint
 
   def self.validate(profile)
@@ -170,6 +172,11 @@ class Lyre::Config
         store_key: channel.fetch("store_key")
       )
     end
+  end
+
+  def self.chat_jobs?(settings)
+    disabled = settings.dig("extensions", "disabled") || []
+    settings.dig("schedule", "chat_jobs") != false && !disabled.include?("reminders")
   end
 
   def self.backup_key(settings, env)

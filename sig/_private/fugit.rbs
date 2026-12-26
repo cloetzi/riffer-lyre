@@ -2,6 +2,12 @@ module Fugit
   class Cron
     def self.parse: (String line) -> Cron?
 
+    def self.do_parse: (String line) -> Cron
+
+    def minutes: () -> Array[Integer]?
+
+    def hours: () -> Array[Integer]?
+
     def next_time: (Time from) -> EtOrbi::EoTime
   end
 end

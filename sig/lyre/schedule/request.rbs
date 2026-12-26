@@ -1,5 +1,5 @@
 module Lyre::Schedule::Request
-  def self.text: (Lyre::Schedule::Job job, Time now) -> String
+  def self.text: (String name, String prompt, Time now) -> String
 
   def self.quiet_text: (Lyre::Schedule::Job job, Time now, Lyre::State::LastRuns::Told? last_told) -> String
 end

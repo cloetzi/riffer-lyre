@@ -51,6 +51,24 @@ describe Lyre::CLI::Learned do
       assert_equal([0, "Lyre has learned nothing yet.\n", ""], list)
     end
 
+    it "shows when a reminder comes, and which one is no reminder" do
+      learn(Lyre::Reminders::FILE, nil, "- at: \"1970-01-08 09:00\"\n  text: \"Call\"")
+      learn(Lyre::Reminders::FILE, nil, "- at: soon")
+      Lyre::CLI::Learned.list(dir, out:, err:, clock: -> { Time.at(0) })
+
+      assert_equal(
+        <<~TEXT,
+          jobs.yml
+          - Thursday, 8 January, 09:00: Call
+            (#{day}, change 1)
+          - - at: soon
+            (Lyre does not understand this one and leaves it alone.)
+            (#{day}, change 2)
+        TEXT
+        out.string
+      )
+    end
+
     it "shows each text with its last change, while a Lyre runs" do
       learn(user, nil, "Likes tea")
       learn(user, nil, "Has a cat")

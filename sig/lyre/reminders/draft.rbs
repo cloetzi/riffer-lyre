@@ -1,0 +1,21 @@
+module Lyre::Reminders::Draft
+  extend ::Lyre::Reminders::Draft
+end
+
+module Lyre::Reminders::Draft
+  FORMS: String
+
+  def build: (
+    Lyre::Reminders::Reminder? old,
+    time: String?,
+    what: String?,
+    task: bool?,
+    now: Time
+  ) -> [Lyre::Reminders::Reminder?, String?]
+
+  private
+
+  def moment: (String time, Time now) -> [Time?, String?, String?]
+
+  def once: (String time, Time now) -> [Time?, String?, String?]
+end

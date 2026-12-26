@@ -19,7 +19,18 @@ describe Lyre::Extensions::Recall do
 
   def build(settings = {}, id: "open")
     sessions = Lyre::State::Sessions.new(dir, Lyre::State::WriteLock.new(dir))
-    episode = Lyre::Extensions::Episode.new(id:, sessions:, learned: nil, note: nil, source: nil, tell: nil) if id
+    if id
+      episode = Lyre::Extensions::Episode.new(
+        id:,
+        sessions:,
+        learned: nil,
+        note: nil,
+        source: nil,
+        clock: nil,
+        tell: nil
+      )
+    end
+
     loaded, _problems = Lyre::Extensions::Recall.load(nil, settings)
     loaded.build(nil, episode)
   end

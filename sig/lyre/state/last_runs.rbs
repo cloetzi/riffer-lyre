@@ -23,7 +23,7 @@ class Lyre::State::LastRuns
 
   def watch: (Array[String] names, Time now) -> void
 
-  def last_at: (String name) -> Time
+  def last_at: (String name) -> Time?
 
   def last_told: (String name) -> Told?
 

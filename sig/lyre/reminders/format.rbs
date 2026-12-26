@@ -1,0 +1,12 @@
+module Lyre::Reminders::Format
+  extend ::Lyre::Reminders::Format
+end
+
+module Lyre::Reminders::Format
+  TIMES: Array[String]
+  CONTENTS: Array[String]
+
+  def dump: (Lyre::Reminders::Reminder reminder) -> String
+
+  def load: (String entry) -> Lyre::Reminders::Reminder?
+end

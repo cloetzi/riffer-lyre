@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/offered_episode"
 require "support/chat_endpoint"
 require "support/conversation_folder"
 require "support/learned_folder"
@@ -272,14 +273,7 @@ describe Lyre::Agent do
     after { folder.remove }
 
     def build_review(agent)
-      episode = Lyre::Extensions::Episode.new(
-        id: "a",
-        sessions: folder.sessions,
-        learned: folder.learned,
-        note: nil,
-        source: -> { "review" },
-        tell: -> (_line) { }
-      )
+      episode = OfferedEpisode.build(folder)
       agent.build_review(episode, Riffer::Rig.extension("own") { |rig| rig.prompt(:own) { "Look back." } })
     end
 

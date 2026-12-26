@@ -14,7 +14,7 @@ describe Lyre::Schedule::Request do
 
   describe ".text" do
     it "says when, that it is a job, and what it asks" do
-      assert_equal(request, Lyre::Schedule::Request.text(Jobs.build, now))
+      assert_equal(request, Lyre::Schedule::Request.text("brief", "What is on today?", now))
     end
   end
 

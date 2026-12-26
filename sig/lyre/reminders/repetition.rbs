@@ -1,0 +1,24 @@
+module Lyre::Reminders::Repetition
+  extend ::Lyre::Reminders::Repetition
+end
+
+module Lyre::Reminders::Repetition
+  MORNING_HOUR: Integer
+  HOURLY: String
+  DAYS: Hash[String, String]
+  SPOKEN: Regexp
+  SHORTEST_MINUTES: Integer
+  MINUTES_PER_HOUR: Integer
+  HOURS_PER_DAY: Integer
+  CATCH_UP_SECONDS: Integer
+
+  def spoken: (String text) -> String?
+
+  def problem: (String cron) -> String?
+
+  def job: (String name, String cron, String prompt, String channel) -> Lyre::Schedule::Job
+
+  private
+
+  def gaps: (Array[Integer] minutes, Array[Integer] hours) -> Array[Integer]
+end

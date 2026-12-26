@@ -57,6 +57,7 @@ class Lyre::SideTurn
       learned: @learned,
       note: -> (_started) { },
       source: -> { "job" },
+      clock: @clock,
       tell: -> (_line) { }
     )
   end

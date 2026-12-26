@@ -62,6 +62,8 @@ class Lyre::Daemon::Router
       next false unless room
 
       cause = yield(room)
+      next true if @journal.known?(cause.id)
+
       @journal.receive(cause)
       hand_over(cause)
       true
@@ -142,7 +144,7 @@ class Lyre::Daemon::Router
     reply_to = message.reply_to
     piece = @journal.piece_of(reply_to, message.room) if reply_to
     text = piece ? "[In reply to: \"#{piece}\"]\n#{said}" : said
-    Lyre::TimeStamp.owner_prompt(text, sent_at: message.sent_at, ref: message.id).with(said:)
+    Lyre::TimeStamp.owner_prompt(said, text:, sent_at: message.sent_at, ref: message.id)
   end
 
   def tell_skipped(messages)

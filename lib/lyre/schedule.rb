@@ -61,11 +61,13 @@ module Lyre::Schedule
     [EMPTY, ["#{label}: may hold only plain texts, numbers and lists; put a text that looks like a date in quotes"]]
   end
 
-  def next_run(job, after:)
-    cron = Fugit::Cron.parse([job.cron, job.timezone].compact.join(" "))
-    return unless cron
+  def next_run(job, after:) = next_time(job.cron, job.timezone, after:)
 
-    time = cron.next_time(after).translate(job.timezone)
+  def next_time(cron, timezone, after:)
+    parsed = Fugit::Cron.parse([cron, timezone].compact.join(" "))
+    return unless parsed
+
+    time = parsed.next_time(after).translate(timezone)
     Time.at(time.to_i, in: time.strftime("%:z"))
   end
 
@@ -73,6 +75,8 @@ module Lyre::Schedule
     missed = next_run(job, after: [last_at, now - job.catch_up].max)
     !missed.nil? && missed <= now
   end
+
+  def seconds(duration) = duration.to_i * UNIT_SECONDS.fetch(duration[-1])
 
   private
 
@@ -119,6 +123,4 @@ module Lyre::Schedule
       quiet: entry.fetch("quiet", false)
     )
   end
-
-  def seconds(duration) = duration.to_i * UNIT_SECONDS.fetch(duration[-1])
 end

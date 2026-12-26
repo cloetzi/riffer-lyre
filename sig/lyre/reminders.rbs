@@ -1,0 +1,34 @@
+class Lyre::Reminders
+  FILE: String
+  MOST: Integer
+  ID_LENGTH: Integer
+
+  @learned: Lyre::Extensions::Episode::_Learned
+
+  def initialize: (Lyre::Extensions::Episode::_Learned learned) -> void
+
+  def all: () -> Array[Saved]
+
+  def add: (Reminder reminder, episode: String) -> (Lyre::State::Learned::Change | Lyre::State::Learned::Refused)
+
+  def replace: (
+    Saved saved,
+    Reminder reminder,
+    episode: String
+  ) -> (Lyre::State::Learned::Change | Lyre::State::Learned::Refused)
+
+  def remove: (
+    Saved saved,
+    source: String,
+    ?episode: String?
+  ) -> (Lyre::State::Learned::Change | Lyre::State::Learned::Refused)
+
+  private
+
+  def change: (
+    String? before,
+    String? after,
+    source: String,
+    episode: String?
+  ) -> (Lyre::State::Learned::Change | Lyre::State::Learned::Refused)
+end

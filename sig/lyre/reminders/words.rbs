@@ -1,0 +1,11 @@
+module Lyre::Reminders::Words
+  extend ::Lyre::Reminders::Words
+end
+
+module Lyre::Reminders::Words
+  def line: (Lyre::Reminders::Reminder reminder, Time now) -> String
+
+  private
+
+  def time: (Lyre::Reminders::Reminder reminder, Time now) -> String
+end

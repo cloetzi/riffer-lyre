@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/offered_episode"
 require "support/learned_folder"
 
 describe Lyre::Extensions::Memory do
@@ -9,16 +10,7 @@ describe Lyre::Extensions::Memory do
   after { folder.remove }
 
   def episode
-    Lyre::Extensions::Episode.new(
-      id: "a",
-      sessions: folder.sessions,
-      learned: folder.learned,
-      note: nil,
-      source: lambda {
-        "owner"
-      },
-      tell: -> (_line) { }
-    )
+    OfferedEpisode.build(folder)
   end
 
   describe ".load" do

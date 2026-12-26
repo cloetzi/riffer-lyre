@@ -48,6 +48,10 @@ module Lyre::Schedule
 
   def next_run: (Job job, after: Time) -> Time?
 
+  def next_time: (String cron, String? timezone, after: Time) -> Time?
+
+  def seconds: (String duration) -> Integer
+
   def due?: (Job job, last_at: Time, now: Time) -> bool
 
   private
@@ -61,6 +65,4 @@ module Lyre::Schedule
   def repeated_names: (Array[json] entries) -> Array[String]
 
   def job: (Hash[String, untyped] entry, String? timezone) -> Job
-
-  def seconds: (String duration) -> Integer
 end

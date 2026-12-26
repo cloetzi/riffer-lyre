@@ -223,6 +223,16 @@ describe Lyre::Config do
       assert_equal(50, load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).max_steps)
     end
 
+    it "has reminders unless their setting is off or their extension disabled" do
+      settings = [{}, {"schedule" => {"chat_jobs" => false}}, {"extensions" => {"disabled" => ["reminders"]}}]
+      results = settings.map do |some|
+        profile.write_settings("model" => "mock/model", **some)
+        Lyre::Config.load(Lyre::Profile.new(profile.path), env: {}).chat_jobs?
+      end
+
+      assert_equal([true, false, false], results)
+    end
+
     it "loads when an episode ends and what the next one carries over" do
       settings = {
         "model" => "mock/model",
@@ -277,7 +287,7 @@ describe Lyre::Config do
     it "loads the extensions that are not disabled" do
       extensions = load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).extensions.keys
 
-      assert_equal(%w[persona mcp memory note recall], extensions)
+      assert_equal(%w[persona mcp memory note reminders recall], extensions)
     end
 
     it "computes a fingerprint as a SHA-256 hex digest" do

@@ -4,6 +4,7 @@ end
 
 module Lyre::CLI::Learned
   NOTHING: String
+  NOT_A_REMINDER: String
   CLOCK: ^() -> Time
 
   def list: (String state_dir, out: IO, err: IO, ?clock: ^() -> Time) -> Integer
@@ -13,6 +14,8 @@ module Lyre::CLI::Learned
   def undo: (String state_dir, Integer id, out: IO, err: IO, ?clock: ^() -> Time) -> Integer
 
   private
+
+  def readable: (String file, String text, Time now) -> String
 
   def with_learned: (String state_dir, IO err, ^() -> Time clock) { (Lyre::State::Learned learned) -> Integer } -> Integer
 

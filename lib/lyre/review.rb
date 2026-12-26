@@ -14,12 +14,13 @@ class Lyre::Review
     messages.count { |message| message.fetch(:source) == "owner" } >= LEAST_MESSAGES
   end
 
-  def initialize(episode, conversations:, sessions:, learned:, agent:)
+  def initialize(episode, conversations:, sessions:, learned:, agent:, clock:)
     @episode = episode
     @conversations = conversations
     @sessions = sessions
     @learned = learned
     @agent = agent
+    @clock = clock
     @cancelled = false
   end
 
@@ -88,6 +89,7 @@ class Lyre::Review
       learned: draft,
       note: -> (_started) { },
       source: -> { SOURCE },
+      clock: @clock,
       tell: -> (_line) { }
     )
     runtime = @agent.build_review(offered, Extension.call(draft))

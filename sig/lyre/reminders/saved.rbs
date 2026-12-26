@@ -1,0 +1,7 @@
+class Lyre::Reminders::Saved < Data
+  attr_reader id: String
+  attr_reader entry: String
+  attr_reader reminder: Lyre::Reminders::Reminder
+
+  def self.new: (id: String, entry: String, reminder: Lyre::Reminders::Reminder) -> instance
+end

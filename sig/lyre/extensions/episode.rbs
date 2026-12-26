@@ -14,6 +14,7 @@ class Lyre::Extensions::Episode < Data
   attr_reader learned: _Learned
   attr_reader note: ^(String? started) -> String?
   attr_reader source: ^() -> String
+  attr_reader clock: ^() -> Time
   attr_reader tell: ^(String line) -> void
 
   def self.new: (
@@ -22,6 +23,7 @@ class Lyre::Extensions::Episode < Data
     learned: _Learned,
     note: ^(String? started) -> String?,
     source: ^() -> String,
+    clock: ^() -> Time,
     tell: ^(String line) -> void
   ) -> instance
 end

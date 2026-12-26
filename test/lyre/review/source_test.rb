@@ -18,7 +18,13 @@ describe Lyre::Review::Source do
     SavedEpisode.start(folder.sessions)
     conversations = folder.conversations
     conversations.episodes("room").close("quiet")
-    Lyre::Review::Source.new(conversations:, sessions: folder.sessions, learned: folder.learned, agent:)
+    Lyre::Review::Source.new(
+      conversations:,
+      sessions: folder.sessions,
+      learned: folder.learned,
+      agent:,
+      clock: -> { Time.at(0) }
+    )
   end
 
   describe "#due" do

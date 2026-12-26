@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/offered_episode"
 require "support/conversation_folder"
 
 describe Lyre::Review::Extension do
@@ -16,14 +17,7 @@ describe Lyre::Review::Extension do
   def first_call
     provider = ScriptedProvider.answer_with({content: "Done."})
     folder.open_agent do |agent|
-      offered = Lyre::Extensions::Episode.new(
-        id: "a",
-        sessions: folder.sessions,
-        learned: draft,
-        note: nil,
-        source: -> { "review" },
-        tell: -> (_line) { }
-      )
+      offered = OfferedEpisode.build(folder, learned: draft)
       agent.build_review(offered, Lyre::Review::Extension.call(draft)).ask("Look back")
     end
 
