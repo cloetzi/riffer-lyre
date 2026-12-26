@@ -20,10 +20,10 @@ Everything runs through its `bin/` script, never a tool directly (`rake`, `ruboc
 
 Work is tracked in GitHub issues, grouped by milestone. Links between issues say what must be merged first.
 
-1. **Find one that is ready.** This lists the open issues that nothing blocks and nobody has claimed:
+1. **Find one that is ready.** This lists the open issues of all milestones that nothing blocks and nobody has claimed:
 
    ```sh
-   gh api "repos/cloetzi/riffer-lyre/issues?state=open&milestone=1&per_page=100" --jq '
+   gh api "repos/cloetzi/riffer-lyre/issues?state=open&milestone=*&per_page=100" --jq '
      .[] | select(.pull_request == null and .issue_dependencies_summary.blocked_by == 0)
          | select([.labels[].name] | any(. == "in progress" or . == "upstream: riffer") | not)
          | "#\(.number) \(.title) [\([.labels[].name] | join(", "))]"'
