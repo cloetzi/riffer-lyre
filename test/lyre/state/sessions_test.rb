@@ -11,6 +11,8 @@ describe Lyre::State::Sessions do
   let(:writes) { Lyre::State::WriteLock.new(dir, patience: 0) }
   let(:path) { File.join(dir, "a.jsonl") }
 
+  let(:closing) { Lyre::State::Closing.new(reason: "quiet", recorded_at: "2026-01-02T03:04:05.000Z") }
+
   after { FileUtils.remove_entry(dir) }
 
   def said(content) = Riffer::Rig::Stores::MessageEntry.new(message: {role: "user", content:}, recorded_at: nil)
@@ -166,21 +168,37 @@ describe Lyre::State::Sessions do
     end
   end
 
-  describe "#closed_episodes" do
+  describe "#conversations" do
+    it "names each conversation once" do
+      start("a")
+      start("b", previous: "a")
+      start("c", conversation: "other")
+      sessions.append("d", SessionHeader.build(id: "d"))
+
+      assert_equal(%w[room other], sessions.conversations)
+    end
+  end
+
+  describe "#unreviewed_episodes" do
     it "leaves out an open episode and a session without one" do
       start("a")
       save
 
-      assert_empty(sessions.closed_episodes)
+      assert_empty(sessions.unreviewed_episodes)
+    end
+
+    it "leaves out a closed one with a review" do
+      start("a", closing, Lyre::State::Review.new(outcome: "failed", recorded_at: "2026-01-02T03:04:05.000Z"))
+
+      assert_empty(sessions.unreviewed_episodes)
     end
 
     it "finds the closed ones of all conversations, and older ones that another one follows" do
-      closing = Lyre::State::Closing.new(reason: "quiet", recorded_at: "2026-01-02T03:04:05.000Z")
       start("a")
       start("b", previous: "a")
       start("c", said("one"), closing, conversation: "other")
 
-      assert_equal(%w[a c], sessions.closed_episodes.map(&:id))
+      assert_equal(%w[a c], sessions.unreviewed_episodes.map(&:id))
     end
   end
 

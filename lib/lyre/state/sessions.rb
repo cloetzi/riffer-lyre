@@ -45,11 +45,16 @@ class Lyre::State::Sessions
     episodes.reject { |episode| followed.include?(episode.id) }.last
   end
 
-  def closed_episodes
+  def conversations = paths.filter_map { |path| episode_of(path)&.conversation }.uniq
+
+  def unreviewed_episodes
     episodes = paths.to_h { |path| [path, episode_of(path)] }.compact
     followed = episodes.values.map(&:previous)
     episodes
-      .select { |path, episode| followed.include?(episode.id) || entries(path).any?(Lyre::State::Closing) }
+      .select do |path, episode|
+        marks = entries(path).select { |entry| [Lyre::State::Closing, Lyre::State::Review].include?(entry.class) }.to_a
+        marks.none?(Lyre::State::Review) && (marks.any? || followed.include?(episode.id))
+      end
       .values
   end
 

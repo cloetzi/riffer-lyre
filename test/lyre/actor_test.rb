@@ -10,6 +10,7 @@ describe Lyre::Actor do
   let(:folder) { ConversationFolder.new }
   let(:output) { RecordedOutput.new }
   let(:log) { [] }
+  let(:background) { folder.background }
   let(:broken) { Queue.new }
   let(:begun) { Queue.new }
   let(:go_on) { Queue.new }
@@ -23,7 +24,15 @@ describe Lyre::Actor do
 
   def with_actor(folder: self.folder(), **)
     folder.open do |conversation|
-      actor = Lyre::Actor.new(conversation, log: -> (line) { log << line }, broken: broken.method(:<<).to_proc, **)
+      actor = Lyre::Actor.new(
+        conversation,
+        background:,
+        log: lambda { |line|
+          log << line
+        },
+        broken: broken.method(:<<).to_proc,
+        **
+      )
       begin
         yield(actor)
       ensure
@@ -394,10 +403,25 @@ describe Lyre::Actor do
       assert_equal("conversation room: ended by NotImplementedError", problem)
     end
 
+    it "keeps background work away from the message until its answer" do
+      answer_when_told_to_go_on("One.")
+      waits = with_actor do |actor|
+        actor.post(prompt("First"), output)
+        wait_until_begun
+        during = background.seconds_to_wait
+        go_on << true
+        output.take(1)
+        actor.finish
+        [during, background.seconds_to_wait.nil?]
+      end
+
+      assert_equal([nil, false], waits)
+    end
+
     it "closes when idle and comes back with the next message" do
       provider = ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
       states = folder.open do |conversation|
-        actor = Lyre::Actor.new(conversation, log:, broken: broken.method(:<<).to_proc, idle_seconds: 0.01)
+        actor = Lyre::Actor.new(conversation, background:, log:, broken: broken.method(:<<).to_proc, idle_seconds: 0.01)
         actor.post(prompt("First"), output)
         output.take(1)
         sleep(0.01) while conversation.open?

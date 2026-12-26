@@ -144,6 +144,22 @@ describe Lyre::Conversation do
       )
     end
 
+    it "starts an episode with its own runtime when the open one was closed in the meantime" do
+      provider = ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
+      folder.open_agent do |agent|
+        episodes = folder.episodes_for(agent)
+        conversation = Lyre::Conversation.new(agent:, episodes:, clock: -> { folder.now })
+        turn(conversation, "First")
+        episodes.close("quiet")
+        turn(conversation, "Second")
+      end
+
+      assert_equal(
+        [[%w[First One.], %w[First One. Second Two.]], %w[First One. Second]],
+        [in_episodes, contents(provider.calls.last)]
+      )
+    end
+
     it "starts an episode when the profile changed since" do
       provider = ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
       ask("First")

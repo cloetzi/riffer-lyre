@@ -2,17 +2,17 @@
 
 class Lyre::State::Episodes
   SECONDS_PER_HOUR = 3600
-  FRACTION_DIGITS = 3
 
   # @dynamic conversation
   attr_reader :conversation
 
-  def initialize(conversation, sessions:, settings:, fingerprint:, clock:)
+  def initialize(conversation, sessions:, settings:, fingerprint:, clock:, closed:)
     @conversation = conversation
     @sessions = sessions
     @settings = settings
     @fingerprint = fingerprint
     @clock = clock
+    @closed = closed
     @latest = sessions.latest_episode(conversation)
     saved = read
     @open = !@latest.nil? && saved.none?(Lyre::State::Closing)
@@ -26,17 +26,25 @@ class Lyre::State::Episodes
   def over
     latest = @latest
     return unless latest && @open
-    return "quiet" if @clock.call - @used_at > @settings.idle_hours * SECONDS_PER_HOUR
+    return "quiet" if @clock.call >= quiet_from
 
     "changed" unless latest.fingerprint == @fingerprint
   end
 
+  def quiet_at
+    quiet_from if @open
+  end
+
   def entries = @carried || read
 
-  def close(reason, carry:)
+  def close(reason, carry: nil)
+    latest = @latest
+    return unless latest
+
     append(Lyre::State::Closing.new(reason:, recorded_at: timestamp))
     @open = false
     @carried = carry
+    @closed.call(latest)
   end
 
   def carry(entries)
@@ -85,6 +93,8 @@ class Lyre::State::Episodes
 
   private
 
+  def quiet_from = @used_at + (@settings.idle_hours * SECONDS_PER_HOUR)
+
   def read
     latest = @latest
     latest ? Lyre::State::Transcript.standing(@sessions.read(latest.id)) : []
@@ -95,5 +105,5 @@ class Lyre::State::Episodes
     @sessions.append(latest.id, entry) if latest
   end
 
-  def timestamp = @clock.call.getutc.iso8601(FRACTION_DIGITS)
+  def timestamp = Lyre::State::Transcript.timestamp(@clock.call)
 end

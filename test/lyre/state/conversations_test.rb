@@ -1,0 +1,91 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "fileutils"
+require "support/saved_episode"
+require "tmpdir"
+
+describe Lyre::State::Conversations do
+  let(:dir) { Dir.mktmpdir }
+  let(:sessions) { Lyre::State::Sessions.new(dir, Lyre::State::WriteLock.new(dir)) }
+  let(:now) { [Time.utc(2026, 1, 2)] }
+  let(:conversations) { opened }
+
+  after { FileUtils.remove_entry(dir) }
+
+  def opened
+    settings = Lyre::Config::Episodes.new(idle_hours: 4, carry_messages: 6)
+    Lyre::State::Conversations.new(sessions, settings:, fingerprint: "one", clock: -> { now.last })
+  end
+
+  def start(id, conversation) = SavedEpisode.start(sessions, id:, conversation:, at: now.last)
+
+  def later(hours) = now << (now.last + (hours * 3600))
+
+  describe "#episodes" do
+    it "gives everyone the same episodes of a conversation" do
+      assert_same(conversations.episodes("room"), conversations.episodes("room"))
+    end
+
+    it "goes on with the saved ones" do
+      start("a", "room")
+
+      assert_equal("a", conversations.episodes("room").id)
+    end
+  end
+
+  describe "#unreviewed" do
+    it "has the closed episodes of before a restart and the ones closed since" do
+      %w[a b].each { |id| start(id, "room #{id}") }
+      opened.episodes("room a").close("quiet")
+      conversations.episodes("room b").close("full")
+
+      assert_equal(%w[a b], conversations.unreviewed.map(&:id))
+    end
+  end
+
+  describe "#close_quiet" do
+    it "closes only the episodes whose quiet hours are over" do
+      start("a", "room a")
+      later(3)
+      start("b", "room b")
+      later(1)
+      conversations.close_quiet
+
+      assert_equal(["a"], conversations.unreviewed.map(&:id))
+    end
+  end
+
+  describe "#next_quiet_at" do
+    it "is nothing without an open episode" do
+      assert_nil(conversations.next_quiet_at)
+    end
+
+    it "is when the first episode gets quiet" do
+      start("a", "room a")
+      first = now.last
+      later(3)
+      start("b", "room b")
+
+      assert_equal(first + (4 * 3600), conversations.next_quiet_at)
+    end
+  end
+
+  describe "#mark_reviewed" do
+    before do
+      start("a", "room")
+      conversations.episodes("room").close("quiet")
+      conversations.mark_reviewed(conversations.unreviewed.first, "done")
+    end
+
+    it "saves the outcome" do
+      review = Lyre::State::Review.new(outcome: "done", recorded_at: "2026-01-02T00:00:00.000Z")
+
+      assert_equal(review, sessions.read("a").last)
+    end
+
+    it "takes the episode off the list, also after a restart" do
+      assert_equal([[], []], [conversations.unreviewed, opened.unreviewed])
+    end
+  end
+end

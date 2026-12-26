@@ -5,8 +5,11 @@ end
 module Lyre::State::Transcript
   FORMAT_VERSION: Integer
   LYRE_BEGAN: Hash[Symbol, String]
+  FRACTION_DIGITS: Integer
 
   def header: (Riffer::Rig::Runtime runtime, String now) -> Riffer::Rig::Stores::Header
+
+  def timestamp: (Time time) -> String
 
   def with_origin: (Riffer::Messages::Base message, Lyre::Prompt prompt) -> Hash[Symbol, untyped]
 

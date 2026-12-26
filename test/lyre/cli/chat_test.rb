@@ -6,6 +6,7 @@ require "support/conversation_folder"
 require "support/mcp_test_server"
 require "support/profile_folder"
 require "support/recorded_output"
+require "support/saved_episode"
 require "support/scripted_provider"
 require "tmpdir"
 
@@ -92,6 +93,17 @@ describe Lyre::CLI::Chat do
       %W[First\n Second\n].each { |line| chat(StringIO.new(line)) }
 
       assert_equal(%w[First One. Second], ConversationFolder.texts(provider.calls.last.fetch(:messages)).last(3))
+    end
+
+    it "closes a quiet episode while it waits for input" do
+      ScriptedProvider.answer_with
+      sessions = SavedEpisode.start_in(state_dir)
+      chat_with_keyboard do |input|
+        SavedEpisode.wait_until_closed(sessions)
+        input.close
+      end
+
+      assert_equal(["quiet"], SavedEpisode.closings(sessions))
     end
 
     it "prints why an answer failed to the error output and goes on" do

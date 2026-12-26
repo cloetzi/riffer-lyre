@@ -8,6 +8,7 @@ module Lyre::State::Entries
     | Lyre::State::Line
     | Lyre::State::Withdrawal
     | Lyre::State::Closing
+    | Lyre::State::Review
 
   def dump: (entry entry) -> Hash[Symbol, untyped]
 

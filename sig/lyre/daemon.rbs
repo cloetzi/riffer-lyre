@@ -1,3 +1,7 @@
 module Lyre::Daemon
-  def self.run: (Array[Lyre::Daemon::Router] routers, stopping: Thread::Queue[String?]) -> String?
+  def self.run: (
+    Array[Lyre::Daemon::Router] routers,
+    Lyre::Background background,
+    stopping: Thread::Queue[String?]
+  ) -> String?
 end

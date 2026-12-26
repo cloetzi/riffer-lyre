@@ -17,7 +17,9 @@ class Lyre::State::Sessions
 
   def latest_episode: (String conversation) -> Lyre::State::Episode?
 
-  def closed_episodes: () -> Array[Lyre::State::Episode]
+  def conversations: () -> Array[String]
+
+  def unreviewed_episodes: () -> Array[Lyre::State::Episode]
 
   def delete: (String id) -> void
 

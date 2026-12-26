@@ -1,11 +1,11 @@
 class Lyre::State::Episodes
   SECONDS_PER_HOUR: Integer
-  FRACTION_DIGITS: Integer
 
   @sessions: Lyre::State::Sessions
   @settings: Lyre::Config::Episodes
   @fingerprint: String
   @clock: ^() -> Time
+  @closed: ^(Lyre::State::Episode) -> void
   @latest: Lyre::State::Episode?
   @open: bool
   @used_at: Time
@@ -18,7 +18,8 @@ class Lyre::State::Episodes
     sessions: Lyre::State::Sessions,
     settings: Lyre::Config::Episodes,
     fingerprint: String,
-    clock: ^() -> Time
+    clock: ^() -> Time,
+    closed: ^(Lyre::State::Episode) -> void
   ) -> void
 
   def open?: () -> bool
@@ -27,9 +28,11 @@ class Lyre::State::Episodes
 
   def over: () -> String?
 
+  def quiet_at: () -> Time?
+
   def entries: () -> Array[Lyre::State::Entries::entry]
 
-  def close: (String reason, carry: Array[Lyre::State::Entries::entry]) -> void
+  def close: (String reason, ?carry: Array[Lyre::State::Entries::entry]?) -> void
 
   def carry: (Array[Lyre::State::Entries::entry] entries) -> void
 
@@ -46,6 +49,8 @@ class Lyre::State::Episodes
   def withdraw: (String ref) -> void
 
   private
+
+  def quiet_from: () -> Time
 
   def read: () -> Array[Lyre::State::Entries::entry]
 

@@ -7,6 +7,7 @@ require "support/fake_channel"
 require "support/matrix_settings"
 require "support/profile_folder"
 require "support/recorded_output"
+require "support/saved_episode"
 require "support/scripted_provider"
 require "tmpdir"
 
@@ -185,6 +186,13 @@ describe Lyre::CLI::Serve do
       end
 
       assert_equal([[], 1], [channel.rest, out.string.lines.size])
+    end
+
+    it "closes a quiet episode while nobody writes" do
+      sessions = SavedEpisode.start_in(state_dir)
+      serve { SavedEpisode.wait_until_closed(sessions) }
+
+      assert_equal(["quiet"], SavedEpisode.closings(sessions))
     end
 
     it "logs a turn with its profile and channel" do

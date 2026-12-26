@@ -54,6 +54,7 @@ class Lyre::Actor
   INTERRUPTED: String
 
   @conversation: Lyre::Conversation
+  @background: Lyre::Background
   @log: ^(String) -> void
   @idle_seconds: Integer | Float
   @close_seconds: Integer | Float
@@ -70,6 +71,7 @@ class Lyre::Actor
 
   def initialize: (
     Lyre::Conversation conversation,
+    background: Lyre::Background,
     log: ^(String) -> void,
     broken: ^(String problem) -> void,
     ?idle_seconds: Integer | Float,
