@@ -5,6 +5,7 @@ module Lyre::State::Transcript
 
   FORMAT_VERSION = 1
   LYRE_BEGAN = {role: "user", content: "(You wrote first.)"}.freeze
+  FRACTION_DIGITS = 3
 
   def header(runtime, now)
     Riffer::Rig::Stores::Header.new(
@@ -18,6 +19,8 @@ module Lyre::State::Transcript
       title: ""
     )
   end
+
+  def timestamp(time) = time.getutc.iso8601(FRACTION_DIGITS)
 
   def with_origin(message, prompt) = {**message.to_h, **origin_of(message, prompt)}
 

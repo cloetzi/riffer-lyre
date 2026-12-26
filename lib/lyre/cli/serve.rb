@@ -21,6 +21,8 @@ module Lyre::CLI::Serve
         end
 
         err.puts("fingerprint #{agent.fingerprint}", agent.missing)
+        conversations = state.conversations(settings: agent.episodes, fingerprint: agent.fingerprint, clock: CLOCK)
+        background = Lyre::Background.new(conversations, [], clock: CLOCK, log:)
         routers = channels.map do |settings, channel|
           turn_log = Lyre::Daemon::TurnLog.new(
             out,
@@ -29,10 +31,17 @@ module Lyre::CLI::Serve
             channel: settings.name,
             model: agent.model(Lyre::Config::CHAT)
           )
-          build_router(agent, state, settings, channel, turn_log, log:)
+          build_router(settings, channel, state.journal(settings.name), background, log:) do |id|
+            Lyre::Conversation.new(
+              agent:,
+              episodes: conversations.episodes(id),
+              clock: CLOCK,
+              on_turn: -> (messages, stop_reason, seconds) { turn_log.write(messages, stop_reason, seconds) }
+            )
+          end
         end
 
-        problem = until_signalled { |stopping| Lyre::Daemon.run(routers, stopping:) }
+        problem = until_signalled { |stopping| Lyre::Daemon.run(routers, background, stopping:) }
         raise Lyre::Invalid, [problem] if problem
       end
     end
@@ -47,23 +56,10 @@ module Lyre::CLI::Serve
 
   private
 
-  def build_router(agent, state, settings, channel, turn_log, log:)
-    name = settings.name
-    journal = state.journal(name)
+  def build_router(settings, channel, journal, background, log:)
     Lyre::Daemon::Router.new(channel, journal, allowed: settings.allowed, clock: CLOCK, log:) do |room, broken|
-      episodes = state.episodes(
-        "#{name}:#{room}",
-        settings: agent.episodes,
-        fingerprint: agent.fingerprint,
-        clock: CLOCK
-      )
-      conversation = Lyre::Conversation.new(
-        agent:,
-        episodes:,
-        clock: CLOCK,
-        on_turn: -> (messages, stop_reason, seconds) { turn_log.write(messages, stop_reason, seconds) }
-      )
-      Lyre::Actor.new(conversation, log:, broken:, close_seconds: CLOSE_SECONDS)
+      conversation = yield("#{settings.name}:#{room}")
+      Lyre::Actor.new(conversation, background:, log:, broken:, close_seconds: CLOSE_SECONDS)
     end
   end
 

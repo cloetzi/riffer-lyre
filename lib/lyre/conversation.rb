@@ -78,7 +78,8 @@ class Lyre::Conversation
 
   def end_episode
     reason = @episodes.over
-    close_episode(reason, @episodes.entries) if reason
+    @episodes.close(reason) if reason
+    close unless @episodes.open?
   end
 
   def close_episode(reason, carry)

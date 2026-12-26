@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 class Lyre::State
+  # @type var only_new_entries: Lyre::State::Upgrade::migration
+  only_new_entries = {}
+
   MIGRATIONS = [
     {
       "runtime/sessions/*.jsonl" => -> (lines) { Lyre::State::Origins.add_to_session(lines) },
@@ -23,7 +26,8 @@ class Lyre::State
           line.fetch(:type) == "started" ? {**line.except(:prompt), prompts: [line.fetch(:prompt)]} : line
         end
       }
-    }
+    },
+    only_new_entries
   ].freeze
 
   def self.open(dir, profile:, migrations: MIGRATIONS)
@@ -89,8 +93,8 @@ class Lyre::State
 
   def channel_folder(name) = runtime_folder(name)
 
-  def episodes(conversation, settings:, fingerprint:, clock:)
-    Lyre::State::Episodes.new(conversation, sessions: @sessions, settings:, fingerprint:, clock:)
+  def conversations(settings:, fingerprint:, clock:)
+    Lyre::State::Conversations.new(@sessions, settings:, fingerprint:, clock:)
   end
 
   def journal(channel)

@@ -1,0 +1,70 @@
+class Lyre::Background
+  interface _Work
+    def id: () -> String
+    def run: () -> void
+    def cancel: () -> void
+    def give_up: () -> void
+  end
+
+  interface _Source
+    def due: (Time now) -> Array[_Work]
+    def next_at: () -> Time?
+  end
+
+  class Failure < Data
+    attr_reader count: Integer
+    attr_reader again_at: Time
+
+    def self.new: (count: Integer, again_at: Time) -> instance
+  end
+
+  PAUSES: Array[Integer]
+  LONGEST_WAIT: Float
+  CLOSE_SECONDS: Integer
+
+  @conversations: Lyre::State::Conversations
+  @sources: Array[_Source]
+  @clock: ^() -> Time
+  @log: ^(String) -> void
+  @mutex: Thread::Mutex
+  @changed: Thread::ConditionVariable
+  @busy: Array[String]
+  @failures: Hash[String, Failure]
+  @closing: bool
+  @cancelled: bool
+  @running: _Work?
+  @worker: Thread?
+
+  def initialize: (
+    Lyre::State::Conversations conversations,
+    Array[_Source] sources,
+    clock: ^() -> Time,
+    log: ^(String) -> void
+  ) -> void
+
+  def start: (broken: ^(String problem) -> void) -> void
+
+  def busy: (String conversation) -> void
+
+  def idle: (String conversation) -> void
+
+  def close: (?seconds: Integer | Float) -> void
+
+  def run_due: () -> void
+
+  def seconds_to_wait: () -> Float?
+
+  private
+
+  def work_until_closed: () -> void
+
+  def cancel: () -> void
+
+  def take: () -> _Work?
+
+  def due: () -> [Array[_Work], Array[_Work]]
+
+  def run: (_Work work) -> void
+
+  def note_failure: (_Work work, StandardError error) -> void
+end

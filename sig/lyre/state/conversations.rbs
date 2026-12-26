@@ -1,0 +1,32 @@
+class Lyre::State::Conversations
+  @sessions: Lyre::State::Sessions
+  @settings: Lyre::Config::Episodes
+  @fingerprint: String
+  @clock: ^() -> Time
+  @mutex: Thread::Mutex
+  @unreviewed: Array[Lyre::State::Episode]
+  @episodes: Hash[String, Lyre::State::Episodes]
+
+  def initialize: (
+    Lyre::State::Sessions sessions,
+    settings: Lyre::Config::Episodes,
+    fingerprint: String,
+    clock: ^() -> Time
+  ) -> void
+
+  def episodes: (String id) -> Lyre::State::Episodes
+
+  def unreviewed: () -> Array[Lyre::State::Episode]
+
+  def close_quiet: () -> void
+
+  def next_quiet_at: () -> Time?
+
+  def mark_reviewed: (Lyre::State::Episode episode, String outcome) -> void
+
+  private
+
+  def all: () -> Array[Lyre::State::Episodes]
+
+  def build: (String id) -> Lyre::State::Episodes
+end

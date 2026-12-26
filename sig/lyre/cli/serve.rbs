@@ -28,13 +28,12 @@ module Lyre::CLI::Serve
   private
 
   def build_router: (
-    Lyre::Agent agent,
-    Lyre::State state,
     Lyre::Config::Channel settings,
     Lyre::Channel::_Channel channel,
-    Lyre::Daemon::TurnLog turn_log,
+    Lyre::State::Journal journal,
+    Lyre::Background background,
     log: ^(String) -> void
-  ) -> Lyre::Daemon::Router
+  ) { (String id) -> Lyre::Conversation } -> Lyre::Daemon::Router
 
   def until_signalled: () { (Thread::Queue[String?]) -> String? } -> String?
 end

@@ -11,6 +11,7 @@ describe Lyre::State::Episodes do
   let(:dir) { Dir.mktmpdir }
   let(:sessions) { Lyre::State::Sessions.new(dir, Lyre::State::WriteLock.new(dir)) }
   let(:now) { [Time.new(2026, 1, 2, 3, 4, 5.678r, "+01:00")] }
+  let(:closed) { [] }
   let(:episodes) { opened }
 
   before { ScriptedProvider.answer_with }
@@ -22,7 +23,16 @@ describe Lyre::State::Episodes do
 
   def opened(fingerprint: "one", carry_messages: 6)
     settings = Lyre::Config::Episodes.new(idle_hours: 4, carry_messages:)
-    Lyre::State::Episodes.new("room", sessions:, settings:, fingerprint:, clock: -> { now.last })
+    Lyre::State::Episodes.new(
+      "room",
+      sessions:,
+      settings:,
+      fingerprint:,
+      clock: lambda {
+        now.last
+      },
+      closed: closed.method(:<<).to_proc
+    )
   end
 
   def start(episodes = self.episodes())
@@ -60,23 +70,23 @@ describe Lyre::State::Episodes do
       assert_nil(episodes.over)
     end
 
-    it "is nothing up to the quiet hours, counted from the last message" do
-      later(4)
+    it "is nothing before the quiet hours are over, counted from the last message" do
+      later(4, -1)
       say("Second")
-      later(4)
+      later(4, -1)
 
       assert_nil(episodes.over)
     end
 
     it "is quiet after the quiet hours, whatever Lyre noted since" do
-      later(4, 1)
+      later(4)
       episodes.note("I was away.")
 
       assert_equal("quiet", episodes.over)
     end
 
     it "is quiet when the quiet hours passed during a restart" do
-      later(4, 1)
+      later(4)
 
       assert_equal("quiet", opened.over)
     end
@@ -86,7 +96,41 @@ describe Lyre::State::Episodes do
     end
   end
 
+  describe "#quiet_at" do
+    it "is nothing without an open episode" do
+      assert_nil(episodes.quiet_at)
+    end
+
+    it "is the quiet hours after the last message" do
+      start
+      say("First")
+
+      assert_equal(now.last + (4 * 3600), episodes.quiet_at)
+    end
+  end
+
   describe "#close" do
+    it "does nothing before the first episode" do
+      episodes.close("quiet")
+
+      assert_equal([[], nil], [closed, episodes.id])
+    end
+
+    it "goes on from what was saved unless told otherwise" do
+      start
+      say("First")
+      episodes.close("quiet")
+
+      assert_equal(["First"], said(episodes.carried))
+    end
+
+    it "tells which episode was closed" do
+      id = start
+      episodes.close("quiet")
+
+      assert_equal([id], closed.map(&:id))
+    end
+
     it "saves the time and the reason, and takes the messages for the next episode" do
       start
       say("First")

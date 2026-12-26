@@ -17,6 +17,7 @@ class Lyre::Actor
 
   def initialize(
     conversation,
+    background:,
     log:,
     broken:,
     idle_seconds: IDLE_SECONDS,
@@ -24,6 +25,7 @@ class Lyre::Actor
     cancel_seconds: CANCEL_SECONDS
   )
     @conversation = conversation
+    @background = background
     @log = log
     @idle_seconds = idle_seconds
     @close_seconds = close_seconds
@@ -93,6 +95,7 @@ class Lyre::Actor
     @mutex.synchronize do
       raise ClosedQueueError, "the conversation is closed" if @closing
 
+      @background.busy(@conversation.id)
       @waiting << entry
       @arrived.signal
     end
@@ -146,6 +149,7 @@ class Lyre::Actor
   end
 
   def wait_for_entry
+    @background.idle(@conversation.id) if @waiting.empty?
     until @waiting.any? || @closing
       woken = @arrived.wait(@mutex, @conversation.open? ? @idle_seconds : nil)
       @conversation.close unless woken

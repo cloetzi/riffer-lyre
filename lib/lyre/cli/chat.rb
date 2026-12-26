@@ -11,14 +11,11 @@ module Lyre::CLI::Chat
     Lyre::State.open(state_dir, profile:) do |state|
       Lyre::Agent.open(profile, env:, clock: Lyre::CLI::Ask::CLOCK, allow_writable: dev) do |agent|
         err.puts("fingerprint #{agent.fingerprint}")
-        episodes = state.episodes(CONVERSATION, settings: agent.episodes, fingerprint: agent.fingerprint, clock:)
-        converse(
-          Lyre::Conversation.new(agent:, episodes:, clock:),
-          input,
-          Lyre::CLI::Terminal.new(out:, err:),
-          err,
-          clock
-        )
+        conversations = state.conversations(settings: agent.episodes, fingerprint: agent.fingerprint, clock:)
+        log = -> (line) { err.puts(line) }
+        background = Lyre::Background.new(conversations, [], clock:, log:)
+        conversation = Lyre::Conversation.new(agent:, episodes: conversations.episodes(CONVERSATION), clock:)
+        converse(conversation, background, input, Lyre::CLI::Terminal.new(out:, err:), clock:, log:)
       end
     end
 
@@ -32,14 +29,16 @@ module Lyre::CLI::Chat
 
   private
 
-  def converse(conversation, input, output, err, clock)
+  def converse(conversation, background, input, output, clock:, log:)
     reader = Thread.current
     broken = -> (problem) { reader.raise Lyre::Invalid, [problem] }
-    actor = Lyre::Actor.new(conversation, log: -> (line) { err.puts(line) }, broken:)
+    actor = Lyre::Actor.new(conversation, background:, log:, broken:)
     begin
+      background.start(broken:)
       ended = until_left(actor, output) { post_lines(actor, input, output, clock) }
       until_left(actor, output) { actor.finish } if ended
     ensure
+      background.close
       actor.close
     end
   end
