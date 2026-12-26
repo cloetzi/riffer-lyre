@@ -189,6 +189,13 @@ describe Lyre::Config::Schema do
       )
     end
 
+    it "reports a recall.max_results that is not a positive integer" do
+      assert_equal(
+        ["#{path}: \"recall.max_results\" must be a positive integer"],
+        check({"model" => "mock/model", "recall" => {"max_results" => 0}}, sources_for("model", "recall.max_results"))
+      )
+    end
+
     it "reports an episodes.idle_hours that is not a positive number" do
       assert_equal(
         ["#{path}: \"episodes.idle_hours\" must be a positive number"],

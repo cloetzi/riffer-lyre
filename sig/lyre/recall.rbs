@@ -1,0 +1,20 @@
+module Lyre::Recall
+  extend ::Lyre::Recall
+end
+
+module Lyre::Recall
+  MAX_CHARACTERS: Integer
+  MAX_EXCERPT: Integer
+  PIECE: Regexp
+  NAMES: Hash[String, String]
+
+  def search: (Enumerator::Lazy[Array[Lyre::State::Entries::entry], void] episodes, Lyre::Recall::Query query, max_results: Integer) -> Array[String]
+
+  private
+
+  def finds: (Array[Lyre::Recall::Said] messages, Lyre::Recall::Query query) -> Array[String]
+
+  def line: (Lyre::Recall::Said message, Lyre::Recall::Query query) -> String
+
+  def excerpt: (String text, Lyre::Recall::Query query) -> String
+end

@@ -1,0 +1,12 @@
+class Lyre::Recall::Said
+  SOURCES: Array[String]
+
+  attr_reader source: String
+  attr_reader text: String
+  attr_reader time: Time
+  attr_reader folded: String
+
+  def self.in: (Array[Lyre::State::Entries::entry] entries) -> Array[instance]
+
+  def initialize: (String source, String text, Time time) -> void
+end

@@ -1,7 +1,14 @@
 # frozen_string_literal: true
 
 module Lyre::Extensions
-  ALL = {"persona" => Persona, "skills" => Skills, "mcp" => Mcp, "memory" => Memory, "note" => Note}.freeze
+  ALL = {
+    "persona" => Persona,
+    "skills" => Skills,
+    "mcp" => Mcp,
+    "memory" => Memory,
+    "note" => Note,
+    "recall" => Recall
+  }.freeze
 
   def self.load(profile, settings, disabled:)
     results = ALL.except(*disabled).transform_values { |extension| extension.load(profile, settings) }

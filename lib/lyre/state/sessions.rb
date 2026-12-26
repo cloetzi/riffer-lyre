@@ -37,6 +37,10 @@ class Lyre::State::Sessions
     cwd ? headers.select { |header| header.cwd == cwd } : headers
   end
 
+  def newest_first(except:)
+    paths.reverse.lazy.reject { |path| path == path_of(except) }.map { |path| entries(path).to_a }
+  end
+
   def latest_episode(conversation)
     episodes = paths
       .filter_map { |path| episode_of(path) }
