@@ -1,0 +1,21 @@
+class Lyre::Backup::SealedInput
+  @input: IO
+  @block: Lyre::Backup::Block
+  @number: Integer
+  @content: String
+  @next: String?
+
+  def initialize: (IO input, Lyre::Backup::Block block) -> void
+
+  def read: (Integer size) -> String
+
+  def line: (Integer max) -> String
+
+  def finished?: () -> bool
+
+  private
+
+  def open_block: () -> String
+
+  def read_sealed: () -> String?
+end

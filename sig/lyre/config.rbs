@@ -145,6 +145,8 @@ class Lyre::Config
 
   def self.channels: (Hash[String, untyped] settings) -> Array[Channel]
 
+  def self.backup_key: (Hash[String, untyped] settings, Hash[String, String] env) -> String
+
   def self.resolve_servers: (Hash[String, untyped] settings, Hash[String, String] env) -> [Array[Server], Array[String]]
 
   def self.resolve_server: (String name, Hash[String, untyped] server, Hash[String, String] env) -> [Server, Array[String]]
@@ -152,6 +154,8 @@ class Lyre::Config
   def self.resolve_providers: (Hash[String, untyped] settings, Hash[String, String] env) -> [Array[Provider], Array[String]]
 
   def self.referenced_variables: (Hash[String, untyped] settings) -> Array[String]
+
+  def self.backup_variables: (Hash[String, untyped] settings) -> Array[String]
 
   def self.key_variables: (Hash[String, untyped] settings) -> Array[String]
 

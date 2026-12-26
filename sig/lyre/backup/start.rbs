@@ -1,0 +1,22 @@
+class Lyre::Backup::Start
+  FORMAT: String
+  VERSION: Integer
+  LONGEST: Integer
+  OTHER: String
+
+  @line: String
+  @salt: String
+  @check: String
+
+  attr_reader lyre: String
+  attr_reader state: Integer
+  attr_reader fingerprint: String
+
+  def self.write: (IO out, String secret, state: Integer, fingerprint: String) -> Lyre::Backup::SealedOutput
+
+  def self.read: (IO input) -> instance
+
+  def initialize: (String line, Hash[String, untyped] fields) -> void
+
+  def open: (IO input, String secret) -> Lyre::Backup::SealedInput
+end

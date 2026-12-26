@@ -1,0 +1,7 @@
+module Lyre::Backup::Archive
+  extend ::Lyre::Backup::Archive
+end
+
+module Lyre::Backup::Archive
+  def write: (String folder, Lyre::Backup::SealedOutput out) -> void
+end

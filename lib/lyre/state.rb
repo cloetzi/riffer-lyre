@@ -30,6 +30,8 @@ class Lyre::State
     only_new_entries
   ].freeze
 
+  def self.version = Upgrade::FIRST + MIGRATIONS.size
+
   def self.open(dir, profile:, migrations: MIGRATIONS)
     state, lock = claim(dir, profile, migrations)
     begin

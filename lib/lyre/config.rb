@@ -170,6 +170,17 @@ class Lyre::Config
     end
   end
 
+  def self.backup_key(settings, env)
+    names = settings.dig("backup", "key")
+    raise Lyre::Invalid, ["\"backup.key\" is not set, and a backup is always encrypted"] unless names
+
+    env, file_problems = Lyre::Config::SecretFiles.fill(names, env)
+    raise Lyre::Invalid, file_problems if file_problems.any?
+
+    key, problems = Lyre::Config::Secrets.resolve_key("setting", "backup", names:, env:)
+    key || raise(Lyre::Invalid, problems)
+  end
+
   def self.resolve_servers(settings, env)
     results = (settings.dig("mcp", "servers") || {}).map { |name, server| resolve_server(name, server, env) }
     [results.map(&:first), results.flat_map(&:last)]
@@ -229,10 +240,15 @@ class Lyre::Config
       fields.flat_map { |field| auth.fetch(field, no_variables) }
     end
 
-    (server_variables + key_variables(settings) + channels(settings).flat_map(&:store_key)).uniq
+    store_keys = channels(settings).flat_map(&:store_key)
+    (server_variables + key_variables(settings) + store_keys + backup_variables(settings)).uniq
   end
 
   private_class_method :referenced_variables
+
+  def self.backup_variables(settings) = settings.dig("backup", "key") || []
+
+  private_class_method :backup_variables
 
   def self.key_variables(settings)
     (settings["providers"] || {}).values.flat_map { |provider| provider["key"] || [] }

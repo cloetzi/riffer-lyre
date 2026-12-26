@@ -516,6 +516,7 @@ describe Lyre::Config::Schema do
         "episodes" => {"idle_hours" => 0.5, "carry_messages" => 0},
         "learning" => {"memory" => "off"},
         "memory" => {"max_chars" => 2000},
+        "backup" => {"key" => %w[BACKUP_KEY]},
         "extensions" => {"disabled" => %w[mcp skills]},
         "channels" => {"matrix" => MatrixSettings::WRITTEN},
         "mcp" => {
@@ -544,6 +545,7 @@ describe Lyre::Config::Schema do
         "episodes.carry_messages",
         "learning.memory",
         "memory.max_chars",
+        "backup.key",
         "extensions.disabled",
         "channels.matrix.homeserver",
         "channels.matrix.user",

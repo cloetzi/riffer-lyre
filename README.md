@@ -109,7 +109,7 @@ Each entry under `mcp.servers` is a server whose tools the agent may use. The ag
 "auth": { "key": ["NOTES_KEY"] }
 ```
 
-A variable can also come from a file, as Compose and Kubernetes provide secrets: set `NOTES_KEY_FILE` to the path of a file that holds the value of `NOTES_KEY`. This works for every variable that `auth`, a provider's `key` or a channel's `store_key` names, and for the keys of the providers that Lyre knows, such as `ANTHROPIC_API_KEY_FILE`. A line break at the end of the file is removed. Lyre refuses to start when both variables are set, or when the file is missing or empty.
+A variable can also come from a file, as Compose and Kubernetes provide secrets: set `NOTES_KEY_FILE` to the path of a file that holds the value of `NOTES_KEY`. This works for every variable that `auth`, a provider's `key`, a channel's `store_key` or `backup.key` names, and for the keys of the providers that Lyre knows, such as `ANTHROPIC_API_KEY_FILE`. A line break at the end of the file is removed. Lyre refuses to start when both variables are set, or when the file is missing or empty.
 
 A secret in a URL is percent-encoded. A placeholder anywhere else in a URL is refused, so the environment can't decide where data goes. When a server fails, Lyre puts `[secret]` in place of these values in the message it prints and gives the model. The servers in the example don't exist, so replace their URLs with your own.
 
@@ -236,7 +236,7 @@ The facts are in the state folder, one paragraph each, in `learned/memory/USER.m
 
 With `"memory": "off"`, or with the `memory` extension disabled, Lyre neither reads nor writes these files. `max_chars` is the most that each of them may hold; when one is full, the model has to shorten or remove something first.
 
-Six commands work on a profile. From a checkout of this repository, run them as `exe/lyre`:
+Seven commands work on a profile. From a checkout of this repository, run them as `exe/lyre`:
 
 | Command       | What it does                                            |
 | ------------- | ------------------------------------------------------- |
@@ -246,6 +246,7 @@ Six commands work on a profile. From a checkout of this repository, run them as 
 | `lyre chat`   | Holds a conversation in the terminal and remembers it   |
 | `lyre login`  | Signs in to Matrix once, before the first `lyre serve`  |
 | `lyre serve`  | Connects chat apps to conversations, as a daemon        |
+| `lyre backup` | Writes the state and the profile to one encrypted file  |
 
 ## Check a profile
 
@@ -266,7 +267,7 @@ The command needs no network and no secrets, so it can run in CI on every pull r
 
 | Exit status | Meaning                                                                                                                                                                                                                                   |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0           | The profile is valid. A note on the standard output names each environment variable that a header, a URL, a provider's `key` or a channel's `store_key` uses but that is unset, and each `auth` entry that would let an MCP server get the key of a model provider, such as `ANTHROPIC_API_KEY`, and each channel on which nobody is allowed to write |
+| 0           | The profile is valid. A note on the standard output names each environment variable that a header, a URL, a provider's `key`, a channel's `store_key` or `backup.key` uses but that is unset, and each `auth` entry that would let an MCP server get the key of a model provider, such as `ANTHROPIC_API_KEY`, and each channel on which nobody is allowed to write |
 | 1           | The profile has problems, one per line on the error output                                                                                                                                                                                |
 | 2           | The command was used wrongly, or the folder does not exist                                                                                                                                                                                |
 
@@ -292,7 +293,7 @@ reasoning                                   "medium"                            
 fingerprint                                 a6ec440108a1d52f39fd111fdec12796b5cd656f93ecf87f54deb040c89ce2d4
 ```
 
-Header values and URLs print as written in the file. `lyre check` refuses a value written into a header or URL parameter whose name suggests a secret, such as `Authorization` or `password`, but it can't tell a secret in the path of a URL from a normal path, so never write one there: use a placeholder. For each `auth` entry, each provider's `key` and each channel's `store_key` the line names the variable Lyre would use, or says that no variable is set, but never prints a variable's value. A profile with problems gets the same messages and exit status as with `lyre check`, and unset variables don't stop the command.
+Header values and URLs print as written in the file. `lyre check` refuses a value written into a header or URL parameter whose name suggests a secret, such as `Authorization` or `password`, but it can't tell a secret in the path of a URL from a normal path, so never write one there: use a placeholder. For each `auth` entry, each provider's `key`, each channel's `store_key` and `backup.key` the line names the variable Lyre would use, or says that no variable is set, but never prints a variable's value. A profile with problems gets the same messages and exit status as with `lyre check`, and unset variables don't stop the command.
 
 ## Ask a question
 
@@ -443,6 +444,42 @@ After each turn, one line of JSON goes to the standard output. It never holds th
 | 2           | The command was used wrongly, or the folder does not exist |
 | 130         | Ctrl-C ended Lyre before it had started                    |
 
+## Back up
+
+```sh
+lyre backup --state /state profiles/example > lyre.backup
+```
+
+This works while `lyre serve` or `lyre chat` runs. Lyre goes on answering; only its writes to the state folder wait for a moment. The file holds:
+
+- the state folder: every saved chat, the messages that are not answered yet, and what Lyre has learned with its log;
+- the profile and the `_shared` folder next to it. If your profile is in Git, that repository stays the source: these copies show what Lyre ran with.
+
+It holds no secrets, because a profile only names them, and nothing of the Matrix sign-in: after a move, run `lyre login` again. The copies that Lyre keeps before it changes a saved format are left out too.
+
+The file is always encrypted, with a key that you choose. Name its variable in the settings, and give it a long random value, such as the output of `openssl rand -hex 32`:
+
+```json
+"backup": { "key": ["LYRE_BACKUP_KEY"] }
+```
+
+Keep that key somewhere other than the backups and this machine. Without it nobody can open them, and with it anybody can read your chats. Lyre refuses a file that was changed, cut off or put together from others. When the command fails, delete the file it has begun.
+
+In the container, run it beside the daemon, with the variable or its `_FILE` set up like your other keys. `-T` keeps the terminal from changing the file:
+
+```sh
+docker compose run --rm -T lyre backup --state /state /profiles/example > lyre.backup
+```
+
+Lyre needs to write to the state folder to make the others wait, so don't mount it read-only. It first copies everything, unencrypted, to the temporary folder, and deletes that copy when it is done. When the 64 MB of `/tmp` in `compose.yaml` are too small, mount a folder for it and name it in `TMPDIR`.
+
+| Exit status | Meaning                                                                             |
+| ----------- | ----------------------------------------------------------------------------------- |
+| 0           | The backup is complete                                                              |
+| 1           | There is no complete backup, for the reason on the error output                     |
+| 2           | The command was used wrongly, or the profile folder does not exist                  |
+| 130         | Ctrl-C ended it                                                                     |
+
 ## Run in a container
 
 [`compose.yaml`](compose.yaml) is an example that runs `lyre serve` locked down. Lyre is a normal user there, without any capabilities, and can write only to the state volume and a small `/tmp`. The profiles are mounted read-only, no port is open, and memory and processes are limited. There is no published image yet, so Compose builds it from this checkout. The first build takes about ten minutes, because it compiles Ruby and the Matrix program, which the image includes. The state is in a volume, which `docker compose down` keeps and `docker compose down --volumes` deletes.
@@ -467,7 +504,7 @@ After each turn, one line of JSON goes to the standard output. It never holds th
    docker compose up --detach
    ```
 
-`docker compose logs` shows what Lyre reports. The other commands work in the container too, but only one Lyre can use the state volume at a time: run `docker compose stop` before `lyre login` or `lyre chat`.
+`docker compose logs` shows what Lyre reports. The other commands work in the container too, but only one Lyre can use the state volume at a time: run `docker compose stop` before `lyre login` or `lyre chat`. Only [`lyre backup`](#back-up) works beside a running Lyre.
 
 ## Development
 

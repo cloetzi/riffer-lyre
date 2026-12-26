@@ -7,6 +7,8 @@ class Lyre::State
 
   attr_reader sessions: Lyre::State::Sessions
 
+  def self.version: () -> Integer
+
   def self.open: [T] (String dir, profile: Lyre::Profile, ?migrations: Array[Lyre::State::Upgrade::migration]) { (Lyre::State) -> T } -> T
 
   def self.claim: (String dir, Lyre::Profile profile, Array[Lyre::State::Upgrade::migration] migrations) -> [Lyre::State, File]

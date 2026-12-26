@@ -555,4 +555,31 @@ describe Lyre::Config do
       assert_equal([[note], [note], []], notes)
     end
   end
+
+  describe ".backup_key" do
+    def problem(...)
+      Lyre::Config.backup_key(...)
+      nil
+    rescue Lyre::Invalid => e
+      e.problems.first
+    end
+
+    let(:settings) { {"backup" => {"key" => %w[NEW_KEY OLD_KEY]}} }
+
+    it "refuses settings without a key for backups" do
+      assert_equal("\"backup.key\" is not set, and a backup is always encrypted", problem({}, {}))
+    end
+
+    it "refuses a variable that names a missing file" do
+      assert_match(/NEW_KEY_FILE/, problem(settings, {"NEW_KEY_FILE" => "/no/such/file"}))
+    end
+
+    it "refuses when no variable is set" do
+      assert_equal("setting \"backup\" is missing environment variables: NEW_KEY or OLD_KEY", problem(settings, {}))
+    end
+
+    it "takes the first variable that is set" do
+      assert_equal("hunter2", Lyre::Config.backup_key(settings, {"OLD_KEY" => "hunter2"}))
+    end
+  end
 end

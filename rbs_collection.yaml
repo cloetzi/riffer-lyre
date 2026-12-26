@@ -13,3 +13,4 @@ gems:
   - name: securerandom
   - name: io-console
   - name: open3
+  - name: tmpdir

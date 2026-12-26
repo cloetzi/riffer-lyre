@@ -248,6 +248,13 @@ describe Lyre::Config::Secrets do
       )
     end
 
+    it "reports the key for backups without repeating it" do
+      assert_equal(
+        ["#{path}: \"backup.key\" must list only environment variable names, such as CALENDAR_KEY"],
+        Lyre::Config::Secrets.check({"backup" => {"key" => ["hunter2"]}}, path)
+      )
+    end
+
     it "reports the secrets of a provider without repeating them" do
       provider = {"url" => "https://hunter2@example.com", "key" => ["hunter2"]}
 

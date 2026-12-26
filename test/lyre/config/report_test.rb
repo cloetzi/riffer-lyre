@@ -93,6 +93,18 @@ describe Lyre::Config::Report do
       )
     end
 
+    it "says whether the key for backups is set" do
+      assert_equal(
+        "backup.key   [\"BACKUP_KEY\"]  #{file}  BACKUP_KEY is set",
+        lines(
+          {"backup" => {"key" => ["BACKUP_KEY"]}},
+          {"backup.key" => file},
+          env: {"BACKUP_KEY" => "hunter2"}
+        )
+          .fetch(0)
+      )
+    end
+
     it "names the variable that names a file for an auth entry" do
       assert_equal(
         "mcp.servers.calendar.auth.key  [\"NEW_KEY\",\"OLD_KEY\"]  #{file}  OLD_KEY_FILE is set",

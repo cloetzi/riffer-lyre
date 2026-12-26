@@ -1,0 +1,19 @@
+module Lyre::CLI::Backup
+  extend ::Lyre::CLI::Backup
+end
+
+module Lyre::CLI::Backup
+  LEFT_OUT: Array[String]
+
+  def call: (Lyre::Profile profile, String state_dir, out: IO, err: IO, env: Hash[String, String]) -> Integer
+
+  private
+
+  def copy_state: (Lyre::State::Beside beside, String state_dir, String to) -> void
+
+  def copy_profile: (Lyre::Profile profile, String copy) -> void
+
+  def copy_until_same: (String from, String to, ?known: Hash[String, Lyre::Backup::FolderCopy::Identity]) -> void
+
+  def copy_folder: (String from, String to, known: Hash[String, Lyre::Backup::FolderCopy::Identity], ?except: Array[String]) -> Hash[String, Lyre::Backup::FolderCopy::Identity]
+end
