@@ -1,0 +1,6 @@
+class Lyre::State::Closing < Data
+  attr_reader reason: String
+  attr_reader recorded_at: String
+
+  def self.new: (reason: String, recorded_at: String) -> instance
+end

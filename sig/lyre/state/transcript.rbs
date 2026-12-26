@@ -4,27 +4,10 @@ end
 
 module Lyre::State::Transcript
   FORMAT_VERSION: Integer
-  FRACTION_DIGITS: Integer
 
-  def start: (
-    Riffer::Rig::Runtime runtime,
-    Lyre::State::Sessions sessions,
-    conversation: String,
-    previous: String?,
-    carried: Array[Riffer::Rig::Stores::MessageEntry],
-    clock: ^() -> Time
-  ) -> void
+  def header: (Riffer::Rig::Runtime runtime, String now) -> Riffer::Rig::Stores::Header
 
-  def record: (
-    Riffer::Rig::Runtime runtime,
-    Lyre::State::Sessions sessions,
-    prompt: ^() -> Lyre::Prompt,
-    clock: ^() -> Time
-  ) -> void
-
-  def note: (String id, Lyre::State::Sessions sessions, String line, clock: ^() -> Time) -> Lyre::State::Line
-
-  def withdraw: (String id, Lyre::State::Sessions sessions, String ref, clock: ^() -> Time) -> void
+  def with_origin: (Riffer::Messages::Base message, Lyre::Prompt prompt) -> Hash[Symbol, untyped]
 
   def standing: (Array[Lyre::State::Entries::entry] entries) -> Array[Lyre::State::Entries::entry]
 
@@ -35,10 +18,6 @@ module Lyre::State::Transcript
   def messages_in: (Array[Lyre::State::Entries::entry] entries) -> Array[Riffer::Rig::Stores::MessageEntry]
 
   private
-
-  def timestamp: (^() -> Time clock) -> String
-
-  def header: (Riffer::Rig::Runtime runtime, String now) -> Riffer::Rig::Stores::Header
 
   def origin_of: (Riffer::Messages::Base message, Lyre::Prompt prompt) -> Hash[Symbol, String]
 end

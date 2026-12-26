@@ -7,7 +7,7 @@ require "tmpdir"
 describe Lyre::Daemon::Outbox do
   let(:dir) { Dir.mktmpdir }
   let(:channel) { FakeChannel.new }
-  let(:journal) { Lyre::State::Journal.new(File.join(dir, "matrix.jsonl")) }
+  let(:journal) { Lyre::State::Journal.new(File.join(dir, "matrix.jsonl"), Lyre::State::WriteLock.new(dir)) }
   let(:log) { [] }
   let(:broken) { Queue.new }
   let(:outbox) { open_outbox }

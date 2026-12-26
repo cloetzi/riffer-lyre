@@ -4,16 +4,25 @@ class Lyre::State::Sessions
   class Unwritable < StandardError
   end
 
-  def initialize(dir)
+  def initialize(dir, writes)
     @dir = dir
+    @writes = writes
+  end
+
+  def start(id, entries)
+    lines = entries.map { |entry| Lyre::State::Entries.dump(entry) }
+    @writes.share { Lyre::State::Lines.replace(path_of(id), lines) }
   end
 
   def append(id, entry)
-    Lyre::State::Lines.append(
-      path_of(id),
-      Lyre::State::Entries.dump(entry),
-      create: entry.is_a?(Riffer::Rig::Stores::Header)
-    )
+    @writes.share do
+      Lyre::State::Lines.append(
+        path_of(id),
+        Lyre::State::Entries.dump(entry),
+        create: entry.is_a?(Riffer::Rig::Stores::Header)
+      )
+    end
+
   rescue JSON::GeneratorError
     raise Unwritable, "session #{id}: a message has text that is not valid UTF-8", cause: nil
   end
@@ -36,15 +45,23 @@ class Lyre::State::Sessions
     episodes.reject { |episode| followed.include?(episode.id) }.last
   end
 
+  def closed_episodes
+    episodes = paths.to_h { |path| [path, episode_of(path)] }.compact
+    followed = episodes.values.map(&:previous)
+    episodes
+      .select { |path, episode| followed.include?(episode.id) || entries(path).any?(Lyre::State::Closing) }
+      .values
+  end
+
   def delete(id)
-    File.delete(path_of(id))
+    @writes.share { File.delete(path_of(id)) }
   rescue Errno::ENOENT
     nil
   end
 
   private
 
-  def paths = Dir.children(@dir).sort.map { |name| File.join(@dir, name) }
+  def paths = Dir.glob("*.jsonl", base: @dir).sort.map { |name| File.join(@dir, name) }
 
   def path_of(id)
     File.join(@dir, "#{id}.jsonl")

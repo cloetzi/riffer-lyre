@@ -1,0 +1,94 @@
+# frozen_string_literal: true
+
+class Lyre::State::Episodes
+  SECONDS_PER_HOUR = 3600
+  FRACTION_DIGITS = 3
+
+  # @dynamic conversation
+  attr_reader :conversation
+
+  def initialize(conversation, sessions:, settings:, fingerprint:, clock:)
+    @conversation = conversation
+    @sessions = sessions
+    @settings = settings
+    @fingerprint = fingerprint
+    @clock = clock
+    @latest = sessions.latest_episode(conversation)
+    saved = read
+    @open = !@latest.nil? && saved.none?(Lyre::State::Closing)
+    @used_at = @open ? Lyre::State::Transcript.last_at(saved) : clock.call
+  end
+
+  def open? = @open
+
+  def id = @latest&.id
+
+  def over
+    latest = @latest
+    return unless latest && @open
+    return "quiet" if @clock.call - @used_at > @settings.idle_hours * SECONDS_PER_HOUR
+
+    "changed" unless latest.fingerprint == @fingerprint
+  end
+
+  def entries = @carried || read
+
+  def close(reason, carry:)
+    append(Lyre::State::Closing.new(reason:, recorded_at: timestamp))
+    @open = false
+    @carried = carry
+  end
+
+  def carry(entries)
+    @carried = entries
+  end
+
+  def carried = Lyre::History.last_said(entries, @settings.carry_messages)
+
+  def start(runtime, carried)
+    now = timestamp
+    latest = Lyre::State::Episode.new(
+      id: runtime.id,
+      conversation: @conversation,
+      previous: id,
+      fingerprint: @fingerprint,
+      recorded_at: now
+    )
+    @sessions.start(latest.id, [Lyre::State::Transcript.header(runtime, now), latest, *carried])
+    @latest = latest
+    @open = true
+    @used_at = @clock.call
+    @carried = nil
+  end
+
+  def save(message, prompt)
+    saved = Lyre::State::Transcript.with_origin(message, prompt)
+    append(Riffer::Rig::Stores::MessageEntry.new(message: saved, recorded_at: timestamp))
+    @used_at = @clock.call
+  end
+
+  def note(line)
+    entry = Lyre::State::Line.new(text: line, recorded_at: timestamp)
+    append(entry)
+    carried = @carried
+    @carried = [*carried, entry] if carried
+  end
+
+  def withdraw(ref)
+    append(Lyre::State::Withdrawal.new(ref:, recorded_at: timestamp))
+  end
+
+  private
+
+  def read
+    latest = @latest
+    latest ? Lyre::State::Transcript.standing(@sessions.read(latest.id)) : []
+  end
+
+  def append(entry)
+    latest = @latest
+    @sessions.append(latest.id, entry) if latest
+  end
+
+  def timestamp = @clock.call.getutc.iso8601(FRACTION_DIGITS)
+end

@@ -27,6 +27,7 @@ class Lyre::State::Journal
   LONGEST: Integer
 
   @path: String
+  @writes: Lyre::State::WriteLock
   @longest: Integer
   @mutex: Thread::Mutex
   @entries: Hash[String, Entry]
@@ -35,7 +36,7 @@ class Lyre::State::Journal
 
   attr_reader position: String?
 
-  def initialize: (String path, ?longest: Integer) -> void
+  def initialize: (String path, Lyre::State::WriteLock writes, ?longest: Integer) -> void
 
   def entries: () -> Array[Entry]
 

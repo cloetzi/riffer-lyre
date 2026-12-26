@@ -7,12 +7,19 @@ require "tmpdir"
 
 describe Lyre::State::Sessions do
   let(:dir) { Dir.mktmpdir }
-  let(:sessions) { Lyre::State::Sessions.new(dir) }
+  let(:sessions) { Lyre::State::Sessions.new(dir, writes) }
+  let(:writes) { Lyre::State::WriteLock.new(dir, patience: 0) }
   let(:path) { File.join(dir, "a.jsonl") }
 
   after { FileUtils.remove_entry(dir) }
 
   def said(content) = Riffer::Rig::Stores::MessageEntry.new(message: {role: "user", content:}, recorded_at: nil)
+
+  def start(id, *rest, conversation: "room", previous: nil)
+    recorded_at = "2026-01-02T03:04:05.000Z"
+    episode = Lyre::State::Episode.new(id:, conversation:, previous:, fingerprint: nil, recorded_at:)
+    sessions.start(id, [SessionHeader.build(id:), episode, *rest])
+  end
 
   def save(*contents)
     sessions.append("a", SessionHeader.build)
@@ -21,7 +28,23 @@ describe Lyre::State::Sessions do
 
   def saved_messages = sessions.read("a").drop(1).map { |entry| entry.message.fetch(:content) }
 
+  describe "#start" do
+    it "saves nothing while another command holds the folder" do
+      assert_raises(Errno::ETIMEDOUT) { writes.alone { sessions.start("a", [SessionHeader.build]) } }
+    end
+
+    it "saves the entries in their order, in a file that only its own user can read" do
+      sessions.start("a", [SessionHeader.build, said("one"), said("two")])
+
+      assert_equal([%w[one two], 0o600], [saved_messages, File.stat(path).mode & 0o777])
+    end
+  end
+
   describe "#append" do
+    it "saves nothing while another command holds the folder" do
+      assert_raises(Errno::ETIMEDOUT) { writes.alone { save } }
+    end
+
     it "refuses text that is not UTF-8" do
       assert_raises_with_message(
         Lyre::State::Sessions::Unwritable,
@@ -90,6 +113,12 @@ describe Lyre::State::Sessions do
       assert_empty(sessions.list)
     end
 
+    it "leaves out a session that a crash cut off while it was started" do
+      File.write("#{path}.new", "{\"type\":\"header\"")
+
+      assert_empty(sessions.list)
+    end
+
     it "finds a header that was saved again after a crash cut it off" do
       File.write(path, "{\"type\":\"header\",\"id\"")
       save
@@ -114,14 +143,6 @@ describe Lyre::State::Sessions do
   end
 
   describe "#latest_episode" do
-    def start(id, conversation: "room", previous: nil)
-      sessions.append(id, SessionHeader.build(id:))
-      sessions.append(
-        id,
-        Lyre::State::Episode.new(id:, conversation:, previous:, recorded_at: "2026-01-02T03:04:05.000Z")
-      )
-    end
-
     it "leaves out a session that a crash cut off before it named its conversation" do
       start("a")
       sessions.append("b", SessionHeader.build(id: "b"))
@@ -145,7 +166,31 @@ describe Lyre::State::Sessions do
     end
   end
 
+  describe "#closed_episodes" do
+    it "leaves out an open episode and a session without one" do
+      start("a")
+      save
+
+      assert_empty(sessions.closed_episodes)
+    end
+
+    it "finds the closed ones of all conversations, and older ones that another one follows" do
+      closing = Lyre::State::Closing.new(reason: "quiet", recorded_at: "2026-01-02T03:04:05.000Z")
+      start("a")
+      start("b", previous: "a")
+      start("c", said("one"), closing, conversation: "other")
+
+      assert_equal(%w[a c], sessions.closed_episodes.map(&:id))
+    end
+  end
+
   describe "#delete" do
+    it "keeps the session while another command holds the folder" do
+      save
+
+      assert_raises(Errno::ETIMEDOUT) { writes.alone { sessions.delete("a") } }
+    end
+
     it "removes the session" do
       save
       sessions.delete("a")

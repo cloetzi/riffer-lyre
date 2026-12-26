@@ -9,8 +9,9 @@ class Lyre::State::Journal
   # @dynamic position
   attr_reader :position
 
-  def initialize(path, longest: LONGEST)
+  def initialize(path, writes, longest: LONGEST)
     @path = path
+    @writes = writes
     @longest = longest
     @mutex = Mutex.new
     @entries = {}
@@ -66,7 +67,7 @@ class Lyre::State::Journal
   private
 
   def add(line)
-    Lyre::State::Lines.append(@path, line, create: true)
+    @writes.share { Lyre::State::Lines.append(@path, line, create: true) }
     apply(line)
   end
 
@@ -119,7 +120,7 @@ class Lyre::State::Journal
 
   def shorten
     lines = @entries.values.flat_map { |entry| lines_of(entry) } + [{type: "position", position: @position}]
-    Lyre::State::Lines.replace(@path, lines)
+    @writes.share { Lyre::State::Lines.replace(@path, lines) }
     @length = lines.size
   end
 

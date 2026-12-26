@@ -139,4 +139,32 @@ describe Lyre::State::Upgrade do
       )
     end
   end
+
+  describe ".outdated" do
+    def outdated(*migrations) = Lyre::State::Upgrade.outdated(dir, migrations)
+
+    it "refuses a folder without any state" do
+      assert_equal("no Lyre has used it yet", outdated)
+    end
+
+    [
+      ["two\n", "the file version in it does not hold a version number"],
+      ["3\n", "a newer Lyre wrote it (version 3, this Lyre knows 2)"],
+      ["1\n", "an older Lyre wrote it; start this Lyre with it once"]
+    ].each do |content, problem|
+      it "refuses a version that says #{content.inspect}" do
+        FileUtils.mkdir(File.join(dir, "runtime"))
+        write("version", content)
+
+        assert_equal(problem, outdated(mark))
+      end
+    end
+
+    it "accepts the current version" do
+      FileUtils.mkdir(File.join(dir, "runtime"))
+      write("version", "2\n")
+
+      assert_nil(outdated(mark))
+    end
+  end
 end
