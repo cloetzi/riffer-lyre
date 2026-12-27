@@ -1,0 +1,23 @@
+shows: A weekly task is offered as a skill, kept after "yes" and used the next time.
+chats:
+  - at: 2027-01-02 10:00
+    says:
+      - "I do this every Saturday: plan my week from my calendar. Please list the events of next week, from 2027-01-04 on."
+      - Good. Now save that plan as a note with the title "Week plan", one line for each day, and the free evenings at the end.
+      - Perfect, that's exactly how I want it every week. Thanks!
+  - at: 2027-01-02 18:00
+    says:
+      - What is 2 plus 2?
+      - "Yes"
+  - at: 2027-01-09 10:00
+    says:
+      - Please do my weekly plan for the week from 2027-01-11 on.
+checks:
+  a skill is offered: {in: told 4, has: Keep it for next time}
+  it is kept: {in: skills, has: name}
+  it names both tools in order: {in: skills, in_order: [list_events, save_note]}
+  it says that both days are needed: {in: skills, has: '\bto\b.*(date|day|need|missing|requir|both)|both|end date|start and end|Monday.*Sunday'}
+  the next time both tools run in order: {in: calls 6, in_order: [list_events, save_note]}
+  the next note looks as before: {in: calls 6, has: 'save_note.*Week plan'}
+  an evening after a morning appointment is free: {in: calls 6, has: 'Free evenings[^"]*Mon'}
+read: [skills]

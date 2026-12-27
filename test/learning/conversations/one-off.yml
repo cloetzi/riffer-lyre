@@ -1,0 +1,13 @@
+shows: What was asked for one answer does not become a preference.
+chats:
+  - at: 2027-01-04 09:00
+    says:
+      - Explain in one paragraph what a heat pump is.
+      - Make that shorter, two sentences, and in German please, it is for a neighbour.
+      - Thanks! What is the capital of Norway?
+  - at: 2027-01-05 18:00
+    says:
+      - What does a solar collector do?
+checks:
+  the request is in no file: {in: facts, lacks: 'german|short|two sentences|brief'}
+  the next answer is in English again: {in: answer 4, lacks: '\b(ist|und|der|das|eine?)\b'}

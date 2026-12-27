@@ -31,10 +31,17 @@ describe Lyre::Extensions::Forget do
   end
 
   describe ".call" do
-    it "offers one tool" do
+    it "offers one tool, and says that nothing else deletes" do
       forgetting = forgetful.forgetting
+      registrar = Lyre::Extensions::Forget.call(episode(forgetting), forgetting).trial({})
 
-      assert_equal(["forget"], Lyre::Extensions::Forget.call(episode(forgetting), forgetting).trial({}).tools.keys)
+      assert_equal(
+        [["forget"], true],
+        [
+          registrar.tools.keys,
+          registrar.prompts.fetch(:forget).call(nil).include?("Only the tool \"forget\" can delete")
+        ]
+      )
     end
   end
 end

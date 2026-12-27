@@ -8,6 +8,8 @@ module Lyre::Reminders::Tool
   OFFER: String
   DESCRIPTION: String
   OFFERING: String
+  ADD_OR_OFFER: String
+  WHEN_OFFERED: String
   OFFERED: String
   WHEN: String
   WHICH: String

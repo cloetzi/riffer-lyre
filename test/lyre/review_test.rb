@@ -20,8 +20,8 @@ describe Lyre::Review do
     folder.remove
   end
 
-  def talk(*texts)
-    ScriptedProvider.answer_with(*texts.map { |text| {content: "You said: #{text}"} })
+  def talk(*texts, first: [])
+    ScriptedProvider.answer_with(*first, *texts.map { |text| {content: "You said: #{text}"} })
     folder.open do |conversation|
       texts.each { |text| conversation.turn([OwnerPrompt.build(text)], RecordedOutput.new, stopped: -> { false }) }
     end
@@ -80,7 +80,7 @@ describe Lyre::Review do
       said = prompts(provider).first.last.lines(chomp: true).first(2).map { |line| line[19..] }
 
       assert_equal(
-        [%w[remember write_note propose_skill], ["Owner: I have a dog", "Lyre: You said: I have a dog"]],
+        [%w[remember write_note], ["Owner: I have a dog", "Lyre: You said: I have a dog"]],
         [provider.calls.first.fetch(:tools).map(&:name), said]
       )
     end
@@ -194,16 +194,22 @@ describe Lyre::Review do
   describe "#run with a skill" do
     let(:text) { Lyre::SkillText.render("plan", "Plans", "Steps") }
 
-    def propose = use("propose_skill", name: "plan", description: "Plans", instructions: "Steps")
+    def propose = use("propose_skill", quote: "Plan my week", name: "plan", description: "Plans", instructions: "Steps")
 
-    def review_with_skill
-      talk("Plan my week", "Great, thanks")
+    def review_with_skill(tool: "calendar__list")
+      talk("Plan my week", "Great, thanks", first: [use(tool)])
       ScriptedProvider.answer_with(propose, note("A plan."), {content: "Done."}).tap { review }
     end
 
     def kept = %w[offers/plan/SKILL.md skills/plan/SKILL.md].map { |file| learned.entries(file).first }
 
+    def tools(provider) = provider.calls.first.fetch(:tools).map(&:name)
+
     def waiting = conversations.offers("room").waiting.map(&:name)
+
+    it "has no tool for it when only Lyre's own tools were used" do
+      assert_equal(%w[remember write_note], tools(review_with_skill(tool: "search_conversations")))
+    end
 
     it "waits with the offer, as one change with the note" do
       review_with_skill
@@ -230,7 +236,7 @@ describe Lyre::Review do
 
         assert_equal(
           [%w[remember write_note], [nil, nil], []],
-          [provider.calls.first.fetch(:tools).map(&:name), kept, waiting]
+          [tools(provider), kept, waiting]
         )
       end
     end

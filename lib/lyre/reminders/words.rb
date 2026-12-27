@@ -16,6 +16,7 @@ module Lyre::Reminders::Words
 
     cron = reminder.cron.to_s
     upcoming = Lyre::Schedule.next_time(cron, nil, after: now) || now
-    "Again and again (#{cron}), next on #{Lyre::Reminders::Moment.show(upcoming, now)}"
+    repeats = Lyre::Reminders::Repetition.words(cron)
+    "Again and again (#{repeats}), next on #{Lyre::Reminders::Moment.show(upcoming, now)}"
   end
 end

@@ -25,12 +25,16 @@ module Lyre::Reminders::Tool
   TEXT
     .tr("\n", " ")
     .strip
+  ADD_OR_OFFER = "\"add\" when the owner asks for a reminder, \"offer\" only when they did not ask"
+  WHEN_OFFERED = "To offer a check-in, name the day of the event and a time some hours after it, because at the time " \
+    "of the event itself nobody can tell how it went: 18:00 on that day for an exam at three"
   OFFERED = "Done. Right after your answer the owner is asked whether you should check in with them: %s\n" \
-    "Now answer what they said in your own words. Do not ask about the check-in, and do not end with a question."
+    "This is still ahead, so do not say how it went. Now answer what they said in your own words. " \
+    "Do not ask about the check-in, and do not end with a question."
   WHICH = "To change or remove: words that are in its text, such as \"garage\", or its id"
   WHAT = <<~TEXT
-    The message as you would say it to the owner at that time, in their language, such as "Time to call the garage." or
-    "How did your week go?"
+    Needed to add or offer: the message as you would say it to the owner at that time, in their language, such as
+    "Time to call the garage." or "How did your week go?"
   TEXT
     .tr("\n", " ")
     .strip
@@ -49,9 +53,9 @@ module Lyre::Reminders::Tool
     actions = offers ? [*ACTIONS, OFFER] : ACTIONS
     tool.description(offers ? DESCRIPTION + OFFERING : DESCRIPTION)
     tool.params do
-      required(:action, :string, enum: actions)
+      required(:action, :string, enum: actions, description: offers ? ADD_OR_OFFER : nil)
       optional(:which, :string, description: WHICH)
-      optional(:when, :string, description: WHEN)
+      optional(:when, :string, description: offers ? "#{WHEN}. #{WHEN_OFFERED}" : WHEN)
       optional(:what, :string, description: WHAT)
       optional(:task, :boolean, description: TASK)
       optional(

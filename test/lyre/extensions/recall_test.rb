@@ -86,6 +86,13 @@ describe Lyre::Extensions::Recall do
       assert_equal(["Book of 2026-06-12"], found.scan(/Book of \S+/))
     end
 
+    it "gives the finds of other days, and says so, when the days have none" do
+      save("a", "The book")
+      found = search(words: "book", first_day: "2026-06-13").last
+
+      assert_equal([true, true], [found.start_with?(Lyre::Extensions::Recall::OTHER_DAYS), found.include?("The book")])
+    end
+
     it "leaves out the open episode" do
       save("open", "The book")
 

@@ -12,7 +12,7 @@ module Lyre::Schedule
   EMPTY = Loaded.new(jobs: [], contents: {})
   DURATION = /\A(\d+)([mhd])\z/
   UNIT_SECONDS = {"m" => 60, "h" => 3600, "d" => 86_400}.freeze
-  PLAIN_CRON = %r{\A[\w*/,-]+(?: +[\w*/,-]+){4}\z}
+  PLAIN_CRON = %r{\A[\w*/,-]+(?: +[\w*/,-]+){3} +[\w*/,%+-]+\z}
   DEFAULT_CATCH_UP = "1h"
   REQUIRED = %w[name cron prompt channel].freeze
 

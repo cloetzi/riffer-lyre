@@ -7,6 +7,8 @@ class Lyre::Recall::Query
 
   def initialize: (words: String, first_day: Date?, last_day: Date?) -> void
 
+  def on_any_day: () -> Lyre::Recall::Query
+
   def within?: (Time time) -> bool
 
   def count: (String folded) -> Integer

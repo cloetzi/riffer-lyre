@@ -11,6 +11,13 @@ module Lyre::Memory::Tool
   FILES: Hash[String, String]
   ACTIONS: Array[String]
   SOURCE: String
+  WORD: Regexp
+  MOST_SIMILAR: Integer
+  ONLY_A_QUESTION: Regexp
+  QUESTION: String
+  NOTED_QUOTE: String
+  SAVED: String
+  SIMILAR: String
 
   def build: (Lyre::Extensions::Episode episode, max_chars: Integer) -> singleton(Riffer::Tool)
 
@@ -31,6 +38,16 @@ module Lyre::Memory::Tool
   def missing: (String action, String? text, String? old_text) -> String?
 
   def quote_problem: (Lyre::Extensions::Episode episode, String file, String quote) -> String?
+
+  def twice: (Lyre::Extensions::Episode episode, String file, String? text) -> String?
+
+  def saved_beside: (Array[String] similar, String quote) -> String
+
+  def similar: (Array[String] entries, String text) -> Array[String]
+
+  def words_of: (String text) -> Array[String]
+
+  def beside?: (Array[String] entries, String? before, String? text) -> bool
 
   def matching: (Array[String] entries, String text) -> Array[String]
 
