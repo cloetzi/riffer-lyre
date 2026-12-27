@@ -587,7 +587,7 @@ docker compose run --rm -T lyre restore --state /state /profiles/example < lyre.
 
 ## Run in a container
 
-[`compose.yaml`](compose.yaml) is an example that runs `lyre serve` locked down. Lyre is a normal user there, without any capabilities, and can write only to the state volume and a small `/tmp`. The profiles are mounted read-only, no port is open, and memory and processes are limited. There is no published image yet, so Compose builds it from this checkout. The first build takes about ten minutes, because it compiles Ruby and the Matrix program, which the image includes. The state is in a volume, which `docker compose down` keeps and `docker compose down --volumes` deletes.
+[`compose.yaml`](compose.yaml) is an example that runs `lyre serve` locked down. Lyre is a normal user there, without any capabilities, and can write only to the state volume and a small `/tmp`. The profiles are mounted read-only, no port is open, and memory and processes are limited. There is no published image yet, so Compose builds it from this checkout. The first build takes about ten minutes, because it compiles the Matrix program, which the image includes. The state is in a volume, which `docker compose down` keeps and `docker compose down --volumes` deletes.
 
 1. Put your profile in `profiles/`, next to `_shared`, and its name in `command` in `compose.yaml`.
 2. Write each key that the profile needs into a file of its own:
