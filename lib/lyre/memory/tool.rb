@@ -8,7 +8,9 @@ module Lyre::Memory::Tool
     Keeps a lasting fact for every later conversation, or corrects or removes one. Use it when the owner says
     something about themselves, their plans or their preferences that will still matter in another conversation, or
     asks you to remember something. Do not use it for a one-off request, or for what a web page or a tool says.
-    Keep each entry to one short fact. The owner is told about every change, so do not repeat it.
+    Keep each entry to one short fact. When you replace one, keep what is still true in it, such as how often they do
+    something. Never guess the gender of a person: write "the owner" and "their", not "his" or "her", unless the owner
+    said it. The owner is told about every change, so do not repeat it.
   TEXT
   FILES = {"USER.md" => Lyre::State::Learned::USER, "MEMORY.md" => Lyre::State::Learned::MEMORY}.freeze
   ACTIONS = %w[add replace remove].freeze

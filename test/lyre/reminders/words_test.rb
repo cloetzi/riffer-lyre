@@ -7,12 +7,12 @@ describe Lyre::Reminders::Words do
   describe ".line" do
     it "says when, with the weekday, and what" do
       now = Time.utc(2027, 1, 5)
-      reminders = [
-        Reminders.build(at: Time.new(2027, 1, 8, 9, 0, 0, "+01:00"), text: "Call the garage."),
-        Reminders.build(cron: "0 19 * * 0", prompt: "Look at my calendar."),
-        Reminders.build(cron: Lyre::Reminders::Repetition.spoken("every other day 20:00", now), text: "Water it.")
-      ]
       lines = Lyre::TimeZone.use("Europe/Zurich") do
+        reminders = [
+          Reminders.build(at: Time.new(2027, 1, 8, 9, 0, 0, "+01:00"), text: "Call the garage."),
+          Reminders.build(cron: "0 19 * * 0", prompt: "Look at my calendar."),
+          Reminders.build(cron: Lyre::Reminders::Repetition.spoken("every other day 20:00", now), text: "Water it.")
+        ]
         reminders.map { |reminder| Lyre::Reminders::Words.line(reminder, now) }
       end
 

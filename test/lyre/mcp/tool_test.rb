@@ -47,6 +47,10 @@ describe Lyre::Mcp::Tool do
       end
     end
 
+    it "doesn't call the server's schema strict, because an endpoint refuses a strict one that allows other fields" do
+      with_tool("say.hello") { |tool| refute_predicate(tool, :strict_schema?) }
+    end
+
     it "describes a tool without a description by its name" do
       with_tool("bare") { |tool| assert_equal("bare", tool.description) }
     end

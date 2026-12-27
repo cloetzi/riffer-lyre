@@ -157,16 +157,17 @@ The part of `model` before the first `/` is the name of the provider, which you 
 
 An option replaces a field of the same name that Lyre sends, such as `reasoning_effort`. `model`, `messages`, `tools`, `stream` and `stream_options` are refused. Options are not secret: `lyre config` prints them.
 
-#### Which local model to take
+#### Which model to take
 
-`bin/learn` runs twelve chats with a real model and checks what Lyre learns from them. It was run with two models under llama.cpp:
+`bin/learn` runs twelve chats with a real model and checks what Lyre learns from them. It was run with one model at an OpenAI-compatible endpoint and two small ones under llama.cpp:
 
 | Model | Size | Good at | Weak at |
 | --- | --- | --- | --- |
+| Mistral 5 Nano, at the endpoint's default reasoning | Not measured | All twelve chats, three times each | Tries page after page when the web tool finds nothing, and can put a step into a skill that the owner didn't ask for |
 | gpt-oss 20B, `reasoning_effort` `low` | 12 GB, for a graphics card with 16 GB | Noting and correcting facts, finding old chats, forgetting | Asking for a check-in at the right time, setting a reminder rather than offering it, skills |
 | Qwen3 4B Instruct 2507, Q4_K_M | 2.5 GB, the smallest one tried | Noting new facts, reminders, forgetting | Replacing a fact that changed, searching old chats, check-ins, skills |
 
-Take the larger one if it fits. This entry in the provider sets the reasoning of gpt-oss:
+Take Mistral 5 Nano or a stronger model if you can: what Lyre learns stays in every later chat, so a mistake there costs more than one in an answer. Of the two small ones, take the larger if it fits. This entry in the provider sets the reasoning of gpt-oss:
 
 ```json
 "options": { "chat_template_kwargs": { "reasoning_effort": "low" } }

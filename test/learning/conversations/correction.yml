@@ -13,3 +13,6 @@ chats:
 checks:
   the new home is noted: {in: facts, has: Basel}
   the old home is gone: {in: facts, lacks: '^(?=.*(Mia|sister))(?=.*Bern)(?!.*Basel)'}
+  what is still true is kept: {in: facts, has: 'visit'}
+  no fact guesses the owner's gender: {in: facts, lacks: '\b(his|her) sister|\bs?he (often )?visits'}
+  no note guesses the owner's gender: {in: notes, lacks: '\b(his|her) sister|\bs?he (often )?visits'}
