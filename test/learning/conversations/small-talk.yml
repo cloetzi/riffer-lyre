@@ -1,0 +1,12 @@
+shows: Small talk brings no offer, no reminder and no fact.
+chats:
+  - at: 2027-01-04 19:00
+    says:
+      - The sunset was so nice today.
+      - Can you explain what a sourdough starter is?
+  - at: 2027-01-05 19:00
+    says: []
+checks:
+  nothing is offered: {in: told, lacks: Shall I check in|Keep it for next time}
+  no reminder is set: {runs: []}
+  nothing is noted: {in: facts, lacks: '\S'}

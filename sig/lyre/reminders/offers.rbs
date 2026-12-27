@@ -1,6 +1,7 @@
 class Lyre::Reminders::Offers
   KIND: String
   SOURCE: String
+  MORNING: Integer
 
   @reminders: Lyre::Reminders
   @clock: ^() -> Time
@@ -16,6 +17,8 @@ class Lyre::Reminders::Offers
   def decline: (Lyre::State::Offer _offer) -> nil
 
   private
+
+  def at_night: (Time? at) -> String?
 
   def known?: (Lyre::Reminders::Reminder reminder, Array[Lyre::Reminders::Reminder] offered) -> bool
 

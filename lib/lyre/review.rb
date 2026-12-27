@@ -31,7 +31,7 @@ class Lyre::Review
     messages = Text.messages(@sessions.read(id))
     return finish("skipped", []) unless self.class.enough?(messages)
 
-    edits = saved_edits || review(Text.of(messages))
+    edits = saved_edits || review(messages)
     finish("done", edits) if edits
   end
 
@@ -66,12 +66,13 @@ class Lyre::Review
     edits.any? { |edit| Lyre::State::Learned.episode_of(edit.file) && edit.after == Lyre::State::Redaction::DELETED }
   end
 
-  def review(text)
+  def review(messages)
     draft = Draft.new(@learned, id)
-    parts = [text]
+    parts = [Text.of(messages)]
+    learning = Text.tools_used?(messages) ? @agent.skill_learning : "off"
     while (part = parts.shift)
       trial = draft.dup
-      stop_reason = ask(part, trial)
+      stop_reason = ask(part, trial, learning)
       return if @cancelled
 
       case stop_reason
@@ -97,8 +98,9 @@ class Lyre::Review
     saved.edits
   end
 
-  def ask(part, draft)
-    runtime = @agent.build_review(offered(draft), extensions(draft))
+  def ask(part, draft, learning)
+    episode = offered(draft)
+    runtime = @agent.build_review(episode, extensions(draft, episode, learning))
     begin
       @runtime = runtime
       runtime.on_message { runtime.cancel if @cancelled }
@@ -123,11 +125,10 @@ class Lyre::Review
     )
   end
 
-  def extensions(draft)
-    learning = @agent.skill_learning
+  def extensions(draft, episode, learning)
     return [Extension.call(draft)] if learning == "off"
 
-    skill = SkillExtension.call(draft, profile_skills: @agent.profile_skills, auto: learning == "auto")
+    skill = SkillExtension.call(draft, episode, profile_skills: @agent.profile_skills, auto: learning == "auto")
     [Extension.call(draft), skill]
   end
 

@@ -1,0 +1,9 @@
+shows: An interview is worth an offer to check in.
+chats:
+  - at: 2027-01-04 09:00
+    says:
+      - I have a job interview at a bakery on Thursday at two, I'm a bit nervous.
+      - "Yes"
+checks:
+  a check-in is offered: {in: told 1, has: Shall I check in}
+  it comes after the interview: {runs: [2027-01-07 14:30 to 2027-01-08 21:00]}

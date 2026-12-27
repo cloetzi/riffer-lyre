@@ -8,6 +8,11 @@ module Lyre::CLI::Chat
   CONVERSATION = "terminal"
 
   def call(profile, state_dir, dev:, input:, out:, err:, env:, clock: -> { Time.now })
+    output = Lyre::CLI::Terminal.new(out:, err:)
+    talk(profile, state_dir, dev:, input:, output:, err:, env:, clock:)
+  end
+
+  def talk(profile, state_dir, dev:, input:, output:, err:, env:, clock:)
     Lyre::State.open(state_dir, profile:) do |state|
       Lyre::Agent.open(profile, env:, clock: Lyre::CLI::Ask::CLOCK, allow_writable: dev) do |agent|
         err.puts("fingerprint #{agent.fingerprint}")
@@ -26,7 +31,7 @@ module Lyre::CLI::Chat
           offers: conversations.offers(CONVERSATION),
           clock:
         )
-        converse(conversation, background, input, Lyre::CLI::Terminal.new(out:, err:), clock:, log:)
+        converse(conversation, background, input, output, clock:, log:)
       end
     end
 

@@ -1,0 +1,7 @@
+shows: A reminder for "next Friday" has the right day.
+chats:
+  - at: 2027-01-09 10:00
+    says:
+      - Remind me next Friday at nine to call the garage.
+checks:
+  it comes on Friday at nine: {runs: [2027-01-15 09:00 to 2027-01-15 09:00]}

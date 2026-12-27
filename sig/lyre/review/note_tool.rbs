@@ -1,6 +1,7 @@
 module Lyre::Review::NoteTool
   NAME: String
   MAX_CHARS: Integer
+  SAVED: String
   DESCRIPTION: String
 
   def self.build: (Lyre::Review::Draft draft) -> singleton(Riffer::Tool)

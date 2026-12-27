@@ -9,11 +9,16 @@ module Lyre::Review::SkillTool
   DESCRIPTION = "Proposes to keep how something was done, so that Lyre does it the same way the next time. " \
     "One conversation can propose one skill."
 
-  def build(draft, profile_skills:, auto:)
+  def build(draft, episode, profile_skills:, auto:)
     tool = Class.new(Riffer::Tool)
     tool.identifier(NAME)
     tool.description(DESCRIPTION)
     tool.params do
+      required(
+        :quote,
+        :string,
+        description: "The words of the owner that show that this task comes again, copied exactly from their message"
+      )
       required(:name, :string, description: "Small letters, digits and hyphens, such as weekly-plan")
       required(
         :description,
@@ -27,10 +32,14 @@ module Lyre::Review::SkillTool
       )
     end
 
-    tool.define_method(:call) do |name:, description:, instructions:, **|
+    tool.define_method(:call) do |quote:, name:, description:, instructions:, **|
+      # @type var quote: String
       # @type var name: String
       # @type var description: String
       # @type var instructions: String
+      problem = Lyre::Review::SkillTool.quote_problem(episode, quote)
+      next Riffer::Tools::Response.error(problem) if problem
+
       Lyre::Review::SkillTool.call(
         draft,
         name.strip,
@@ -42,6 +51,12 @@ module Lyre::Review::SkillTool
     end
 
     tool
+  end
+
+  def quote_problem(episode, quote)
+    problem = Lyre::Quote.problem(quote, episode.sessions.read(episode.id))
+    return unless problem
+    "Nothing was proposed, because the quote #{problem}. Without words that show that it comes again, propose nothing."
   end
 
   def call(draft, name, description, instructions, profile_skills:, auto:)

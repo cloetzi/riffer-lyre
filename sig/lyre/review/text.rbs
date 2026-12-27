@@ -10,6 +10,7 @@ module Lyre::Review::Text
   SHORTEST_PART: Integer
   TIME_FORMAT: String
   SPEAKERS: Hash[String, String]
+  OWN_TOOLS: Array[String]
   STOPPED: Array[Symbol]
   REFUSED: Array[Symbol]
 
@@ -17,13 +18,15 @@ module Lyre::Review::Text
 
   def of: (Array[Hash[Symbol, untyped]] messages) -> String
 
+  def tools_used?: (Array[Hash[Symbol, untyped]] messages) -> bool
+
   def halves: (String text) -> [String, String]
 
   private
 
   def lines: (Hash[Symbol, untyped] message, Hash[String, Hash[Symbol, untyped]] results) -> Array[String]
 
-  def calls_of: (Riffer::Messages::Base message) -> Array[Riffer::Messages::Assistant::ToolCall]
+  def calls_in: (Hash[Symbol, untyped] message) -> Array[Riffer::Messages::Assistant::ToolCall]
 
   def call_line: (Riffer::Messages::Assistant::ToolCall call, Hash[Symbol, untyped]? result) -> String
 

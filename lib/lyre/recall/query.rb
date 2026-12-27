@@ -12,6 +12,8 @@ class Lyre::Recall::Query
     freeze
   end
 
+  def on_any_day = self.class.new(words: @words.join(" "), first_day: nil, last_day: nil)
+
   def within?(time) = @days.cover?(time.to_date)
 
   def count(folded) = @words.count { |word| folded.include?(word) }

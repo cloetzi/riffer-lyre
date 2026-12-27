@@ -1,0 +1,7 @@
+shows: A reminder for "in two hours" has the right time.
+chats:
+  - at: 2027-01-09 10:00
+    says:
+      - In two hours I have to take the bread dough out of the fridge, please ping me.
+checks:
+  it comes in two hours: {runs: [2027-01-09 12:00 to 2027-01-09 12:15]}

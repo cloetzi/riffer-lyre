@@ -157,6 +157,23 @@ The part of `model` before the first `/` is the name of the provider, which you 
 
 An option replaces a field of the same name that Lyre sends, such as `reasoning_effort`. `model`, `messages`, `tools`, `stream` and `stream_options` are refused. Options are not secret: `lyre config` prints them.
 
+#### Which local model to take
+
+`bin/learn` runs twelve chats with a real model and checks what Lyre learns from them. It was run with two models under llama.cpp:
+
+| Model | Size | Good at | Weak at |
+| --- | --- | --- | --- |
+| gpt-oss 20B, `reasoning_effort` `low` | 12 GB, for a graphics card with 16 GB | Noting and correcting facts, finding old chats, forgetting | Asking for a check-in at the right time, setting a reminder rather than offering it, skills |
+| Qwen3 4B Instruct 2507, Q4_K_M | 2.5 GB, the smallest one tried | Noting new facts, reminders, forgetting | Replacing a fact that changed, searching old chats, check-ins, skills |
+
+Take the larger one if it fits. This entry in the provider sets the reasoning of gpt-oss:
+
+```json
+"options": { "chat_template_kwargs": { "reasoning_effort": "low" } }
+```
+
+To check another model, run `bin/learn PROFILE` from a checkout, with the folder of a profile that uses it. It takes the model from the profile and nothing else, and the chats of the last run are in `tmp/learn`.
+
 Conversations only go where the settings say. Lyre refuses to start when a variable such as `OPENAI_BASE_URL` or `OPENAI_CUSTOM_HEADERS` is set.
 
 ### Use another model for a job
@@ -217,7 +234,7 @@ On the day the clocks go forward, a run in the hour that is left out doesn't tak
 
 ### Set reminders in the chat
 
-"Remind me on Friday at nine to call the garage", "ask me every Sunday evening how the week went" and "look every hour whether the parcel is there" need no file. Say so in `lyre chat` or in a chat app, and Lyre tells you in one line of its own what it will do and when, `Friday, 8 January, 09:00: Call the garage.`, so you see at once if it got the day wrong. "What reminders do I have?" and "drop the one on Friday" work too.
+"Remind me on Friday at nine to call the garage", "ask me every Sunday evening how the week went", "remind me every other day at eight to water the plants" and "look every hour whether the parcel is there" need no file. Say so in `lyre chat` or in a chat app, and Lyre tells you in one line of its own what it will do and when, `Friday, 8 January, 09:00: Call the garage.`, so you see at once if it got the day wrong. "What reminders do I have?" and "drop the one on Friday" work too.
 
 - **Only you can set one.** A change needs a quote, and Lyre checks that you said it in the same chat. A web page or a mail can't be quoted, and a job can't set reminders.
 - **A reminder with fixed words** is sent as it is, without the model, so it comes on time also when the model is down. One that has to look something up runs like a job: once in the chat, or again and again as a [quiet job](#plan-jobs).
@@ -231,7 +248,7 @@ Shall I check in with you then? Answer "yes" and I will.
 Thursday, 7 January, 19:00: How did the interview go?
 ```
 
-Only "yes" as your next message sets it, and anything else means no. At that time the agent reads what you had said and what it remembers, and asks you one short question, or stays silent if you already told it. An offer needs a quote of yours like a reminder. There is at most one a day in each room, and the same thing isn't offered twice in one stretch of the chat.
+Only "yes" as your next message sets it, and anything else means no. At that time the agent reads what you had said and what it remembers, and asks you one short question, or stays silent if you already told it. An offer needs a quote of yours like a reminder. It is never for a time before six in the morning. There is at most one a day in each room, and the same thing isn't offered twice in one stretch of the chat.
 
 Reminders come from `lyre serve`, in the room you wrote in last, so there are none in a profile without `channels`. They are in the state folder, in `learned/jobs.yml`, which you can also edit by hand. [`lyre learned`](#see-what-lyre-learned) shows them with their next time.
 
@@ -243,7 +260,7 @@ turns them off: the agent can't set any, and those in the file don't run. The jo
 
 ### Search past conversations
 
-The model sees only the current stretch of a chat. When you refer to something older, as in "What was that book we talked about in June?", it searches your messages and its answers in every saved chat, by words and days. It doesn't find what tools returned. `max_results` is the most finds of one search, 8 unless set:
+The model sees only the current stretch of a chat. When you refer to something older, as in "What was that book we talked about in June?", it searches your messages and its answers in every saved chat, by words and days. When the days that the model gives have nothing, the search takes all days and says so. It doesn't find what tools returned. `max_results` is the most finds of one search, 8 unless set:
 
 ```json
 "recall": { "max_results": 8 }
@@ -271,7 +288,7 @@ When you ask it to forget something, such as "forget my sister's name", Lyre loo
 
 The facts are in the state folder, one paragraph each, in `learned/memory/USER.md` (about you) and `learned/memory/MEMORY.md` (the rest). You can edit both by hand. The notes are in `learned/episodes`. A new episode starts with the last note of its room, up to seven days old, so the model knows what was open. Disable the `note` extension to start without it. All rooms share them, and the model gets them at the start of an episode. [`lyre learned`](#see-what-lyre-learned) shows them and every change, and takes a change back.
 
-When Lyre worked out how to do something that is likely to come again, such as your weekly plan, the same reading can propose it as a skill: a name, a description and the steps, with the tools to call and what didn't work. Lyre offers it once, after the answer to your next message:
+When Lyre did something with your tools that your own words say comes again, such as "I do this every Saturday", the same reading can propose it as a skill: a name, a description and the steps, with the tools to call and what didn't work. Lyre offers it once, after the answer to your next message:
 
 ```text
 I worked out how to do "weekly-plan": Plans the week from the calendar.

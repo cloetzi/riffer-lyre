@@ -3,6 +3,7 @@
 module Lyre::Review::NoteTool
   NAME = "write_note"
   MAX_CHARS = 1500
+  SAVED = "The note is saved. Go on with the facts. When there is nothing to save, answer \"Done.\""
   DESCRIPTION = "Keeps your note about this conversation, and replaces the one before. " \
     "The next conversation starts with it."
 
@@ -36,6 +37,6 @@ module Lyre::Review::NoteTool
     end
 
     draft.write_note(text)
-    Riffer::Tools::Response.text("Saved.")
+    Riffer::Tools::Response.text(SAVED)
   end
 end

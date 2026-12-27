@@ -55,6 +55,15 @@ describe Lyre::Memory::Tool do
     )
   end
 
+  it "asks for other words when the quote is an entry" do
+    folder.add("memory/USER.md", "Lives in Bern")
+
+    assert_equal(
+      "nothing was changed, because the quote was not said by the owner in this chat#{Lyre::Memory::Tool::NOTED_QUOTE}",
+      remember(text: "Lives in Basel", quote: "Lives in Bern")
+    )
+  end
+
   it "refuses what was said in another episode" do
     sessions.append("b", SessionHeader.build(id: "b"))
     say("I live in Bern", id: "b")
@@ -74,14 +83,40 @@ describe Lyre::Memory::Tool do
     )
   end
 
-  it "takes the owner's words for both files" do
-    %w[USER.md MEMORY.md].each { |file| remember(file:, text: "Vegetarian") }
+  it "takes no question alone for a fact in a review, only what is told in it" do
+    say("What can I bake for Lea, who is allergic to eggs?")
+    quotes = ["What can I bake for Lea, who is allergic to eggs?", "Lea, who is allergic to eggs"]
 
-    assert_equal([["Vegetarian"], ["Vegetarian"]], [user, folder.learned.entries("memory/MEMORY.md")])
+    assert_equal(
+      [Lyre::Memory::Tool::QUESTION, "Saved, and the owner was told."],
+      quotes.map { |quote| remember(quote:, text: "Lea is allergic to eggs", turn: "review") }
+    )
+  end
+
+  it "takes the owner's words for both files" do
+    remember(text: "Vegetarian")
+    remember(file: "MEMORY.md", text: "The owner's kitchen has no meat")
+
+    assert_equal(
+      [["Vegetarian"], ["The owner's kitchen has no meat"]],
+      [user, folder.learned.entries("memory/MEMORY.md")]
+    )
+  end
+
+  it "refuses a fact that the other file has" do
+    remember(file: "MEMORY.md", text: "Eats no meat")
+
+    assert_equal(
+      ["nothing was changed, because MEMORY.md has this already", []],
+      [remember(text: "eats no meat."), user]
+    )
   end
 
   it "refuses an old text that no entry has" do
-    assert_equal(["no entry in USER.md has the \"old_text\"", [], []], refusal(action: "remove", old_text: "Tea"))
+    assert_equal(
+      ["no entry in USER.md has the \"old_text\"; use \"add\" for a new fact", [], []],
+      refusal(action: "remove", old_text: "Tea")
+    )
   end
 
   it "refuses an old text that several entries have" do
@@ -111,6 +146,29 @@ describe Lyre::Memory::Tool do
     assert_equal(
       ["Saved, and the owner was told.", ["Vegetarian,\nno fish"], ["Noted: Vegetarian, no fish"]],
       [answer, user, told]
+    )
+  end
+
+  it "names older entries with a word in common, the most similar first, when it adds one" do
+    ["Mia has a dog", "Likes tea", "Sister Mia lives in Bern"].each { |text| remember(text:) }
+    answer = remember(text: "Mia lives in Basel")
+
+    assert_equal(["Sister Mia lives in Bern", "Mia has a dog"], answer.scan(/^- (.*)$/).flatten)
+  end
+
+  it "removes the old entry when the new one is there already" do
+    ["Mia lives in Bern", "Mia lives in Basel"].each { |text| remember(text:) }
+    remember(action: "replace", text: "Mia lives in Basel", old_text: "Mia lives in Bern")
+
+    assert_equal(["Mia lives in Basel"], user)
+  end
+
+  it "takes an entry with an old text for a replacement, whatever the model calls it" do
+    remember(text: "Mia lives in Bern")
+
+    assert_equal(
+      ["Saved, and the owner was told.", ["Mia lives in Basel"]],
+      [remember(text: "Mia lives in Basel", old_text: "Mia lives in Bern"), user]
     )
   end
 

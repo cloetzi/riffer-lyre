@@ -13,6 +13,16 @@ module Lyre::Memory::Tool
   FILES = {"USER.md" => Lyre::State::Learned::USER, "MEMORY.md" => Lyre::State::Learned::MEMORY}.freeze
   ACTIONS = %w[add replace remove].freeze
   SOURCE = "model"
+  WORD = /[\p{L}\p{M}\p{N}]{3,}/
+  MOST_SIMILAR = 3
+  ONLY_A_QUESTION = /\A[^.!?]*\?\W*\z/
+  QUESTION = "nothing was changed, because a question alone tells nothing about the owner. If they told something " \
+    "lasting in it, call this tool again and quote only these words. Otherwise go on"
+  NOTED_QUOTE = "; it is an entry. Call this tool again with words from a message of the owner as the quote"
+  SAVED = "Saved, and the owner was told."
+  SIMILAR = " These older entries are about something similar:\n- %s\n" \
+    "If one of them is no longer true now, such as an old home, call this tool again with \"remove\", that entry as " \
+    "\"old_text\", and the quote \"%s\"."
 
   def build(episode, max_chars:)
     tool = Class.new(Riffer::Tool)
@@ -43,24 +53,26 @@ module Lyre::Memory::Tool
   end
 
   def call(episode, action:, file:, quote:, text:, old_text:, max_chars:)
-    problem = missing(action, text, old_text) || quote_problem(episode, file, quote)
+    problem = missing(action, text, old_text) || quote_problem(episode, file, quote) || twice(episode, file, text)
     return Riffer::Tools::Response.error(problem) if problem
 
     path = FILES.fetch(file)
-    before = nil
-    unless action == "add"
-      found = matching(episode.learned.entries(path), old_text.to_s)
-      return Riffer::Tools::Response.error(ambiguous(file, found)) unless found.size == 1
+    entries = episode.learned.entries(path)
+    found = matching(entries, old_text.to_s)
+    return Riffer::Tools::Response.error(ambiguous(file, found)) unless action == "add" || found.one?
 
-      before = found.first
-    end
+    before = found.first if found.one?
 
-    edit = Lyre::State::Learned::Edit.new(file: path, before:, after: action == "remove" ? nil : text)
+    edit = Lyre::State::Learned::Edit.new(
+      file: path,
+      before:,
+      after: action == "remove" || beside?(entries, before, text) ? nil : text
+    )
     made = episode.learned.change([edit], source: SOURCE, episode: episode.id, max_chars:)
     return Riffer::Tools::Response.error(made.reason) if made.is_a?(Lyre::State::Learned::Refused)
 
     made.edits.each { |change| episode.tell.call(line(change)) }
-    Riffer::Tools::Response.text("Saved, and the owner was told.")
+    Riffer::Tools::Response.text(before ? SAVED : saved_beside(similar(entries, text.to_s), quote))
   end
 
   def line(edit)
@@ -84,18 +96,52 @@ module Lyre::Memory::Tool
       return "nothing was changed, because a scheduled job can't change USER.md"
     end
 
+    return QUESTION if episode.source.call == Lyre::Review::SOURCE && quote.match?(ONLY_A_QUESTION)
+
     problem = Lyre::Quote.problem(quote, episode.sessions.read(episode.id))
-    "nothing was changed, because the quote #{problem}" if problem
+    return unless problem
+
+    noted = matching(episode.learned.entries(FILES.fetch(file)), quote).any?
+    "nothing was changed, because the quote #{problem}#{NOTED_QUOTE if noted}"
+  end
+
+  def twice(episode, file, text)
+    wanted = Lyre::Quote.plain(text.to_s)
+    others = FILES.reject { |name, _path| name == file }
+    other = others.find { |_name, path|
+      episode.learned.entries(path).any? { |entry| Lyre::Quote.plain(entry) == wanted }
+    }
+    "nothing was changed, because #{other.first} has this already" if other
+  end
+
+  def beside?(entries, before, text)
+    wanted = Lyre::Quote.plain(text.to_s)
+    !before.nil? && (entries - [before]).any? { |entry| Lyre::Quote.plain(entry) == wanted }
   end
 
   def matching(entries, text)
     wanted = Lyre::Quote.plain(text)
+    return entries.take(0) if wanted.empty?
+
     whole = entries.select { |entry| Lyre::Quote.plain(entry) == wanted }
     whole.any? ? whole : entries.select { |entry| Lyre::Quote.plain(entry).include?(wanted) }
   end
 
+  def saved_beside(similar, quote)
+    similar.empty? ? SAVED : SAVED + format(SIMILAR, similar.join("\n- "), quote)
+  end
+
+  def similar(entries, text)
+    words = words_of(text)
+    entries
+      .select { |entry| words.intersect?(words_of(entry)) }
+      .max_by(MOST_SIMILAR) { |entry| (words & words_of(entry)).size }
+  end
+
+  def words_of(text) = Lyre::Recall::Fold.call(text).scan(WORD).map(&:to_s).uniq
+
   def ambiguous(file, found)
-    return "no entry in #{file} has the \"old_text\"" if found.empty?
+    return "no entry in #{file} has the \"old_text\"; use \"add\" for a new fact" if found.empty?
 
     "#{found.size} entries in #{file} have the \"old_text\"; give the whole entry"
   end

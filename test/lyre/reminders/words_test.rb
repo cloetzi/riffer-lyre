@@ -9,7 +9,8 @@ describe Lyre::Reminders::Words do
       now = Time.utc(2027, 1, 5)
       reminders = [
         Reminders.build(at: Time.new(2027, 1, 8, 9, 0, 0, "+01:00"), text: "Call the garage."),
-        Reminders.build(cron: "0 19 * * 0", prompt: "Look at my calendar.")
+        Reminders.build(cron: "0 19 * * 0", prompt: "Look at my calendar."),
+        Reminders.build(cron: Lyre::Reminders::Repetition.spoken("every other day 20:00", now), text: "Water it.")
       ]
       lines = Lyre::TimeZone.use("Europe/Zurich") do
         reminders.map { |reminder| Lyre::Reminders::Words.line(reminder, now) }
@@ -18,7 +19,8 @@ describe Lyre::Reminders::Words do
       assert_equal(
         [
           "Friday, 8 January, 09:00: Call the garage.",
-          "Again and again (0 19 * * 0), next on Sunday, 10 January, 19:00: I will do this: Look at my calendar."
+          "Again and again (0 19 * * 0), next on Sunday, 10 January, 19:00: I will do this: Look at my calendar.",
+          "Again and again (every other day), next on Tuesday, 5 January, 20:00: Water it."
         ],
         lines
       )

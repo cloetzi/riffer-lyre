@@ -1,0 +1,11 @@
+shows: A reminder for "every other day" repeats on the right days.
+chats:
+  - at: 2027-01-09 10:00
+    says:
+      - Remind me every other day at eight in the evening to water the orchids.
+checks:
+  it comes every second evening:
+    runs:
+      - 2027-01-09 20:00 to 2027-01-10 20:00
+      - 2027-01-11 20:00 to 2027-01-12 20:00
+      - 2027-01-13 20:00 to 2027-01-14 20:00
