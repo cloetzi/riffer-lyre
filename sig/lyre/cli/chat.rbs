@@ -27,6 +27,23 @@ module Lyre::CLI::Chat
     log: ^(String) -> void
   ) -> void
 
+  def converse_rich: (
+    Lyre::Conversation conversation,
+    Lyre::Background background,
+    IO input,
+    IO out,
+    clock: ^() -> Time,
+    log: ^(String) -> void
+  ) -> void
+
+  def rich_input_loop: (
+    Lyre::Actor actor,
+    Riffer::Rig::Terminal::KeyPipeline pipeline,
+    Riffer::Rig::Terminal::Frame frame,
+    Lyre::Actor::_Output output,
+    ^() -> Time clock
+  ) -> void
+
   def until_left: (Lyre::Actor actor, Lyre::Actor::_Output output) { () -> void } -> bool
 
   def post_lines: (Lyre::Actor actor, IO input, Lyre::Actor::_Output output, ^() -> Time clock) -> void
