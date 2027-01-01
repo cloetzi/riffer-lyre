@@ -9,8 +9,11 @@ class Lyre::State::Conversations
   @offers: Hash[String, Lyre::State::Offers]
   @episodes: Hash[String, Lyre::State::Episodes]
 
+  attr_reader media: Lyre::State::Media
+
   def initialize: (
     Lyre::State::Sessions sessions,
+    media: Lyre::State::Media,
     settings: Lyre::Config::Episodes,
     fingerprint: String,
     clock: ^() -> Time
@@ -34,7 +37,11 @@ class Lyre::State::Conversations
 
   def erased: (Array[String] ids) -> void
 
+  def release_media: (String conversation) -> void
+
   private
+
+  def tidy_media: () -> void
 
   def all: () -> Array[Lyre::State::Episodes]
 
@@ -43,4 +50,6 @@ class Lyre::State::Conversations
   def save_review: (Lyre::State::Episode episode, String outcome, Array[String] lines) -> Lyre::State::Review
 
   def build: (String id) -> Lyre::State::Episodes
+
+  def note_closed: (Lyre::State::Episode episode) -> void
 end

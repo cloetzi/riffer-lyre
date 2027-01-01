@@ -35,6 +35,7 @@ module Lyre::CLI::Chat
 
   def converse: (
     Lyre::Conversation conversation,
+    Lyre::Attachments attachments,
     Lyre::Background background,
     _Lines input,
     Lyre::Actor::_Output output,

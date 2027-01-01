@@ -52,6 +52,12 @@ describe Lyre::Review::Text do
       )
     end
 
+    it "has a word in place of an attachment" do
+      message = entry("owner", "[Fri 09:30] Mine [voice message]", said: "Mine", attachments: [{kind: "voice"}])
+
+      assert_equal("[2026-01-02 09:30] Owner: Mine [voice message]", text(message))
+    end
+
     it "has a tool call with its arguments and the size of its result, but not the result" do
       assert_equal(
         "[2026-01-02 09:30] Lyre used the tool notes__find (query: \"tea\", limit: 2): worked, 6 characters",

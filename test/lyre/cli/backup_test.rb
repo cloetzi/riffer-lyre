@@ -79,11 +79,12 @@ describe Lyre::CLI::Backup do
       assert_equal(130, backup)
     end
 
-    it "holds the state and the profile with its shared files, but no lock, Matrix key or copy of a migration" do
+    it "holds the state and the profile with its shared files, but no lock, photo, Matrix key or copy of a migration" do
       folder.write("../_shared/settings.json", "{}")
       open_state do |state|
         save(state, "a")
         File.write(File.join(state.channel_folder("matrix"), "keys"), "secret")
+        File.write(File.join(state.channel_folder("media"), "photo"), "secret")
       end
 
       FileUtils.mkdir(File.join(state_dir, "before-1"))

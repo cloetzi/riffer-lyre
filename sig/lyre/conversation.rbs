@@ -82,7 +82,7 @@ class Lyre::Conversation
 
   def attempt: (Array[Lyre::Prompt] prompts, Lyre::Turn::_Output output) -> Symbol?
 
-  def join: (Array[Riffer::Messages::Base] messages) -> Array[Riffer::Messages::Base]
+  def join: (Array[Riffer::Messages::Base] messages) -> Array[Riffer::Messages::Base]?
 
   def keep: (Riffer::Messages::Base message, Lyre::Prompt prompt) -> void
 

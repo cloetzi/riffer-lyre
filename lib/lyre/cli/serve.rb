@@ -63,7 +63,7 @@ module Lyre::CLI::Serve
         background = Lyre::Background.new(conversations, [quiet, reviews], clock: CLOCK, log:)
         channels.each do |settings, channel|
           name = settings.name
-          routers[name] = build_router(settings, channel, state.journal(name), background, log:) do |id|
+          routers[name] = build_router(settings, channel, state.journal(name), conversations, background, log:) do |id|
             Lyre::Conversation.new(
               agent:,
               episodes: conversations.episodes(id),
@@ -116,10 +116,14 @@ module Lyre::CLI::Serve
 
   def conversation_id(channel, room) = "#{channel}:#{room}"
 
-  def build_router(settings, channel, journal, background, log:)
+  def build_router(settings, channel, journal, conversations, background, log:)
     Lyre::Daemon::Router.new(channel, journal, allowed: settings.allowed, clock: CLOCK, log:) do |room, broken|
       conversation = yield(conversation_id(settings.name, room))
-      Lyre::Actor.new(conversation, background:, log:, broken:, close_seconds: CLOSE_SECONDS)
+      attachments = Lyre::Attachments.new(conversation.id, conversations) do |reference, stopped|
+        channel.fetch_attachment(reference, stopped:)
+      end
+
+      Lyre::Actor.new(conversation, attachments:, background:, log:, broken:, close_seconds: CLOSE_SECONDS)
     end
   end
 

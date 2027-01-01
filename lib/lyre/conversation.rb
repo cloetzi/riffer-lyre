@@ -144,7 +144,7 @@ class Lyre::Conversation
       @episodes.carry(entries - turn)
     elsif turn.size > asked.size
       text = format(BROKEN_OFF, prompts.map(&:text).join("\n"))
-      return [Lyre::Prompt.new(text:, source: "lyre", ref: nil, said: nil)]
+      return [Lyre::Prompt.new(text:, source: "lyre", ref: nil, said: nil, attachments: [])]
     elsif asked.any?
       close
       asked.each { |ref| @episodes.withdraw(ref) }
@@ -162,7 +162,14 @@ class Lyre::Conversation
     @tools_read = @episodes.id
     tell_missing(mcp, output)
     @news.tell { |line| output.notice(line) } if @prompts.fetch(0).source == "owner"
-    Lyre::FullContext.or_stop_reason { Lyre::Turn.call(runtime, @prompts.fetch(0).text, output) }
+    stop_reason = Lyre::FullContext.or_stop_reason do
+      Lyre::Turn.call(runtime, @prompts.fetch(0).text, output)
+    end
+
+    return stop_reason unless %i[guardrail_blocked interrupted].include?(stop_reason)
+
+    close
+    :cancelled
   end
 
   def join(messages)
@@ -175,7 +182,7 @@ class Lyre::Conversation
       message
     end
 
-    messages + joined
+    messages + joined unless @stopped.call
   end
 
   def keep(message, prompt)

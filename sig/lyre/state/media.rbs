@@ -1,0 +1,20 @@
+class Lyre::State::Media
+  @dir: String
+  @writes: Lyre::State::WriteLock
+  @mutex: Thread::Mutex
+  @held: Hash[String, Array[String]]
+
+  def initialize: (String dir, Lyre::State::WriteLock writes) -> void
+
+  def keep: (String conversation, String bytes) -> String
+
+  def hold: (String conversation, String name) -> bool
+
+  def release: (String conversation) -> Array[String]?
+
+  def tidy: () { () -> Array[String] } -> void
+
+  private
+
+  def add: (String conversation, String name) -> void
+end

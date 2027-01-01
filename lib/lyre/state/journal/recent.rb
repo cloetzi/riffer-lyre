@@ -21,7 +21,8 @@ class Lyre::State::Journal::Recent
   def apply(line)
     case line.fetch(:type)
     when "received"
-      keep(Lyre::State::Journal::Recent.line_of(line.fetch(:id), line.fetch(:room), line.fetch(:text)))
+      text = Lyre::Placeholder.add_saved(line.fetch(:text), line)
+      keep(Lyre::State::Journal::Recent.line_of(line.fetch(:id), line.fetch(:room), text))
     when "recent"
       keep(line)
     end

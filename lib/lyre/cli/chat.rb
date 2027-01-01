@@ -31,7 +31,11 @@ module Lyre::CLI::Chat
           offers: conversations.offers(CONVERSATION),
           clock:
         )
-        converse(conversation, background, input, output, clock:, log:)
+        attachments = Lyre::Attachments.new(CONVERSATION, conversations) do |_reference, _stopped|
+          raise Lyre::Channel::AttachmentGone, "the terminal has no attachments"
+        end
+
+        converse(conversation, attachments, background, input, output, clock:, log:)
       end
     end
 
@@ -45,10 +49,10 @@ module Lyre::CLI::Chat
 
   private
 
-  def converse(conversation, background, input, output, clock:, log:)
+  def converse(conversation, attachments, background, input, output, clock:, log:)
     reader = Thread.current
     broken = -> (problem) { reader.raise Lyre::Invalid, [problem] }
-    actor = Lyre::Actor.new(conversation, background:, log:, broken:)
+    actor = Lyre::Actor.new(conversation, attachments:, background:, log:, broken:)
     begin
       background.start(broken:)
       ended = until_left(actor, output) { post_lines(actor, input, output, clock) }

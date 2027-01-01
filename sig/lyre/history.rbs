@@ -25,6 +25,8 @@ module Lyre::History
 
   def said: (Hash[Symbol, untyped] saved, String? recorded_at) -> Riffer::Rig::Stores::MessageEntry?
 
+  def without_files: (Hash[Symbol, untyped] saved) -> Array[Lyre::Attachment::saved]?
+
   def copy: (Hash[Symbol, untyped] message, String? recorded_at) -> Riffer::Rig::Stores::MessageEntry
 
   def text_of: (Hash[Symbol, untyped] message) -> String

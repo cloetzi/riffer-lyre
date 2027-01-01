@@ -17,6 +17,7 @@ class Lyre::Actor
 
   def initialize(
     conversation,
+    attachments:,
     background:,
     log:,
     broken:,
@@ -25,6 +26,7 @@ class Lyre::Actor
     cancel_seconds: CANCEL_SECONDS
   )
     @conversation = conversation
+    @attachments = attachments
     @background = background
     @log = log
     @idle_seconds = idle_seconds
@@ -171,7 +173,7 @@ class Lyre::Actor
     prompts = failed || [message.prompt]
     joinable = prompts.all? { |prompt| prompt.source == "owner" }
     joining = lambda do
-      joined = take_joining(joinable)
+      joined = take_joining(joinable, output)
       prompts += joined.map(&:prompt)
       outputs += joined.map(&:output)
       joined.each { |entry| output.join(entry.prompt) }
@@ -189,6 +191,7 @@ class Lyre::Actor
         if settled
           write_last(settled, output)
         else
+          prompts = prompts.map { |prompt| fetch_attachments(prompt, output) }
           @background.settle(@conversation.id, stopped:)
           stop_reason = @conversation.turn(prompts, output, again: !failed.nil?, stopped:, joining:)
         end
@@ -203,6 +206,7 @@ class Lyre::Actor
     end
 
     make_offer(output) if stop_reason == :completed && joinable
+    failure_of { @attachments.release }
     outputs.each { |finished| finish_output(finished) } unless @cut
   end
 
@@ -222,19 +226,58 @@ class Lyre::Actor
 
   def messages_in(entries) = entries.flat_map { |entry| entry.is_a?(Message) ? [entry] : [] }
 
-  def take_joining(joinable)
+  def take_joining(joinable, output)
     return [] if @conversation.question.open?
 
-    @mutex.synchronize do
-      joined = messages_in(
-        @waiting.take_while { |entry| joinable && entry.is_a?(Message) && joins?(entry.prompt) }
-      )
-      @waiting = @waiting.drop(joined.size)
-      joined
+    waiting = @mutex.synchronize do
+      messages_in(@waiting.take_while { |entry| joinable && entry.is_a?(Message) && joins?(entry) })
+    end
+
+    fetched = fetch_until_failure(waiting)
+    taken = @mutex.synchronize do
+      still_there = @waiting.first(fetched.size) == waiting.first(fetched.size)
+      @waiting = @waiting.drop(fetched.size) if still_there
+      still_there
+    end
+
+    return [] unless taken
+
+    waiting.zip(fetched).filter_map do |message, attached|
+      next unless attached
+
+      tell_lines(attached.lines, output)
+      message.with(prompt: attached.prompt)
     end
   end
 
-  def joins?(prompt) = prompt.source == "owner" && !owner_says?(prompt, RETRY)
+  def fetch_until_failure(messages)
+    # @type var fetched: Array[Lyre::Attachments::Fetched]
+    fetched = []
+    failed = messages.find do |message|
+      failure_of { fetched << @attachments.fetch(message.prompt, stopped: -> { @stopped }) }
+    end
+
+    @later = failed if failed
+    fetched
+  end
+
+  def fetch_attachments(prompt, output)
+    fetched = @attachments.fetch(prompt, stopped: -> { @stopped })
+    tell_lines(fetched.lines, output)
+    fetched.prompt
+  end
+
+  def tell_lines(lines, output)
+    lines.each do |line|
+      failure_of { output.notice(line) }
+      failure_of { @conversation.note(line) }
+    end
+  end
+
+  def joins?(message)
+    prompt = message.prompt
+    prompt.source == "owner" && !owner_says?(prompt, RETRY) && !message.equal?(@later)
+  end
 
   def owner_says?(prompt, words)
     prompt.source == "owner" && (prompt.said || prompt.text).match?(words)

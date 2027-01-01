@@ -24,6 +24,7 @@ class ForgetfulFolder
       conversation = folder.conversation(agent, id:, episodes: conversations.episodes(id), forgetting:)
       actor = Lyre::Actor.new(
         conversation,
+        attachments: folder.attachments(id, conversations),
         background: folder.background,
         log: -> (_line) { },
         broken: -> (_problem) { }

@@ -1,6 +1,6 @@
 class Riffer::Rig::Registrar
   def on: (:before_request event) {
-    (Riffer::Rig::Events::BeforeRequest) -> Array[Riffer::Messages::Base]
+    (Riffer::Rig::Events::BeforeRequest) -> (Array[Riffer::Messages::Base] | Array[Symbol | String])
   } -> void
         | ...
 end

@@ -8,6 +8,8 @@ require "tmpdir"
 describe Lyre::State::Conversations do
   let(:dir) { Dir.mktmpdir }
   let(:sessions) { Lyre::State::Sessions.new(dir, Lyre::State::WriteLock.new(dir)) }
+  let(:media_dir) { FileUtils.mkdir_p(File.join(dir, "media")).first }
+  let(:media) { Lyre::State::Media.new(media_dir, Lyre::State::WriteLock.new(dir)) }
   let(:now) { [Time.utc(2026, 1, 2)] }
   let(:conversations) { opened }
 
@@ -15,7 +17,7 @@ describe Lyre::State::Conversations do
 
   def opened
     settings = Lyre::Config::Episodes.new(idle_hours: 4, carry_messages: 6, max_tokens: 24_000)
-    Lyre::State::Conversations.new(sessions, settings:, fingerprint: "one", clock: -> { now.last })
+    Lyre::State::Conversations.new(sessions, media:, settings:, fingerprint: "one", clock: -> { now.last })
   end
 
   def start(id, conversation) = SavedEpisode.start(sessions, id:, conversation:, at: now.last)
@@ -120,6 +122,53 @@ describe Lyre::State::Conversations do
 
     it "takes the episode off the list, also after a restart" do
       assert_equal([[], []], [conversations.unreviewed, opened.unreviewed])
+    end
+  end
+
+  describe "the files of attachments" do
+    def name_file(id, sha256)
+      message = {role: "user", content: "[photo]", source: "owner", attachments: [{kind: "photo", sha256:}]}
+      sessions.append(id, Riffer::Rig::Stores::MessageEntry.new(message:, recorded_at: now.last.iso8601))
+    end
+
+    before do
+      @names = %w[a b shared loose].to_h { |text| [text, media.keep(text, text)] }
+      @names.each_key { |text| media.release(text) }
+      %w[a b].each do |id|
+        start(id, "room #{id}")
+        [id, "shared"].each { |text| name_file(id, @names.fetch(text)) }
+      end
+    end
+
+    def files = Dir.children(media_dir).map { |name| @names.key(name) }.sort
+
+    it "are deleted at the start when no open episode names them" do
+      opened
+
+      assert_equal(%w[a b shared], files)
+    end
+
+    it "are deleted with their episode, unless another open one names them too" do
+      conversations.episodes("room a").close("quiet")
+      after_one = files
+      conversations.episodes("room b").close("quiet")
+
+      assert_equal([%w[b shared], []], [after_one, files])
+    end
+
+    it "are deleted when words of their episode were" do
+      conversations.erased(["a"])
+
+      assert_equal(%w[b shared], files)
+    end
+
+    it "are kept while a turn has them, and deleted after it when it saved none" do
+      conversations.media.hold("room c", @names.fetch("a"))
+      conversations.erased(["a"])
+      held = files
+      conversations.release_media("room c")
+
+      assert_equal([%w[a b shared], %w[b shared]], [held, files])
     end
   end
 

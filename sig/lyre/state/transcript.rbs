@@ -23,5 +23,7 @@ module Lyre::State::Transcript
 
   private
 
-  def origin_of: (Riffer::Messages::Base message, Lyre::Prompt prompt) -> Hash[Symbol, String]
+  def origin_of: (Riffer::Messages::Base message, Lyre::Prompt prompt) -> Hash[Symbol, untyped]
+
+  def origin_of_prompt: (Lyre::Prompt prompt) -> Hash[Symbol, untyped]
 end
