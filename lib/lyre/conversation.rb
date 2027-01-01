@@ -46,8 +46,10 @@ class Lyre::Conversation
     @joining = joining
     reported do
       @output = noted(output)
+      earlier = question.current
       end_episode
       stop_reason = answer(again ? repeated(prompts) : prompts, @output)
+      question.drop if earlier && asked? && earlier.equal?(question.current)
       end_full_episode
       stop_reason
     end

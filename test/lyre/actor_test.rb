@@ -618,6 +618,30 @@ describe Lyre::Actor do
       assert_equal([1, ["Asked.", "Yes what.", deleted], []], [before, lines.last(3), left])
     end
 
+    def ask_twice(*answers)
+      actor = nil
+      early = -> { actor.post(prompt("And her name", ref: nil), output) }
+      during_request(2, {content: "Nice."}, forget, {content: "Shall I wait?"}, *answers, &early)
+      forgetful.with_actor("room") do |opened|
+        actor = opened
+        [said, "Forget her name"].each { |text| forgetful.post(actor, text, output) }
+        output.wait_until_finished
+        forgetful.post(actor, "yes", output)
+      end
+    end
+
+    it "deletes nothing when the answer to an earlier message asked something after the question" do
+      ask_twice({content: "Shall I book it?"}, {content: "Booked."})
+
+      assert_equal([[:answer, "Booked."], false], [output.rest.last, left.empty?])
+    end
+
+    it "deletes when that answer asked to delete again" do
+      ask_twice(forget, {content: "Shall I wait?"})
+
+      assert_equal([deleted, []], [output.rest.last.last, left])
+    end
+
     it "takes a yes that came after the question, while the answer still runs" do
       actor = nil
       fast = -> { actor.post(prompt("yes", ref: nil), output) }

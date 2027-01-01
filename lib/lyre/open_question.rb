@@ -9,7 +9,9 @@ class Lyre::OpenQuestion
     @mutex = Mutex.new
   end
 
-  def open? = !@mutex.synchronize { @open }.nil?
+  def current = @mutex.synchronize { @open }
+
+  def open? = !current.nil?
 
   def delivered
     @mutex.synchronize { @open if @open.equal?(@delivered) }

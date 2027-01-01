@@ -16,6 +16,8 @@ class Lyre::OpenQuestion
 
   def initialize: () -> void
 
+  def current: () -> Answers?
+
   def open?: () -> bool
 
   def delivered: () -> Answers?
