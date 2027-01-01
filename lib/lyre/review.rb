@@ -121,7 +121,8 @@ class Lyre::Review
       offers: nil,
       source: -> { SOURCE },
       clock: @clock,
-      tell: -> (_line) { }
+      tell: -> (_line) { },
+      ask: -> (_text, _yes) { }
     )
   end
 

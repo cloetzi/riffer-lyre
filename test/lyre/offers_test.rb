@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "support/learned_folder"
+require "support/recorded_output"
 require "support/saved_episode"
 
 describe Lyre::Offers do
@@ -9,7 +10,8 @@ describe Lyre::Offers do
   let(:sessions) { folder.sessions }
   let(:saved) { Lyre::State::Offers.new(sessions, [], clock: -> { Time.at(0) }) }
   let(:questions) { {"plan" => "Keep plan?", "tea" => "Keep tea?"} }
-  let(:offers) { Lyre::Offers.new(saved, {"skill" => kind}) }
+  let(:question) { Lyre::OpenQuestion.new }
+  let(:offers) { Lyre::Offers.new(saved, {"skill" => kind}, question) }
 
   before { SavedEpisode.start(sessions) }
 
@@ -26,7 +28,13 @@ describe Lyre::Offers do
 
   def add(*names, kind: "skill") = names.each { |name| saved.add("a", kind, name) }
 
-  def asked = [].tap { |lines| offers.make { |line| lines << line } }
+  def asked
+    output = RecordedOutput.new
+    offers.make(output)
+    output.rest.map(&:last)
+  end
+
+  def answer(words) = question.answer(question.delivered, words, again: false)
 
   def names = [saved.waiting, saved.made].map { |found| found.map(&:name) }
 
@@ -45,8 +53,10 @@ describe Lyre::Offers do
 
     it "makes one again when it could not be asked" do
       add("plan")
+      failing = RecordedOutput.new
+      failing.define_singleton_method(:notice) { |_line| raise IOError }
       begin
-        offers.make { |_line| raise IOError }
+        offers.make(failing)
       rescue IOError
         failed = names
       end
@@ -55,11 +65,13 @@ describe Lyre::Offers do
     end
   end
 
-  describe "#answer" do
-    it "says nothing before an offer was made" do
+  describe "#make and the answer" do
+    it "makes it again when something else dropped the question" do
       add("plan")
+      asked
+      question.drop
 
-      assert_equal([nil, [["plan"], []]], [offers.answer("yes"), names])
+      assert_equal([[["plan"], []], ["Keep plan?"]], [names, asked])
     end
 
     ["yes", " Yes! ", "\u{1F44D} YES."].each do |words|
@@ -67,7 +79,7 @@ describe Lyre::Offers do
         add("plan")
         asked
 
-        assert_equal(["Kept plan.", nil], Array.new(2) { offers.answer(words) })
+        assert_equal(["Kept plan.", nil], Array.new(2) { answer(words) })
       end
     end
 
@@ -76,8 +88,26 @@ describe Lyre::Offers do
         add("plan")
         asked
 
-        assert_equal([nil, nil, [[], []]], [offers.answer(words), offers.answer("yes"), names])
+        assert_equal([nil, nil, [[], []]], [answer(words), answer("yes"), names])
       end
+    end
+  end
+
+  describe "#reopen" do
+    it "asks nothing when no offer was made" do
+      add("plan")
+      offers.reopen
+
+      refute_predicate(question, :open?)
+    end
+
+    it "takes the answer to an offer that was made before a restart" do
+      add("plan")
+      asked
+      restarted = Lyre::OpenQuestion.new
+      Lyre::Offers.new(saved, {"skill" => kind}, restarted).reopen
+
+      assert_equal("Kept plan.", restarted.answer(restarted.delivered, "yes", again: false))
     end
   end
 end

@@ -1,0 +1,40 @@
+class Lyre::OpenQuestion
+  class Answers < Data
+    attr_reader yes: ^() -> String?
+    attr_reader no: ^() -> void
+    attr_reader dropped: ^() -> void
+
+    def self.new: (yes: ^() -> String?, no: ^() -> void, dropped: ^() -> void) -> instance
+  end
+
+  YES: Regexp
+
+  @mutex: Thread::Mutex
+  @open: Answers?
+  @delivered: Answers?
+  @confirmed: Answers?
+
+  def initialize: () -> void
+
+  def current: () -> Answers?
+
+  def open?: () -> bool
+
+  def delivered: () -> Answers?
+
+  def ask: (String text, Answers answers, Lyre::Turn::_Output output) -> void
+
+  def reopen: (Answers answers) -> void
+
+  def answer: (Answers? answers, String words, again: bool) -> String?
+
+  def decline: () -> void
+
+  def drop: () -> void
+
+  private
+
+  def take: () -> Answers?
+
+  def close: (Answers answers) -> void
+end

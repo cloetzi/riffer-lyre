@@ -19,7 +19,8 @@ describe Lyre::Review::SkillExtension do
       source: -> { "review" },
       clock: -> { Time.at(0) },
       forgetting: nil,
-      tell: -> (_line) { }
+      tell: -> (_line) { },
+      ask: -> (_text, _yes) { }
     )
     registrar = Lyre::Review::SkillExtension.call(draft, episode, profile_skills:, auto: false).trial({})
     registrar.prompts.fetch(:skill).call(nil)

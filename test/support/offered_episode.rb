@@ -8,7 +8,8 @@ module OfferedEpisode
     offers: nil,
     source: "owner",
     now: Time.at(0),
-    told: []
+    told: [],
+    asked: {}
   )
     Lyre::Extensions::Episode.new(
       id: "a",
@@ -19,7 +20,8 @@ module OfferedEpisode
       offers:,
       source: -> { source },
       clock: -> { now },
-      tell: told.method(:<<).to_proc
+      tell: told.method(:<<).to_proc,
+      ask: -> (text, yes) { asked[text] = yes }
     )
   end
 end

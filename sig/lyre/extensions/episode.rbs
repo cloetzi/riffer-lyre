@@ -19,6 +19,7 @@ class Lyre::Extensions::Episode < Data
   attr_reader source: ^() -> String
   attr_reader clock: ^() -> Time
   attr_reader tell: ^(String line) -> void
+  attr_reader ask: ^(String text, ^() -> String? yes) -> void
 
   def self.new: (
     id: String,
@@ -29,6 +30,7 @@ class Lyre::Extensions::Episode < Data
     offers: Lyre::State::Offers?,
     source: ^() -> String,
     clock: ^() -> Time,
-    tell: ^(String line) -> void
+    tell: ^(String line) -> void,
+    ask: ^(String text, ^() -> String? yes) -> void
   ) -> instance
 end

@@ -15,14 +15,30 @@ class ForgetfulFolder
 
   def talk(id, *texts)
     output = RecordedOutput.new
-    folder.open_agent do |agent|
-      episodes = conversations.episodes(id)
-      conversation = folder.conversation(agent, id:, episodes:, forgetting:)
-      texts.each { |text| conversation.turn([OwnerPrompt.build(text, ref: nil)], output, stopped: -> { false }) }
-      yield(conversation) if block_given?
-    end
-
+    with_actor(id) { |actor| texts.each { |text| post(actor, text, output) } }
     output.rest
+  end
+
+  def with_actor(id)
+    folder.open_agent do |agent|
+      conversation = folder.conversation(agent, id:, episodes: conversations.episodes(id), forgetting:)
+      actor = Lyre::Actor.new(
+        conversation,
+        background: folder.background,
+        log: -> (_line) { },
+        broken: -> (_problem) { }
+      )
+      begin
+        yield(actor)
+      ensure
+        actor.close
+      end
+    end
+  end
+
+  def post(actor, text, output, source: "owner")
+    actor.post(OwnerPrompt.build(text, ref: nil, source:), output)
+    output.wait_until_finished
   end
 
   def learn(file, text, episode: "a", source: "model")

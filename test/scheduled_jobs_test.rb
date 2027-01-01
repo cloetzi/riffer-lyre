@@ -56,7 +56,7 @@ describe "scheduled jobs" do
           clock:,
           log:
         ) { |room, broken|
-          conversation = Lyre::Conversation.new(
+          @conversation = Lyre::Conversation.new(
             agent:,
             episodes: conversations.episodes(room),
             learned: folder.learned,
@@ -65,7 +65,7 @@ describe "scheduled jobs" do
             offers: conversations.offers(room),
             clock:
           )
-          Lyre::Actor.new(conversation, background: @background, log:, broken:)
+          Lyre::Actor.new(@conversation, background: @background, log:, broken:)
         }
       routers["matrix"] = router
       router.start(broken: -> (_problem) { })
@@ -395,7 +395,9 @@ describe "scheduled jobs" do
     def mention(*steps)
       provider = ScriptedProvider.follow(offer, {content: "Good luck."}, *steps)
       channel.say(said, sent_at: folder.now)
-      [provider, channel.take(2).map(&:last)]
+      asked = channel.take(2).map(&:last)
+      Timeout.timeout(FakeChannel::WAIT_SECONDS) { sleep(0.01) until @conversation.question.delivered }
+      [provider, asked]
     end
 
     def reminders = Lyre::Reminders.new(folder.learned).all

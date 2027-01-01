@@ -37,4 +37,11 @@ describe Lyre::CLI::Terminal do
 
     assert_equal(["It is noon.\n", "no disk\nStopped.\n"], [out.string, err.string])
   end
+
+  it "tells that a notice has arrived once it is printed" do
+    seen = nil
+    terminal.notice("no disk") { seen = err.string.dup }
+
+    assert_equal("no disk\n", seen)
+  end
 end

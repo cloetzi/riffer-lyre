@@ -24,6 +24,7 @@ class Lyre::CLI::Terminal
 
   def notice(line)
     @err.puts(line)
+    yield if block_given?
   end
 
   def end_answer = end_text

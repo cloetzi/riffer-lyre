@@ -112,6 +112,12 @@ names the text it replaces (a stale edit is refused, not an error), and
 unfinished changes are completed after a crash. `Lyre::Offers` asks the owner
 before something is kept; a "yes" as the next message accepts.
 
+### Questions (`Lyre::OpenQuestion`)
+
+Each conversation has at most one open question, from an offer or from the
+`forget` tool. Only a message of the owner that arrives after the question was
+delivered can answer it, so a "yes" can only mean the question they have seen.
+
 ### Forgetting (`Lyre::Forgetting`, `Lyre::State::Eraser`)
 
 The `forget` tool only asks; `Lyre::Forgetting` has Lyre confirm with the
