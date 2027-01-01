@@ -1,10 +1,4 @@
 class Lyre::Forgetting
-  class Question < Data
-    attr_reader text: String
-
-    def self.new: (text: String) -> instance
-  end
-
   class Refused < Data
     attr_reader reason: String
 
@@ -12,10 +6,11 @@ class Lyre::Forgetting
   end
 
   class Proposal < Data
+    attr_reader text: String
     attr_reader found: Lyre::State::Eraser::Found
     attr_reader things: String
 
-    def self.new: (found: Lyre::State::Eraser::Found, things: String) -> instance
+    def self.new: (text: String, found: Lyre::State::Eraser::Found, things: String) -> instance
   end
 
   SHORTEST: Integer
@@ -24,18 +19,12 @@ class Lyre::Forgetting
 
   @eraser: Lyre::State::Eraser
   @conversations: Lyre::State::Conversations
-  @proposal: Proposal?
-  @confirmed: bool
 
   def initialize: (Lyre::State::Eraser eraser, Lyre::State::Conversations conversations) -> void
 
-  def asked?: () -> bool
+  def propose: (Array[String] quotes) -> (Proposal | Refused)
 
-  def drop: () -> void
-
-  def propose: (Array[String] quotes) -> (Question | Refused)
-
-  def answer: (Lyre::Prompt prompt, again: bool) -> String?
+  def delete: (Proposal proposal) -> String
 
   private
 

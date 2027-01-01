@@ -10,6 +10,7 @@ class RecordedOutput
     @lines = Queue.new
     @prompts = []
     @finished = 0
+    @ends = Queue.new
   end
 
   def during_turn(prompts)
@@ -25,11 +26,19 @@ class RecordedOutput
 
   def end_answer = add_text(:answer)
 
-  def notice(line) = @lines << [:notice, line]
+  def notice(line)
+    yield if block_given?
+    @lines << [:notice, line]
+  end
 
   def last_notice(line) = notice(line)
 
-  def done = @finished += 1
+  def done
+    @finished += 1
+    @ends << true
+  end
+
+  def wait_until_finished = @ends.pop(timeout: WAIT_SECONDS)
 
   def take(count) = Array.new(count) { @lines.pop(timeout: WAIT_SECONDS) }
 

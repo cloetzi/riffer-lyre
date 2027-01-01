@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "support/conversation_folder"
+require "support/forgetful_folder"
 require "support/mcp_test_server"
 require "support/owner_prompt"
 require "support/recorded_output"
@@ -516,6 +517,23 @@ describe Lyre::Actor do
       )
     end
 
+    it "offers it again when a job said something before the answer" do
+      ScriptedProvider.answer_with({content: "Hello."}, {content: "Yes what."})
+      lines = with_actor do |actor|
+        actor.post(prompt("Hi"), output)
+        output.wait_until_finished
+        actor.say("Call.", output, job: "garage")
+        output.wait_until_finished
+        actor.post(prompt("yes"), output)
+        output.take(5)
+      end
+
+      assert_equal(
+        ["Hello.", question, "Call.", "Yes what.", question],
+        lines.map(&:last)
+      )
+    end
+
     ["What now?", "stop", "retry"].each do |words|
       it "takes #{words.inspect} for a no" do
         ScriptedProvider.answer_with({content: "Hello."}, {content: "One."}, {content: "Two."})
@@ -523,6 +541,185 @@ describe Lyre::Actor do
 
         assert_equal([0, []], [skill, folder.learned.entries("offers/plan/SKILL.md")])
       end
+    end
+  end
+
+  describe "#post with a question to forget" do
+    let(:forgetful) { ForgetfulFolder.new }
+    let(:forget) { {tool_calls: [{name: "forget", arguments: {words: ["Ann"]}}]} }
+    let(:said) { "My sister is called Ann" }
+    let(:deleted) { "Deleted 1 message. #{Lyre::Forgetting::OUT_OF_REACH}" }
+
+    after { forgetful.remove }
+
+    def told(*answers, texts)
+      ScriptedProvider.answer_with(*answers)
+      forgetful.talk("room", *texts)
+    end
+
+    def left = forgetful.files_with("sister is called Ann")
+
+    def during_request(number, *answers, &)
+      provider = ScriptedProvider.answer_with(*answers)
+      count = 0
+      provider.define_singleton_method(:execute_stream) do |params, events, **kwargs|
+        yield if (count += 1) == number
+        super(params, events, **kwargs)
+      end
+
+      provider
+    end
+
+    def review
+      ScriptedProvider.answer_with(
+        {
+          tool_calls: [
+            {
+              name: "remember",
+              arguments: {action: "add", file: "USER.md", text: "Sister: Ann", quote: "My sister is called Ann"}
+            }
+          ]
+        },
+        {tool_calls: [{name: "write_note", arguments: {text: "The owner said: my sister is called Ann."}}]},
+        {content: "Done."}
+      )
+      folder = forgetful.folder
+      conversations = forgetful.conversations
+      folder.open_agent do |agent|
+        episode = conversations.unreviewed.first
+        Lyre::Review
+          .new(
+            episode,
+            conversations:,
+            sessions: folder.sessions,
+            learned: folder.learned,
+            agent:,
+            clock: -> { folder.now }
+          )
+          .run
+      end
+    end
+
+    it "takes a yes from before the question as a message, and leaves the question open for the next one" do
+      actor = nil
+      early = -> { actor.post(prompt("yes", ref: nil), output) }
+      during_request(2, {content: "Nice."}, forget, {content: "Asked."}, {content: "Yes what."}, &early)
+      before = forgetful.with_actor("room") do |opened|
+        actor = opened
+        [said, "Forget her name"].each { |text| forgetful.post(actor, text, output) }
+        output.wait_until_finished
+        before = left.size
+        forgetful.post(actor, "yes", output)
+        before
+      end
+
+      lines = output.rest.map(&:last)
+
+      assert_equal([1, ["Asked.", "Yes what.", deleted], []], [before, lines.last(3), left])
+    end
+
+    it "takes a yes that came after the question, while the answer still runs" do
+      actor = nil
+      fast = -> { actor.post(prompt("yes", ref: nil), output) }
+      during_request(2, forget, {content: "Asked."}, &fast)
+      forgetful.with_actor("room") do |opened|
+        actor = opened
+        forgetful.post(actor, said, output)
+        output.wait_until_finished
+      end
+
+      assert_equal([["Asked.", deleted], []], [output.rest.map(&:last).last(2), left])
+    end
+
+    it "deletes nothing when the owner says no, and lets the model answer" do
+      told(forget, {content: "Asked."}, {content: "Fine."}, [said, "no"]) => [*, last]
+
+      assert_equal([[:answer, "Fine."], false], [last, left.empty?])
+    end
+
+    it "leaves the words in no file, also when they were noted and carried over" do
+      told({content: "Nice."}, {content: "Bye."}, [said, "Good night"])
+      forgetful.conversations.episodes("room").close("quiet")
+      review
+      before = ["is called Ann", "Sister: Ann"].map { |text| forgetful.files_with(text).any? }
+      lines = told(forget, {content: "Asked."}, ["Forget my sister's name", "yes"])
+
+      assert_equal(
+        [[true, true], [[], []], true],
+        [
+          before,
+          ["is called Ann", "Sister: Ann"].map { |text| forgetful.files_with(text) },
+          lines.last.last.start_with?("Deleted 1 message, 1 noted fact and 1 note.")
+        ]
+      )
+    end
+
+    it "goes on in a new episode without the words" do
+      provider = ScriptedProvider.answer_with(forget, {content: "Asked."}, {content: "No idea."})
+      forgetful.talk("room", said, "yes", "What is she called?")
+      seen = ConversationFolder.texts(provider.calls.last.fetch(:messages).drop(1))
+
+      refute_includes(seen.join, "Ann")
+    end
+
+    {
+      "a stop" => -> (actor, output) { actor.post(OwnerPrompt.build("stop"), output) },
+      "a text of a job" => -> (actor, output) { actor.say("Call the garage.", output, job: "garage") },
+      "a turn of a job" => -> (actor, output) { actor.post(OwnerPrompt.build("Brief", source: "job"), output) }
+    }.each do |name, interrupt|
+      it "deletes nothing when #{name} came between the question and the yes" do
+        ScriptedProvider.answer_with(forget, {content: "Asked."}, {content: "Yes what."}, {content: "Yes what."})
+        forgetful.with_actor("room") do |actor|
+          forgetful.post(actor, said, output)
+          interrupt.call(actor, output)
+          output.wait_until_finished
+          forgetful.post(actor, "yes", output)
+        end
+
+        refute_empty(left)
+      end
+    end
+
+    it "deletes nothing when the turn that asked was stopped" do
+      actor = nil
+      stop = -> { actor.stop(output) }
+      during_request(2, forget, {content: "Asked."}, {content: "Yes what."}, &stop)
+      forgetful.with_actor("room") do |opened|
+        actor = opened
+        forgetful.post(actor, said, output)
+        output.wait_until_finished
+        forgetful.post(actor, "yes", output)
+      end
+
+      refute_empty(left)
+    end
+
+    it "deletes on retry when the deletion failed after the yes" do
+      ScriptedProvider.answer_with(forget, {content: "Asked."})
+      forgetful.with_actor("room") do |actor|
+        forgetful.post(actor, said, output)
+        blocker = "#{File.join(forgetful.folder.dir, left.first)}.new"
+        FileUtils.mkdir(blocker)
+        forgetful.post(actor, "yes", output)
+        FileUtils.rmdir(blocker)
+        forgetful.post(actor, "retry", output)
+      end
+
+      assert_equal(
+        [true, deleted, []],
+        [
+          *output.rest.map(&:last).last(2).then { |failed, last| [failed.start_with?("The answer failed"), last] },
+          left
+        ]
+      )
+    end
+
+    it "makes no offer while the question is open" do
+      forgetful.learn("offers/plan/SKILL.md", Lyre::SkillText.render("plan", "Plans", "Steps"))
+      SavedEpisode.start(forgetful.folder.sessions, id: "old", conversation: "other")
+      forgetful.folder.offers.add("old", "skill", "plan")
+
+      assert_equal(%i[notice answer], told(forget, {content: "Asked."}, [said]).map(&:first))
     end
   end
 

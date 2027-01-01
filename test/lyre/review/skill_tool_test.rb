@@ -19,7 +19,8 @@ describe Lyre::Review::SkillTool do
       source: -> { "review" },
       clock: -> { Time.at(0) },
       forgetting: nil,
-      tell: -> (_line) { }
+      tell: -> (_line) { },
+      ask: -> (_text, _yes) { }
     )
   end
 

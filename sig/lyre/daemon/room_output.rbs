@@ -26,7 +26,7 @@ class Lyre::Daemon::RoomOutput
 
   def end_answer: () -> void
 
-  def notice: (String line) -> void
+  def notice: (String line) ?{ () -> void } -> void
 
   def last_notice: (String line) -> void
 
@@ -36,5 +36,5 @@ class Lyre::Daemon::RoomOutput
 
   def write_text: (last: bool) -> void
 
-  def write: (String text, last: bool) -> void
+  def write: (String text, last: bool) ?{ () -> void } -> void
 end

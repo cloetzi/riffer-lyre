@@ -6,20 +6,13 @@ class Lyre::Forgetting
   OUT_OF_REACH = "I can't reach backups made earlier, the messages in the chat app itself, " \
     "or what the provider of a model keeps."
 
-  Question = Data.define(:text)
   Refused = Data.define(:reason)
-  Proposal = Data.define(:found, :things)
+  Proposal = Data.define(:text, :found, :things)
 
   def initialize(eraser, conversations)
     @eraser = eraser
     @conversations = conversations
-    @confirmed = false
-  end
-
-  def asked? = !@proposal.nil?
-
-  def drop
-    @proposal = nil unless @confirmed
+    freeze
   end
 
   def propose(quotes)
@@ -31,29 +24,18 @@ class Lyre::Forgetting
     things = things_in(found)
     return Refused.new(reason: "no message and nothing you noted has them") if things.empty?
 
-    @proposal = Proposal.new(found:, things:)
-    @confirmed = false
     words = quotes.map { |quote| "\"#{quote}\"" }.join(" or ")
-    Question.new(
+    Proposal.new(
       text: "Should I delete everything with #{words}? That is #{[things, *days_of(found.days)].join(", ")}. " \
-        "This can't be undone. Answer \"yes\" to delete."
+        "This can't be undone. Answer \"yes\" to delete.",
+      found:,
+      things:
     )
   end
 
-  def answer(prompt, again:)
-    owner = prompt.source == "owner"
-    drop if again || !owner
-    proposal = @proposal
-    return unless proposal && owner
-
-    if (prompt.said || prompt.text).match?(Lyre::Offers::YES)
-      @confirmed = true
-      @conversations.erased(@eraser.erase(proposal.found))
-      line = "Deleted #{proposal.things}. #{OUT_OF_REACH}"
-    end
-
-    @proposal = nil
-    line
+  def delete(proposal)
+    @conversations.erased(@eraser.erase(proposal.found))
+    "Deleted #{proposal.things}. #{OUT_OF_REACH}"
   end
 
   private

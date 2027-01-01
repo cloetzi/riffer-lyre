@@ -29,7 +29,7 @@ class Lyre::Daemon::RoomOutput
 
   def end_answer = write_text(last: true)
 
-  def notice(line) = write(line, last: false)
+  def notice(line, &) = write(line, last: false, &)
 
   def last_notice(line) = write(line, last: true)
 
@@ -48,5 +48,5 @@ class Lyre::Daemon::RoomOutput
     write(text, last:)
   end
 
-  def write(text, last:) = @outbox.send_text(@id, text, last:)
+  def write(text, last:, &) = @outbox.send_text(@id, text, last:, &)
 end

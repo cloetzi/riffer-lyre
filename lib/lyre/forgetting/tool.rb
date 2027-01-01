@@ -39,7 +39,7 @@ module Lyre::Forgetting::Tool
     when Lyre::Forgetting::Refused
       Riffer::Tools::Response.error("Nothing was deleted, because #{result.reason}.")
     else
-      episode.tell.call(result.text)
+      episode.ask.call(result.text, -> { forgetting.delete(result) })
       Riffer::Tools::Response.text(
         "Nothing is deleted yet. The owner sees this question now, and only their next message can answer it: " \
           "#{result.text}\nDon't answer it yourself. Tell them that you wait for their answer."

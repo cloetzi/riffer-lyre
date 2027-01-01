@@ -29,7 +29,8 @@ describe Lyre::Extensions::Recall do
         offers: nil,
         source: nil,
         clock: nil,
-        tell: nil
+        tell: nil,
+        ask: nil
       )
     end
 

@@ -11,8 +11,13 @@ class Lyre::Actor
   class Message < Data
     attr_reader prompt: Lyre::Prompt
     attr_reader output: _Output
+    attr_reader question: Lyre::OpenQuestion::Answers?
 
-    def self.new: (prompt: Lyre::Prompt, output: _Output) -> instance
+    def self.new: (
+      prompt: Lyre::Prompt,
+      output: _Output,
+      question: Lyre::OpenQuestion::Answers?
+    ) -> instance
   end
 
   class Notice < Data
@@ -111,7 +116,7 @@ class Lyre::Actor
 
   def answer: (Message message) -> void
 
-  def answer_offer: (Lyre::Prompt prompt) -> String?
+  def answer_question: (Message message, again: bool) -> String?
 
   def make_offer: (_Output output) -> void
 

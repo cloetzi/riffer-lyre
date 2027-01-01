@@ -44,6 +44,14 @@ describe Lyre::State::Offers do
     assert_equal([[[], []]] * 2, [names(offers), names(opened)])
   end
 
+  it "has one wait again that was put back, also after a restart" do
+    offers.add("a", "skill", "plan")
+    offers.make(offers.waiting.first)
+    offers.put_back(offers.made.first)
+
+    assert_equal([[["plan"], []]] * 2, [names(offers), names(opened)])
+  end
+
   it "notes when one was made" do
     offers.add("a", "skill", "plan")
     now << Time.utc(2026, 1, 3)

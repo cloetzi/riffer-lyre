@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class Lyre::Actor
-  Message = Data.define(:prompt, :output)
+  Message = Data.define(:prompt, :output, :question)
   Notice = Data.define(:line, :output)
   Saying = Data.define(:text, :job, :output)
   Interrupted = Data.define(:prompts, :outputs)
@@ -43,10 +43,14 @@ class Lyre::Actor
 
   def post(prompt, output)
     prompt = prompt.with(text: prompt.text.scrub, said: prompt.said&.scrub)
-    return add(Message.new(prompt:, output:)) unless owner_says?(prompt, STOP)
+    unless owner_says?(prompt, STOP)
+      return add(Message.new(prompt:, output:, question: @conversation.question.delivered))
+    end
 
-    answer_offer(prompt)
-    output.done unless stop(output)
+    return if stop(output)
+
+    failure_of { @conversation.question.decline }
+    output.done
   end
 
   def tell(line, output) = add(Notice.new(line:, output:))
@@ -129,6 +133,7 @@ class Lyre::Actor
       when Saying
         say_now(entry)
       when Stopped
+        failure_of { @conversation.question.decline }
         finish_with(stopped_line(entry.lost), entry.output)
       else
         finish_with(entry.line, entry.output)
@@ -160,9 +165,6 @@ class Lyre::Actor
 
   def answer(message)
     output = message.output
-    kept = answer_offer(message.prompt)
-    return finish_with(kept, output) if kept
-
     outputs = [output]
     failed = @failed if owner_says?(message.prompt, RETRY)
     @failed = nil if failed
@@ -178,16 +180,25 @@ class Lyre::Actor
 
     # @type var stop_reason: Symbol?
     stop_reason = nil
+    # @type var settled: String?
+    settled = nil
     error = failure_of {
       stopped = -> { @stopped }
       output.during_turn(prompts) do
-        @background.settle(@conversation.id, stopped:)
-        stop_reason = @conversation.turn(prompts, output, again: !failed.nil?, stopped:, joining:)
+        settled = answer_question(message, again: !failed.nil?)
+        if settled
+          write_last(settled, output)
+        else
+          @background.settle(@conversation.id, stopped:)
+          stop_reason = @conversation.turn(prompts, output, again: !failed.nil?, stopped:, joining:)
+        end
+
+        stop_reason
       end
     }
     if error
       recover(error, prompts, output)
-    elsif !%i[completed cancelled].include?(stop_reason)
+    elsif settled.nil? && !%i[completed cancelled].include?(stop_reason)
       write_last("The answer is not complete: #{stop_reason}", output)
     end
 
@@ -195,11 +206,13 @@ class Lyre::Actor
     outputs.each { |finished| finish_output(finished) } unless @cut
   end
 
-  def answer_offer(prompt)
-    # @type var line: String?
-    line = nil
-    failure_of { line = @conversation.answer_offer(prompt.said || prompt.text) } if prompt.source == "owner"
-    line
+  def answer_question(message, again:)
+    prompt = message.prompt
+    question = @conversation.question
+    return question.answer(message.question, prompt.said || prompt.text, again:) if prompt.source == "owner"
+
+    question.drop
+    nil
   end
 
   def make_offer(output)
@@ -210,6 +223,8 @@ class Lyre::Actor
   def messages_in(entries) = entries.flat_map { |entry| entry.is_a?(Message) ? [entry] : [] }
 
   def take_joining(joinable)
+    return [] if @conversation.question.open?
+
     @mutex.synchronize do
       joined = messages_in(
         @waiting.take_while { |entry| joinable && entry.is_a?(Message) && joins?(entry.prompt) }
@@ -236,6 +251,7 @@ class Lyre::Actor
   def say_now(entry)
     text = entry.text
     output = entry.output
+    failure_of { @conversation.question.drop }
     failure_of { output.last_notice(text) }
     failure_of { @conversation.say(text, job: entry.job) }
     finish_output(output)

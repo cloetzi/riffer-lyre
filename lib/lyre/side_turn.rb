@@ -60,7 +60,8 @@ class Lyre::SideTurn
       offers: nil,
       source: -> { "job" },
       clock: @clock,
-      tell: -> (_line) { }
+      tell: -> (_line) { },
+      ask: -> (_text, _yes) { }
     )
   end
 end

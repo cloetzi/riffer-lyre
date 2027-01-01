@@ -12,8 +12,8 @@ class Lyre::Conversation::NotedOutput
 
   def end_answer = @output.end_answer
 
-  def notice(line)
-    @output.notice(line)
+  def notice(line, &)
+    @output.notice(line, &)
     @note.call(line)
   end
 end

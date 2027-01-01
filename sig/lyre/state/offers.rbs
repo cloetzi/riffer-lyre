@@ -22,6 +22,8 @@ class Lyre::State::Offers
 
   def make: (Lyre::State::Offer offer) -> void
 
+  def put_back: (Lyre::State::Offer offer) -> void
+
   def finish: (Lyre::State::Offer offer) -> void
 
   def replace: (Array[Lyre::State::Offer] offers) -> void

@@ -50,7 +50,10 @@ class Learning::Owner
 
   def end_answer = end_text
 
-  def notice(line) = @told += [line]
+  def notice(line)
+    @told += [line]
+    yield if block_given?
+  end
 
   def last_notice(line) = notice(line)
 

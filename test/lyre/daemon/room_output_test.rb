@@ -133,6 +133,14 @@ describe Lyre::Daemon::RoomOutput do
 
       assert_equal([[["!home", "No tools."]], false], [sent, entry.answered])
     end
+
+    it "tells when the line has arrived" do
+      arrived = []
+      output.notice("No tools.") { arrived << true }
+      outbox.close
+
+      assert_equal([true], arrived)
+    end
   end
 
   describe "#last_notice" do
