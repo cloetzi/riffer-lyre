@@ -148,6 +148,37 @@ describe Lyre::Config::Schema do
       )
     end
 
+    it "reports a speech model whose provider has no url, also one that Lyre knows" do
+      problems = %w[nowhere/whisper openai/whisper-1].flat_map do |model|
+        settings = {"model" => "mock/model", "models" => {"speech" => {"model" => model}}}
+        check(settings, sources_for("model", "models.speech.model"))
+      end
+
+      problem = "must name a provider under \"providers\", because only those have a \"url\""
+
+      assert_equal(["#{path}: \"models.speech.model\" #{problem}"] * 2, problems)
+    end
+
+    it "reports a speech role without a model" do
+      settings = {"model" => "mock/model", "models" => {"speech" => {}}}
+
+      assert_equal(["missing key \"models.speech.model\""], check(settings, sources_for("model")))
+    end
+
+    it "reports a wait for speech that is not positive, and a reasoning for it" do
+      speech = {"model" => "local/whisper-1", "timeout" => 0, "reasoning" => "low"}
+      providers = {"local" => {"url" => "https://a.example"}}
+      settings = {"model" => "mock/model", "providers" => providers, "models" => {"speech" => speech}}
+
+      assert_equal(
+        [
+          "#{path}: \"models.speech.timeout\" must be a positive number",
+          "#{path}: unknown key \"models.speech.reasoning\""
+        ],
+        check(settings, sources_for("model", "models.speech.timeout", "models.speech.reasoning"))
+      )
+    end
+
     it "reports a model whose provider is not under providers" do
       provider = {"url" => "https://a.example"}
       settings = {"model" => "nowhere/model", "providers" => {"local" => provider}}

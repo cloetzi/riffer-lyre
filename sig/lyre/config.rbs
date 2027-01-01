@@ -67,6 +67,15 @@ class Lyre::Config
     def self.new: (role: String, name: String, reasoning: String?) -> instance
   end
 
+  class Speech < Data
+    attr_reader url: String
+    attr_reader key: String?
+    attr_reader model: String
+    attr_reader timeout: Integer | Float
+
+    def self.new: (url: String, key: String?, model: String, timeout: Integer | Float) -> instance
+  end
+
   class Written < Data
     attr_reader settings: Hash[String, untyped]
     attr_reader sources: Hash[String, String]
@@ -99,6 +108,7 @@ class Lyre::Config
   DEFAULT_MAX_TOKENS: Integer
   DEFAULT_TIMEOUT: Integer
   DEFAULT_MAX_RESULT: Integer
+  DEFAULT_SPEECH_TIMEOUT: Integer
 
   def self.load: (Lyre::Profile profile, env: Hash[String, String]) -> instance
 
@@ -122,6 +132,8 @@ class Lyre::Config
   def models: () -> Array[Model]
 
   def model: (String role) -> Model
+
+  def speech: () -> Speech?
 
   def timezone: () -> String?
 
