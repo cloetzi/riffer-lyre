@@ -1,0 +1,23 @@
+module Lyre::Mcp::ApprovalQuestion
+  extend ::Lyre::Mcp::ApprovalQuestion
+end
+
+module Lyre::Mcp::ApprovalQuestion
+  MAX_ARGUMENTS: Integer
+
+  MAX_LENGTH: Integer
+
+  PLAIN_NAME: Regexp
+
+  UNSEEN: Regexp
+
+  def of: (String server_name, String tool_name, Hash[Symbol, Lyre::Mcp::Connection::json] arguments) -> String
+
+  private
+
+  def listed: (Hash[Symbol, Lyre::Mcp::Connection::json] arguments) -> String
+
+  def label: (String name) -> String
+
+  def shown: (Lyre::Mcp::Connection::json value) -> String
+end
