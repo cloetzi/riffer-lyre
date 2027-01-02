@@ -5,8 +5,8 @@ end
 module Lyre::CLI::Chat
   CONVERSATION: String
 
-  interface _Lines
-    def each_line: (chomp: true) { (String line) -> void } -> void
+  interface _Errors
+    def puts: (String | Array[String] lines) -> void
   end
 
   def call: (
@@ -24,20 +24,30 @@ module Lyre::CLI::Chat
     Lyre::Profile profile,
     String state_dir,
     dev: bool,
-    input: _Lines,
+    lines: _Each[String],
     output: Lyre::Actor::_Output,
-    err: IO,
+    err: _Errors,
     env: Hash[String, String],
     clock: ^() -> Time
   ) -> Integer
 
   private
 
+  def talk_richly: (
+    Lyre::Profile profile,
+    String state_dir,
+    dev: bool,
+    input: IO,
+    out: IO,
+    env: Hash[String, String],
+    clock: ^() -> Time
+  ) -> Integer
+
   def converse: (
     Lyre::Conversation conversation,
     Lyre::Attachments attachments,
     Lyre::Background background,
-    _Lines input,
+    _Each[String] lines,
     Lyre::Actor::_Output output,
     clock: ^() -> Time,
     log: ^(String) -> void
@@ -45,5 +55,5 @@ module Lyre::CLI::Chat
 
   def until_left: (Lyre::Actor actor, Lyre::Actor::_Output output) { () -> void } -> bool
 
-  def post_lines: (Lyre::Actor actor, _Lines input, Lyre::Actor::_Output output, ^() -> Time clock) -> void
+  def post_lines: (Lyre::Actor actor, _Each[String] lines, Lyre::Actor::_Output output, ^() -> Time clock) -> void
 end

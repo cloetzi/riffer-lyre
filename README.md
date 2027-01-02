@@ -458,6 +458,8 @@ Each line you type is a message. The answers go to the standard output as they a
 | Press Ctrl-C again            | Lyre leaves, also when the model has not reacted to the first one yet                |
 | End the input, such as Ctrl-D | Lyre answers the messages it has and leaves, so `echo "Hello" \| lyre chat` works too |
 
+`LYRE_RICH=1 lyre chat …` uses riffer-rig's terminal: answers with formatted Markdown, and a line editor in which the arrow keys bring back earlier messages. Each text then appears when it is complete, and everything else is shown between the messages instead of on the error output. This is an experiment, and it needs a terminal for the input and both outputs. Otherwise `lyre chat` stays as it is. Set `NO_COLOR` to have no colours.
+
 The conversation is saved in the state folder, and `lyre chat` continues it the next time. Lyre creates the folder. It must be outside the profile, only your user may be able to open it, and only one `lyre serve`, `lyre chat` or `lyre login` can use it at a time. To start afresh, name another folder.
 
 When a newer Lyre saves its state in another way, it updates the folder at its first start. It first copies the files it changes to `before-1/` in the folder, where 1 is the version of the old files, and never copies the encryption keys of Matrix. An older Lyre doesn't start with a folder that a newer one has updated.
