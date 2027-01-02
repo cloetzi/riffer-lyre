@@ -10,6 +10,8 @@ class Lyre::State::Media
 
   def hold: (String conversation, String name) -> bool
 
+  def read: (String name) -> String?
+
   def release: (String conversation) -> Array[String]?
 
   def tidy: () { () -> Array[String] } -> void

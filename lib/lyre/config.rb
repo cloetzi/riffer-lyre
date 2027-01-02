@@ -95,6 +95,8 @@ class Lyre::Config
     )
   end
 
+  def images? = @written.settings["images"] == true
+
   def speech
     own = @written.settings.dig("models", "speech")
     return unless own

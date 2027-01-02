@@ -33,11 +33,17 @@ module Lyre::CLI::Chat
           forgetting: Lyre::Forgetting.new(state.eraser, conversations),
           news: conversations.news(CONVERSATION),
           offers: conversations.offers(CONVERSATION),
+          photos: Lyre::Photos.new(conversations.media, shown: agent.images?),
           clock:
         )
-        attachments = Lyre::Attachments.new(CONVERSATION, conversations) do |_reference, _stopped|
-          raise Lyre::Channel::AttachmentGone, "the terminal has no attachments"
-        end
+        attachments = Lyre::Attachments
+          .new(
+            CONVERSATION,
+            conversations,
+            images: agent.images?
+          ) do |_reference, _stopped|
+            raise Lyre::Channel::AttachmentGone, "the terminal has no attachments"
+          end
 
         converse(conversation, attachments, background, lines, output, clock:, log:)
       end

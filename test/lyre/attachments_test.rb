@@ -13,9 +13,13 @@ describe Lyre::Attachments do
 
   def photo(...) = Attachments.photo(...)
 
-  def fetch(*sent, &answer)
-    answer ||= -> (reference, _stopped) { reference }
-    attachments = folder.attachments do |reference, stopped|
+  def gif(text) = "GIF89a #{text}".b
+
+  def digest(text) = Digest::SHA256.hexdigest(gif(text))
+
+  def fetch(*sent, images: true, &answer)
+    answer ||= -> (reference, _stopped) { gif(reference) }
+    attachments = folder.attachments(images:) do |reference, stopped|
       fetched << reference
       answer.call(reference, stopped)
     end
@@ -35,11 +39,26 @@ describe Lyre::Attachments do
       )
     end
 
+    it "fetches neither voice messages nor files, and says once that it can't read them" do
+      result = fetch(photo("a", kind: "voice"), photo("b", kind: "file", sha256: "old"))
+
+      assert_equal(
+        [[], [nil, nil], [Lyre::Attachments::UNREAD]],
+        [fetched, names(result), result.lines]
+      )
+    end
+
+    it "fetches no photo for a model that can't look at it, and says so" do
+      result = fetch(photo("a"), images: false)
+
+      assert_equal([[], [nil], [Lyre::Attachments::NO_IMAGES]], [fetched, names(result), result.lines])
+    end
+
     it "keeps what it fetched and names it in the prompt" do
       result = fetch(photo("a"))
 
       assert_equal(
-        [[photo("a", sha256: Digest::SHA256.hexdigest("a"))], names(result), [Lyre::Attachments::ONLY_TEXT]],
+        [[photo("a", sha256: digest("a")).with(media_type: "image/gif")], names(result), []],
         [result.prompt.attachments, files, result.lines]
       )
     end
@@ -60,7 +79,7 @@ describe Lyre::Attachments do
       result = fetch(*Array.new(11) { |number| photo(number.to_s) })
 
       assert_equal(
-        [10, [Lyre::Attachments::ONLY_TEXT, Lyre::Attachments::TOO_MANY]],
+        [10, [Lyre::Attachments::TOO_MANY]],
         [result.prompt.attachments.size, result.lines]
       )
     end
@@ -72,8 +91,8 @@ describe Lyre::Attachments do
     end
 
     it "counts the bytes, whatever size the attachment says it has" do
-      largest = fetch(photo) { "a" * Lyre::Attachments::MAX_BYTES }
-      larger = fetch(photo) { "a" * (Lyre::Attachments::MAX_BYTES + 1) }
+      largest = fetch(photo) { gif("").ljust(Lyre::Attachments::MAX_BYTES) }
+      larger = fetch(photo) { gif("").ljust(Lyre::Attachments::MAX_BYTES + 1) }
 
       assert_equal(
         [files, [nil], Lyre::Attachments::TOO_LARGE],
@@ -81,9 +100,15 @@ describe Lyre::Attachments do
       )
     end
 
+    it "does not keep a photo whose bytes are of another type, whatever it says it is" do
+      result = fetch(photo) { "<svg/>".b }
+
+      assert_equal([[nil], [], [Lyre::Attachments::OTHER_TYPE]], [names(result), files, result.lines])
+    end
+
     it "goes on without one that is gone" do
       result = fetch(photo("a", sha256: "old"), photo("b")) do |reference, _stopped|
-        reference == "a" ? raise(Lyre::Channel::AttachmentGone) : reference
+        reference == "a" ? raise(Lyre::Channel::AttachmentGone) : gif(reference)
       end
 
       assert_equal([nil, *files, Lyre::Attachments::GONE], [*names(result), result.lines.last])

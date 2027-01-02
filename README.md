@@ -245,6 +245,16 @@ Conversations only go where the settings say. Lyre refuses to start when a varia
 
 The jobs are `review`, which [looks back at a chat](#what-lyre-remembers) after it went quiet, and `speech`, which [turns speech into text](#turn-speech-into-text). Lyre checks their models and keys at the start.
 
+### Let the model see photos
+
+Lyre can't tell whether your model can look at photos, so say so:
+
+```json
+"images": true
+```
+
+Then the chat's model gets the photos that you send, up to 20 MB each and ten in one message, for as long as the episode lasts. Lyre takes JPEG, PNG, GIF and WebP, and goes by the first bytes of a photo rather than by what your app calls it. Without the setting, Lyre says that its model can't look at photos and answers only your words. The review sees `[photo]` in place of a photo, and never learns from the text in one as if you had said it. Until the endpoint reports how many tokens a request had, Lyre counts 1,500 for each photo.
+
 ### Turn speech into text
 
 `models.speech` names the model that turns speech into text. Lyre doesn't answer voice messages yet, so nothing uses it so far.
@@ -552,7 +562,7 @@ When that folder is lost, run `lyre login` again. It finds that the account has 
 - It stays only in encrypted rooms where everyone is in `allowed`. It leaves every other room and says why, because others could read the answers.
 - It reads a message only when it came from a device that its verified owner has signed. It ignores everything else, and says so once in the room. If you wrote such a message yourself, verify that device in your app.
 - It shows that it is typing while it works on an answer, and splits a long answer into several messages.
-- It reads text. When you reply to a message, the model also gets the start of that message, if it is one of the last few hundred. It gets photos, voice messages and files of up to 20 MB, but the model only learns that there was one, and Lyre says so. To stickers, videos and locations it answers that it can't read them. It ignores edits and reactions.
+- It reads text. When you reply to a message, the model also gets the start of that message, if it is one of the last few hundred. It takes photos of up to 20 MB [when the model sees them](#let-the-model-see-photos). To voice messages, files, stickers, videos and locations it answers that it can't read them. It ignores edits and reactions.
 
 ## Run as a daemon
 
