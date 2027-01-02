@@ -804,6 +804,16 @@ describe Lyre::Conversation do
         lines
       )
     end
+
+    it "tells again that a server is down when it was back in between" do
+      down = offer(down: {"notes" => "It is down."})
+      notices = turns_with(down, offer, down) - [[:answer, "Hello."]]
+
+      assert_equal(
+        ["It is down.", "MCP server \"notes\" is connected now, so its tools are back.", "It is down."],
+        notices.map(&:last)
+      )
+    end
   end
 
   describe "#make_offer" do

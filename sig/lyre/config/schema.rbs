@@ -30,6 +30,7 @@ module Lyre::Config::Schema
   MODEL: Regexp
   SERVER_NAME: Regexp
   HEADER_NAME: Regexp
+  SCOPE: Regexp
   HTTP_SCHEME: Regexp
   PLAIN_HTTP_SCHEME: Regexp
   HOMESERVER: Regexp
@@ -41,6 +42,8 @@ module Lyre::Config::Schema
 
   STRING_ARRAY_CHECK: ^(json) -> String?
   KEY_CHECK: ^(json) -> String?
+  CLIENT_ID_CHECK: ^(json) -> String?
+  SCOPES_CHECK: ^(json) -> String?
   OPTIONS_CHECK: ^(json) -> String?
   BOOLEAN_CHECK: ^(json) -> String?
   POSITIVE_NUMBER_CHECK: ^(json) -> String?
@@ -65,6 +68,7 @@ module Lyre::Config::Schema
   MATRIX_USER_CHECK: ^(json) -> String?
   MATRIX_USERS_CHECK: ^(json) -> String?
   HTTP_CHECK: ^(Hash[String, json]) -> Array[[String, String]]
+  SERVER_CHECK: ^(Hash[String, json]) -> Array[[String, String]]
   HOMESERVER_HTTP_CHECK: ^(Hash[String, json]) -> Array[[String, String]]
 
   ROLE: Branch
@@ -77,6 +81,10 @@ module Lyre::Config::Schema
   def named_models: (Hash[String, json] settings) -> Array[[String, json]]
 
   def plain_http_problems: (String key, Hash[String, json] entry) -> Array[[String, String]]
+
+  def oauth_problems: (Hash[String, json] entry) -> Array[[String, String]]
+
+  def without_placeholders: (String url) -> String
 
   def http_url?: (String value) -> bool
 

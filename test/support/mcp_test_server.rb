@@ -17,13 +17,13 @@ class McpTestServer
     [200, {"content-type" => "application/json"}, [body]]
   end
 
-  def self.modern(answers: {}, port: 0, &)
-    new(answers:, port:, stateless: true, stream_request_notifications: true, listen_keepalive_interval: 0.1, &)
+  def self.modern(answers: {}, port: 0, guard: nil, &)
+    new(answers:, port:, guard:, stateless: true, stream_request_notifications: true, listen_keepalive_interval: 0.1, &)
   end
 
-  def self.legacy(answers: {}, port: 0, &)
+  def self.legacy(answers: {}, port: 0, guard: nil, &)
     method_not_found = -> (request) { json_rpc(request, error: {code: -32_601, message: "Method not found"}) }
-    new(answers: {"server/discover" => method_not_found, **answers}, port:, stateless: false, &)
+    new(answers: {"server/discover" => method_not_found, **answers}, port:, guard:, stateless: false, &)
   end
 
   def self.define_wait(mcp, events)
@@ -35,11 +35,12 @@ class McpTestServer
     end
   end
 
-  def initialize(answers:, port:, **transport_options)
+  def initialize(answers:, port:, guard:, **transport_options)
     mcp = MCP::Server.new(name: "test", version: "1.0")
     yield(mcp)
     @transport = MCP::Server::Transports::StreamableHTTPTransport.new(mcp, **transport_options)
     @answers = answers
+    @guard = guard
     @requests = []
     @targets = []
     @mutex = Mutex.new
@@ -60,6 +61,9 @@ class McpTestServer
 
   def call(env)
     payload = env["rack.input"].read
+    refusal = @guard&.call(env.merge("rack.input" => StringIO.new(payload)))
+    return refusal if refusal
+
     body = JSON.parse(payload) unless payload.empty?
     request = Request.new(verb: env["REQUEST_METHOD"], headers: headers(env), body:)
     @mutex.synchronize do

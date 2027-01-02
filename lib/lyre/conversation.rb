@@ -210,7 +210,7 @@ class Lyre::Conversation
     problems = mcp.down.values + mcp.left_out
     back = (@down - down).map { |name| "MCP server \"#{name}\" is connected now, so its tools are back." }
     (back + (problems - @told)).each { |line| output.notice(line) }
-    @told |= problems
+    @told = problems
     @down = down
   end
 

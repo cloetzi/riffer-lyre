@@ -109,7 +109,7 @@ Each entry under `mcp.servers` is a server whose tools the agent may use. The ag
 "auth": { "key": ["NOTES_KEY"] }
 ```
 
-A variable can also come from a file, as Compose and Kubernetes provide secrets: set `NOTES_KEY_FILE` to the path of a file that holds the value of `NOTES_KEY`. This works for every variable that `auth`, a provider's `key`, a channel's `store_key` or `backup.key` names, and for the keys of the providers that Lyre knows, such as `ANTHROPIC_API_KEY_FILE`. A line break at the end of the file is removed. Lyre refuses to start when both variables are set, or when the file is missing or empty.
+A variable can also come from a file, as Compose and Kubernetes provide secrets: set `NOTES_KEY_FILE` to the path of a file that holds the value of `NOTES_KEY`. This works for every variable that `auth`, `client_secret`, a provider's `key`, a channel's `store_key` or `backup.key` names, and for the keys of the providers that Lyre knows, such as `ANTHROPIC_API_KEY_FILE`. A line break at the end of the file is removed. Lyre refuses to start when both variables are set, or when the file is missing or empty.
 
 A secret in a URL is percent-encoded. A placeholder anywhere else in a URL is refused, so the environment can't decide where data goes. When a server fails, Lyre puts `[secret]` in place of these values in the message it prints and gives the model. The servers in the example don't exist, so replace their URLs with your own.
 
@@ -122,6 +122,18 @@ A server's `max_result` is the most characters of one tool result that the model
   "max_result": 40000
 }
 ```
+
+A server that needs a sign-in has an `oauth` entry instead of a key. `{}` is enough when the server lets programs register themselves. Otherwise give the `client_id` that you registered, and name the variables that may hold its secret, if it has one:
+
+```json
+"calendar": {
+  "url": "https://calendar.example/mcp",
+  "oauth": { "client_id": "lyre", "client_secret": ["CALENDAR_CLIENT_SECRET"], "scopes": ["events.read"] },
+  "tools": { "allow": ["list_*"] }
+}
+```
+
+It needs an `https://` address, except on the same machine, and can't have an `Authorization` header as well. Lyre keeps the tokens in the state folder, in `runtime/mcp-tokens/`, and renews them by itself. While there is no valid one, it goes on without the tools of that server and says so once in the chat: `MCP server "calendar" needs a sign-in: run "lyre mcp login calendar"`. It uses a new sign-in within seconds, without a restart. When you change `url` or `client_id`, the old sign-in no longer counts. The command that signs in is [not there yet](https://github.com/cloetzi/riffer-lyre/issues/202). `lyre ask` has no state folder, so it can't use such a server.
 
 ### Use a local model or a gateway
 
@@ -340,7 +352,7 @@ The command needs no network and no secrets, so it can run in CI on every pull r
 
 | Exit status | Meaning                                                                                                                                                                                                                                   |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0           | The profile is valid. A note on the standard output names each environment variable that a header, a URL, a provider's `key`, a channel's `store_key` or `backup.key` uses but that is unset, and each `auth` entry that would let an MCP server get the key of a model provider, such as `ANTHROPIC_API_KEY`, and each channel on which nobody is allowed to write |
+| 0           | The profile is valid. A note on the standard output names each environment variable that a header, a URL, a `client_secret`, a provider's `key`, a channel's `store_key` or `backup.key` uses but that is unset, and each `auth` entry that would let an MCP server get the key of a model provider, such as `ANTHROPIC_API_KEY`, and each channel on which nobody is allowed to write |
 | 1           | The profile has problems, one per line on the error output                                                                                                                                                                                |
 | 2           | The command was used wrongly, or the folder does not exist                                                                                                                                                                                |
 
@@ -366,7 +378,7 @@ reasoning                                   "medium"                            
 fingerprint                                 a6ec440108a1d52f39fd111fdec12796b5cd656f93ecf87f54deb040c89ce2d4
 ```
 
-Header values and URLs print as written in the file. `lyre check` refuses a value written into a header or URL parameter whose name suggests a secret, such as `Authorization` or `password`, but it can't tell a secret in the path of a URL from a normal path, so never write one there: use a placeholder. For each `auth` entry, each provider's `key`, each channel's `store_key` and `backup.key` the line names the variable Lyre would use, or says that no variable is set, but never prints a variable's value. A profile with problems gets the same messages and exit status as with `lyre check`, and unset variables don't stop the command.
+Header values and URLs print as written in the file. `lyre check` refuses a value written into a header or URL parameter whose name suggests a secret, such as `Authorization` or `password`, but it can't tell a secret in the path of a URL from a normal path, so never write one there: use a placeholder. For each `auth` entry, each `client_secret`, each provider's `key`, each channel's `store_key` and `backup.key` the line names the variable Lyre would use, or says that no variable is set, but never prints a variable's value. A profile with problems gets the same messages and exit status as with `lyre check`, and unset variables don't stop the command.
 
 ## Ask a question
 
@@ -546,7 +558,7 @@ This works while `lyre serve` or `lyre chat` runs. Lyre goes on answering; only 
 - the state folder: every saved chat, the messages that are not answered yet, and what Lyre has learned with its log;
 - the profile and the `_shared` folder next to it. If your profile is in Git, that repository stays the source: these copies show what Lyre ran with.
 
-It holds no secrets, because a profile only names them, and nothing of the Matrix sign-in: after a restore, run `lyre login` again. The copies that Lyre keeps before it changes a saved format are left out too.
+It holds the tokens of your MCP servers, but no other secrets, because a profile only names them, and nothing of the Matrix sign-in: after a restore, run `lyre login` again. The copies that Lyre keeps before it changes a saved format are left out too.
 
 The file is always encrypted, with a key that you choose. Name its variable in the settings, and give it a long random value, such as the output of `openssl rand -hex 32`:
 
@@ -554,7 +566,7 @@ The file is always encrypted, with a key that you choose. Name its variable in t
 "backup": { "key": ["LYRE_BACKUP_KEY"] }
 ```
 
-Keep that key somewhere other than the backups and this machine. Without it nobody can open them, and with it anybody can read your chats. Lyre refuses a file that was changed, cut off or put together from others. When the command fails, delete the file it has begun.
+Keep that key somewhere other than the backups and this machine. Without it nobody can open them, and with it anybody can read your chats and use your MCP sign-ins. Lyre refuses a file that was changed, cut off or put together from others. When the command fails, delete the file it has begun.
 
 In the container, run it beside the daemon, with the variable or its `_FILE` set up like your other keys. `-T` keeps the terminal from changing the file:
 
@@ -585,6 +597,7 @@ Then:
 
 1. Never start the old Lyre again. Both would answer the same messages.
 2. If the profile has a Matrix channel, run `lyre login`, because a backup holds nothing of the old sign-in.
+3. Sign in again to the MCP servers that Lyre asks for. A server may refuse a token that was renewed after the backup.
 
 Messages that were waiting for an answer at the time of the backup are not answered after a restore, because the old Lyre may have done that. Send again what still matters.
 

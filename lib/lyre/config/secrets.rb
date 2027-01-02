@@ -28,6 +28,7 @@ module Lyre::Config::Secrets
       auth = hash_at(server, "auth")
       problems = url_problems(server["url"]) { |url| server_url_problem(url, auth) } +
         auth.flat_map { |field, names| variable_problems("auth.#{field}", names) } +
+        variable_problems("oauth.client_secret", hash_at(server, "oauth")["client_secret"]) +
         header_problems(hash_at(server, "headers"), auth)
       problems.map { |key, problem| ["mcp.servers.#{name}.#{key}", problem] }
     end

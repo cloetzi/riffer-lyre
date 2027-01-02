@@ -10,14 +10,24 @@ class Lyre::Mcp::Server
 
   MAX_PAUSE_SECONDS: Integer
 
-  WAIT: ^(Float) -> void
+  SIGN_IN_CHECK_SECONDS: Integer
+
+  WAIT: ^(Integer | Float) -> void
+
+  NOT_CONNECTED: String
+
+  NOT_SENT: String
+
+  NOT_FINISHED: String
 
   @name: String
   @listing: Listing
   @clock: ^() -> Float
   @connect_seconds: Integer | Float
   @call_seconds: Integer | Float
-  @secrets: Array[String]
+  @wait: ^(Integer | Float) -> void
+  @first: Lyre::Mcp::Connection
+  @sign_in: Lyre::Mcp::SignIn?
   @lock: Mutex
   @current: Lyre::Mcp::SharedConnection
   @unclosed: Array[Lyre::Mcp::SharedConnection]
@@ -29,11 +39,13 @@ class Lyre::Mcp::Server
   attr_reader name: String
   attr_reader listing: Listing
 
-  def self.connect_all: (Hash[String, Lyre::Mcp::Connection] connections, clock: ^() -> Float, ?connect_seconds: Integer | Float, ?wait: ^(Float) -> void) -> Array[Lyre::Mcp::Server]
+  def self.connect_all: (Hash[String, Lyre::Mcp::Connection] connections, clock: ^() -> Float, ?connect_seconds: Integer | Float, ?wait: ^(Integer | Float) -> void) -> Array[Lyre::Mcp::Server]
 
-  def self.start: (String name, Lyre::Mcp::Connection connection, clock: ^() -> Float, connect_seconds: Integer | Float, wait: ^(Float) -> void) -> Lyre::Mcp::Server
+  def self.start: (String name, Lyre::Mcp::Connection connection, clock: ^() -> Float, connect_seconds: Integer | Float, wait: ^(Integer | Float) -> void) -> Lyre::Mcp::Server
 
-  def self.try: [T] (Integer | Float seconds, Array[String] secrets) { (Integer | Float) -> T } -> [T?, String?]
+  def self.try: [T] (Integer | Float seconds) { (Integer | Float) -> T } -> [T?, StandardError?]
+
+  def self.problem_of: (String name, String outcome, StandardError error, Array[String] secrets) -> String
 
   def self.reason: (StandardError error, Array[String] secrets) -> String
 
@@ -42,14 +54,15 @@ class Lyre::Mcp::Server
     connection: Lyre::Mcp::Connection,
     listing: Listing,
     clock: ^() -> Float,
-    ?connect_seconds: Integer | Float
+    ?connect_seconds: Integer | Float,
+    ?wait: ^(Integer | Float) -> void
   ) -> void
 
   def call_tool: (String tool_name, Hash[Symbol, Lyre::Mcp::Connection::json] arguments) { () -> boolish } -> Hash[String, Lyre::Mcp::Connection::json]?
 
   def read_tools_again: () -> void
 
-  def keep_trying: (^(Float) -> void wait) -> void
+  def keep_trying: () -> void
 
   def close: () -> void
 
@@ -65,9 +78,19 @@ class Lyre::Mcp::Server
 
   def reconnect_for_calls: () -> String?
 
-  def retry_until_connected: (^(Float) -> void wait) -> void
+  def sign_in_problem: () -> String?
 
-  def reconnect: () -> String?
+  def await_sign_in: () -> String?
+
+  def retry_in_background: () -> void
+
+  def retry_until_connected: () -> void
+
+  def reconnect_once: () -> Thread?
+
+  def stop_retrying: () -> Integer
+
+  def reconnect: () -> StandardError?
 
   def replace_current: (Lyre::Mcp::Connection connection) -> void
 
@@ -76,6 +99,8 @@ class Lyre::Mcp::Server
   def pause_after: (Lyre::Mcp::SharedConnection connection) -> void
 
   def pause: () -> void
+
+  def problem: (String outcome, StandardError error) -> String
 
   def error: (String message) -> Hash[String, Lyre::Mcp::Connection::json]
 end

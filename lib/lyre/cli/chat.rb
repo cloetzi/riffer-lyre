@@ -14,7 +14,8 @@ module Lyre::CLI::Chat
 
   def talk(profile, state_dir, dev:, input:, output:, err:, env:, clock:)
     Lyre::State.open(state_dir, profile:) do |state|
-      Lyre::Agent.open(profile, env:, clock: Lyre::CLI::Ask::CLOCK, allow_writable: dev) do |agent|
+      sign_ins = state.sign_ins
+      Lyre::Agent.open(profile, env:, clock: Lyre::CLI::Ask::CLOCK, allow_writable: dev, sign_ins:) do |agent|
         err.puts("fingerprint #{agent.fingerprint}")
         conversations = state.conversations(settings: agent.episodes, fingerprint: agent.fingerprint, clock:)
         log = -> (line) { err.puts(line) }

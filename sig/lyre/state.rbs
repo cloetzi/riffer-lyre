@@ -44,6 +44,8 @@ class Lyre::State
 
   def journal: (String channel) -> Lyre::State::Journal
 
+  def sign_ins: () -> Lyre::State::SignIns
+
   def learned: (clock: ^() -> Time) -> Lyre::State::Learned
 
   private

@@ -6,7 +6,10 @@ module Lyre::Config::Report
   extend self
 
   VARIABLES_ENTRY = /
-    \A(?:mcp\.servers\.[^.]+\.auth\.|(?:providers\.[^.]+\.key|channels\.[^.]+\.store_key|backup\.key)\z)
+    \A(?:
+      mcp\.servers\.[^.]+\.auth\.|
+      (?:mcp\.servers\.[^.]+\.oauth\.client_secret|providers\.[^.]+\.key|channels\.[^.]+\.store_key|backup\.key)\z
+    )
   /x
 
   def lines(written, env:, now:)

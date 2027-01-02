@@ -414,6 +414,75 @@ describe Lyre::Config::Schema do
       )
     end
 
+    it "reports an `oauth` that is not a hash" do
+      assert_equal(
+        ["#{path}: \"mcp.servers.calendar.oauth\" must be a hash"],
+        check_server({"url" => "https://a.example", "oauth" => true}, "url", "oauth")
+      )
+    end
+
+    {
+      "client_id" => [" ", "must be a string that is not empty"],
+      "client_secret" => [[], "must name at least one environment variable"],
+      "scopes" => [["read", "write all"], "must be an array of scopes, each without spaces"]
+    }.each do |key, (value, problem)|
+      it "reports a wrong #{key}" do
+        oauth = {"client_id" => "lyre", key => value}
+
+        assert_equal(
+          ["#{path}: \"mcp.servers.calendar.oauth.#{key}\" #{problem}"],
+          check_server({"url" => "https://a.example", "oauth" => oauth}, "url", "oauth.client_id", "oauth.#{key}")
+        )
+      end
+    end
+
+    it "reports a client_secret without a client_id" do
+      assert_equal(
+        ["#{path}: \"mcp.servers.calendar.oauth\" has a \"client_secret\" but no \"client_id\""],
+        check_server(
+          {"url" => "https://a.example", "oauth" => {"client_secret" => ["KEY"]}},
+          "url",
+          "oauth.client_secret"
+        )
+      )
+    end
+
+    it "reports an `oauth` beside an authorization header" do
+      server = {"url" => "https://a.example", "oauth" => {}, "headers" => {"X-Team" => "a", "authorization" => "b"}}
+
+      assert_equal(
+        ["#{path}: \"mcp.servers.calendar.oauth\" can't be used together with an \"Authorization\" header"],
+        check_server(server, "url", "oauth", "headers.X-Team", "headers.authorization")
+      )
+    end
+
+    it "reports an `oauth` with a plain http url, also with insecure_http" do
+      server = {"url" => "http://a.example/${team}", "insecure_http" => true, "oauth" => {}}
+
+      assert_equal(
+        [
+          "#{path}: \"mcp.servers.calendar.oauth\" needs an \"https://\" url, so that nobody can read the token"
+        ],
+        check_server(server, "url", "insecure_http", "oauth")
+      )
+    end
+
+    it "reports only the url when that is none, beside an `oauth`" do
+      assert_equal(
+        ["#{path}: \"mcp.servers.calendar.url\" must be an \"http://\" or \"https://\" URL"],
+        check_server({"url" => "a.example", "oauth" => {}}, "url", "oauth")
+      )
+    end
+
+    it "accepts an `oauth` with a client and scopes, and with a loopback address" do
+      oauth = {"client_id" => "lyre", "client_secret" => ["KEY"], "scopes" => %w[read write:all]}
+      loopback = {"url" => "http://127.0.0.1:3000/mcp", "insecure_http" => true, "oauth" => oauth}
+
+      assert_empty(
+        [{"url" => "https://a.example", "oauth" => {}}, loopback].flat_map { |server| check_server(server) }
+      )
+    end
+
     it "reports tools lists that are not arrays of strings" do
       assert_equal(
         [
