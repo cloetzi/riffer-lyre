@@ -48,12 +48,19 @@ You need Docker with Compose, and a model behind an endpoint that speaks OpenAI'
          TZ: Europe/Berlin
        secrets: [matrix_key]
 
+     sandbox:
+       build:
+         context: ./riffer-lyre
+         target: sandbox
+
    secrets:
      matrix_key:
        file: ./secrets/matrix_key
    ```
 
    `TZ` is your time zone. Without it Lyre takes the time for UTC, so "tomorrow" can be the wrong day.
+
+   `sandbox` runs Ruby for the model, once your settings name it, as [The sandbox](#the-sandbox) explains. Without gVisor, remove its line `runtime: runsc`, or Docker can't start it.
 
 5. Check the profile and chat in the terminal. The first command also builds the image, which takes about ten minutes:
 
@@ -277,49 +284,6 @@ A spoken "yes" never answers a question of Lyre, because a wrong word could then
 
 The endpoint has to accept Ogg with Opus, which Matrix sends, and AAC in an M4A file, because Lyre doesn't convert audio: no media decoder runs beside your keys. whisper.cpp's server does this with `--convert`, which needs ffmpeg beside it, and `--inference-path /v1/audio/transcriptions`.
 
-### Let the model run Ruby
-
-`sandbox` gives the model the tool `ruby_eval`, with which it calculates and works through data in a program of its own, [the sandbox](#the-sandbox-beside-it):
-
-```json
-{
-  "sandbox": { "address": "sandbox:4000" }
-}
-```
-
-`address` is the host and the port of the sandbox. Without this setting, the model has no such tool. Lyre starts without the sandbox too: while it can't be reached, each call tells the model so.
-
-Each conversation has its own variables and files, which last from one call to the next. The variables are gone after half an hour without a call in any conversation. The files last until the sandbox restarts, except [those that you sent](#send-it-files). Both end when [the chat starts afresh](#decide-when-a-chat-starts-afresh), except when it only got too long, because it then goes on without a pause. Lyre deletes them in the background, as soon as no answer is being written and the sandbox can be reached. [Backups](#back-up) never have them.
-
-The code of all conversations runs in one Ruby process, so code that crashes it costs every conversation its variables, but no files. The model is told when that happened.
-
-Lyre doesn't ask you before it runs code, because the code reaches nothing but the sandbox. A call may take 30 seconds, and one runs at a time. "stop" ends it. Jobs run Ruby with the variables and files of their chat. A quiet job and `lyre ask` have their own, which are deleted at the end.
-
-Give each `lyre serve` or `lyre chat` a sandbox of its own. At its start, it deletes everything in the sandbox that its open chats don't need.
-
-#### Send it files
-
-With a sandbox, Lyre takes the files that you send in a chat app, such as a CSV, up to 20 MB each and ten attachments in one message. A file goes into the files of the conversation, in the folder `received/`, and the model gets its name and its size but not its content: it has to read the file with Ruby. So the content of a file reaches the model only as the result of a tool, and Lyre never learns from it as if you had said it. Without a sandbox, Lyre says that it can't take files and answers only your words.
-
-Letters and digits of the name stay, and other characters become `_`. A second file with the same name gets a number, such as `orders-2.csv`. Before each call, Lyre puts your files there that are missing. So they come back when the sandbox lost them or the code deleted them, and one that the code changed stays changed.
-
-Lyre keeps your files in the state folder while the episode is open. The name of a file stays in the saved chat, where asking Lyre to forget finds it like any other words.
-
-#### Ask it for a file
-
-Ask for one in a chat app, such as "send me the cleaned table as a CSV". The model writes the file with Ruby and sends it with the tool `send_file`, up to 20 MB and with a line of text if it likes. It arrives encrypted, as an image when it is a PNG, JPEG, GIF or WebP. Lyre doesn't ask you first, because a file goes only to the room that you wrote in. `lyre chat`, `lyre ask` and quiet jobs can't send files.
-
-A file keeps its place among the messages. While the homeserver can't be reached, Lyre keeps it in the state folder and tries again, also after a restart, and deletes it once it has arrived. When you ask Lyre to forget something, every file that hasn't arrived yet is deleted, because Lyre can't look into all kinds of files. When your homeserver doesn't take files of that size, Lyre says so.
-
-#### Try it without a container
-
-Start the sandbox from a checkout. The code can then do everything that your user can, so give it only to a model that you would trust with that:
-
-```sh
-mkdir -p /tmp/sandbox/work /tmp/sandbox/tmp
-ruby sandbox/server.rb 127.0.0.1 4000 /tmp/sandbox/work /tmp/sandbox/tmp
-```
-
 ### Set the time zone
 
 `timezone` is the name of a time zone, such as `America/New_York`. `lyre ask`, `lyre chat` and `lyre serve` use it for every date and time, and in front of each of your messages the model sees when you sent it. Without this setting, the time zone of the process stays, and that is UTC in a container. The start checks that `/usr/share/zoneinfo` has the zone.
@@ -418,7 +382,7 @@ In `lyre chat` and `lyre serve`, the model can keep a lasting fact for every lat
 
 Lyre also learns without being asked. When a chat has been quiet for `episodes.idle_hours`, or started afresh for another reason, the model reads it once more while nobody is waiting for an answer. It keeps lasting facts, with the same check of quotes, and a note of at most 1,500 characters on what the chat was about, what was decided and what is still open. It sees which tools ran, with what arguments, but not what they returned. Lyre never writes to you because of this: you see the `Noted: …` lines before the answer to your next message. A chat in which you wrote only one message is left out. When you write in the meantime, your message goes first, and Lyre starts over later. Only after a chat reached `episodes.max_tokens` does your next message there wait for the note, for up to a minute after the model began it and not while another room is busy. When the note takes longer, the model gets it with a later message. A review that fails is tried three more times and then given up, and the log has the kind of error.
 
-When you ask it to forget something, such as "forget my sister's name", Lyre looks for the words and asks you itself how much to delete: "Should I delete everything with "Matilda"? That is 3 messages, 2 noted facts and 1 note, from 2 January 2026 and 3 January 2026." Only a "yes" as your next message after the question deletes, and any other message means no. A message that you sent before the question was there is no answer: Lyre answers it as usual and keeps the question open, unless that answer ends with a question of its own. Then ask again to have the words deleted. When a reminder or a job says something in between, Lyre drops its question. The words are then gone for good from your saved chats, the noted facts, the notes, the learned skills, the reminders, what Lyre offered, and the list of changes. Each whole message, fact, note or reminder that has the words goes, not only the words. A deleted message leaves its place, its time and `[deleted]`. Lyre goes on in a new episode, and writes a deleted note again without the words. With [a sandbox](#let-the-model-run-ruby), the variables and files of Ruby code go too, in every chat, whatever they hold. When the sandbox can't be reached, Lyre says so and deletes them as soon as it can. It can't reach backups that you made earlier, the messages in the chat app itself, or what the provider of a model keeps.
+When you ask it to forget something, such as "forget my sister's name", Lyre looks for the words and asks you itself how much to delete: "Should I delete everything with "Matilda"? That is 3 messages, 2 noted facts and 1 note, from 2 January 2026 and 3 January 2026." Only a "yes" as your next message after the question deletes, and any other message means no. A message that you sent before the question was there is no answer: Lyre answers it as usual and keeps the question open, unless that answer ends with a question of its own. Then ask again to have the words deleted. When a reminder or a job says something in between, Lyre drops its question. The words are then gone for good from your saved chats, the noted facts, the notes, the learned skills, the reminders, what Lyre offered, and the list of changes. Each whole message, fact, note or reminder that has the words goes, not only the words. A deleted message leaves its place, its time and `[deleted]`. Lyre goes on in a new episode, and writes a deleted note again without the words. With [a sandbox](#the-sandbox), the variables and files of Ruby code go too, in every chat, whatever they hold. When the sandbox can't be reached, Lyre says so and deletes them as soon as it can. It can't reach backups that you made earlier, the messages in the chat app itself, or what the provider of a model keeps.
 
 The facts are in the state folder, one paragraph each, in `learned/memory/USER.md` (about you) and `learned/memory/MEMORY.md` (the rest). You can edit both by hand. The notes are in `learned/episodes`. A new episode starts with the last note of its room, up to seven days old, so the model knows what was open. Disable the `note` extension to start without it. All rooms share them, and the model gets them at the start of an episode. [`lyre learned`](#see-what-lyre-learned) shows them and every change, and takes a change back.
 
@@ -743,7 +707,7 @@ docker compose run --rm -T lyre restore --state /state /profiles/example < lyre.
 
 ## Run in a container
 
-[`compose.yaml`](compose.yaml) is an example that runs `lyre serve` locked down, beside [a sandbox](#the-sandbox-beside-it). Lyre is a normal user there, without any capabilities, and can write only to the state volume and a small `/tmp`. The profiles are mounted read-only, no port is open, and memory and processes are limited. There is no published image yet, so Compose builds it from this checkout. The first build takes about ten minutes, because it compiles the Matrix program, which the image includes. The state is in a volume, which `docker compose down` keeps and `docker compose down --volumes` deletes.
+[`compose.yaml`](compose.yaml) is an example that runs `lyre serve` locked down, beside [a sandbox](#the-sandbox). Lyre is a normal user there, without any capabilities, and can write only to the state volume and a small `/tmp`. The profiles are mounted read-only, no port is open, and memory and processes are limited. There is no published image yet, so Compose builds it from this checkout. The first build takes about ten minutes, because it compiles the Matrix program, which the image includes. The state is in a volume, which `docker compose down` keeps and `docker compose down --volumes` deletes.
 
 1. Put your profile in `profiles/`, next to `_shared`, and its name in `command` in `compose.yaml`.
 2. Write each key that the profile needs into a file of its own:
@@ -767,21 +731,91 @@ docker compose run --rm -T lyre restore --state /state /profiles/example < lyre.
 
 `docker compose logs` shows what Lyre reports. The other commands work in the container too, but only one Lyre can use the state volume at a time: run `docker compose stop` before `lyre login` or `lyre chat`. Only [`lyre backup`](#back-up), [`lyre learned`](#see-what-lyre-learned) and [`lyre mcp`](#sign-in-to-an-mcp-server) work beside a running Lyre.
 
-### The sandbox beside it
+## The sandbox
 
-The example also starts a second container, which runs [the model's Ruby](#let-the-model-run-ruby) away from everything that the code must not touch. A profile uses it with `"sandbox": { "address": "sandbox:4000" }` in its settings.
+The sandbox is where the model's Ruby runs. With it the model has the tool `ruby_eval`, to calculate and to work through data, and Lyre [takes files](#send-it-files) from you and [sends files back](#ask-it-for-a-file). It is a program of its own, in a container of its own, so that the code runs away from everything it must not touch.
 
-- It has Ruby and the sandbox's own program, and nothing of Lyre: no profile, no secret, no state and no shared folder.
-- It reaches neither the internet nor your network nor services on the Docker host, and can't look up names. Only Lyre is on a network with it.
-- It can write only to its workspaces and its `/tmp`. Both are in memory, limited in size, and empty after the container restarts.
-- Memory and processes are limited. Code that uses up all memory with several processes at once can end the container, which then starts again.
+### Set it up
 
-All conversations share this one container. Each has a workspace of its own, but code that wants to can look into the workspaces of your other conversations.
-
-The example needs:
+[`compose.yaml`](compose.yaml) has the sandbox as a second service, `sandbox`, which `docker compose up` starts with Lyre. It needs:
 
 - **Docker 28.0 or newer.** An older one doesn't know the option `gateway_mode_ipv4: isolated`, without which the sandbox reaches services on the Docker host.
-- **[gVisor](https://gvisor.dev/docs/user_guide/install/)**, set up in Docker as the runtime `runsc`. It puts a kernel of its own between the code and your machine's. Without it, remove the line `runtime: runsc`: the sandbox is then a normal container with all the limits above.
+- **[gVisor](https://gvisor.dev/docs/user_guide/install/)**, set up in Docker as the runtime `runsc`. It puts a kernel of its own between the code and your machine's. Without it, remove the line `runtime: runsc`. What is left is a hardened normal container: it has all the limits below, but the code talks to your machine's kernel.
+
+Then tell the profile where the sandbox is:
+
+```json
+{
+  "sandbox": { "address": "sandbox:4000" }
+}
+```
+
+`address` is its host and port. Without this setting the model has no `ruby_eval`, and Lyre takes no files. Lyre also starts while the sandbox is down: each call then tells the model so.
+
+Give each `lyre serve` or `lyre chat` a sandbox of its own. At its start, it deletes everything in the sandbox that its open chats don't need. The sandbox takes requests from anybody who can reach its port, so let nobody else onto its network.
+
+### Check that it works
+
+```sh
+docker compose up --detach sandbox
+docker compose logs sandbox
+docker compose exec sandbox uname -r
+```
+
+The log says `listening on port 4000`. With gVisor the last command prints a version that ends in `-gvisor`, and without it that of your machine's kernel.
+
+Then ask the model in a chat to work something out with Ruby. With `lyre serve`, the [line about that turn](#run-as-a-daemon) in `docker compose logs lyre` names `ruby_eval` under `tools`.
+
+### What the code can't reach
+
+- **Your secrets, what Lyre learned and your saved chats.** The container has Ruby and the sandbox's own program, and nothing of Lyre: no profile, no secret, no state and no shared folder. It gets only the code that the model writes and the files that you sent.
+- **The internet, your network and the Docker host.** Only Lyre is on a network with it, and it can't look up names.
+- **The rest of the container.** It can write only to its workspaces and its `/tmp`. Both are in memory, limited in size, and empty after the container restarts. Memory and processes are limited too.
+
+Lyre doesn't ask you before it runs code, because of these limits. `bin/image` checks the container on Linux, from a checkout: run `SANDBOX_RUNTIME=runsc bin/image` to check it with gVisor.
+
+### What it doesn't protect
+
+- **Your conversations from each other.** Each has a workspace of its own, but all of them share one Ruby process and one container. Code that wants to can read, change or delete the variables and files of your other conversations, the files that you sent there too.
+- **What the others have stored.** Code that crashes the Ruby process, or can't be stopped, costs every conversation its variables, but no files. The model is told when that happened. A full disk is full for all of them.
+- **The files, when memory runs out.** Code that uses up all memory with several processes at once can end the container. It then starts again, with every workspace empty.
+- **The model from what the code reads.** A file can hold text that is meant to steer the model, like a web page can. Put every tool that can do harm under [`tools.ask`](#have-lyre-ask-before-it-uses-a-tool).
+
+### How long variables and files last
+
+Each conversation has its own variables and files, which last from one call to the next.
+
+- The variables are gone after half an hour without a call in any conversation.
+- The files last until the sandbox restarts, except [those that you sent](#send-it-files), which Lyre puts back.
+- Every new chat starts in an empty workspace. Both variables and files end when [the chat starts afresh](#decide-when-a-chat-starts-afresh), except when it only got too long, because it then goes on without a pause. Lyre deletes them in the background, as soon as no answer is being written and the sandbox can be reached.
+- [Asking Lyre to forget](#what-lyre-remembers) something deletes the variables and files of every chat.
+
+A [backup](#back-up) has nothing of the sandbox, and not the files and photos that Lyre keeps for an open chat either.
+
+A call may take 30 seconds, and "stop" ends it. One runs at a time, so a call can wait for the one of another conversation. Jobs run Ruby with the variables and files of their chat. A quiet job and `lyre ask` have their own, which are deleted at the end.
+
+### Send it files
+
+With a sandbox, Lyre takes the files that you send in a chat app, such as a CSV, up to 20 MB each and ten attachments in one message. A file goes into the files of the conversation, in the folder `received/`, and the model gets its name and its size but not its content: it has to read the file with Ruby. So the content of a file reaches the model only as the result of a tool, and Lyre never learns from it as if you had said it. Without a sandbox, Lyre says that it can't take files and answers only your words.
+
+Letters and digits of the name stay, and other characters become `_`. A second file with the same name gets a number, such as `orders-2.csv`. Before each call, Lyre puts your files there that are missing. So they come back when the sandbox lost them or the code deleted them, and one that the code changed stays changed.
+
+Lyre keeps your files in the state folder while the episode is open. The name of a file stays in the saved chat, where asking Lyre to forget finds it like any other words.
+
+### Ask it for a file
+
+Ask for one in a chat app, such as "send me the cleaned table as a CSV". The model writes the file with Ruby and sends it with the tool `send_file`, up to 20 MB and with a line of text if it likes. It arrives encrypted, as an image when it is a PNG, JPEG, GIF or WebP. Lyre doesn't ask you first, because a file goes only to the room that you wrote in. `lyre chat`, `lyre ask` and quiet jobs can't send files.
+
+A file keeps its place among the messages. While the homeserver can't be reached, Lyre keeps it in the state folder and tries again, also after a restart, and deletes it once it has arrived. When you ask Lyre to forget something, every file that hasn't arrived yet is deleted, because Lyre can't look into all kinds of files. When your homeserver doesn't take files of that size, Lyre says so.
+
+### Run it without a container
+
+Start the sandbox from a checkout. The code can then do everything that your user can, so give it only to a model that you would trust with that, and set `address` to `127.0.0.1:4000`:
+
+```sh
+mkdir -p /tmp/sandbox/work /tmp/sandbox/tmp
+ruby sandbox/server.rb 127.0.0.1 4000 /tmp/sandbox/work /tmp/sandbox/tmp
+```
 
 ## Development
 
