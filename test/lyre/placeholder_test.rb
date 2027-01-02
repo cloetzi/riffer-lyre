@@ -9,7 +9,10 @@ describe Lyre::Placeholder do
     end
 
     it "puts a word for each attachment behind the caption" do
-      assert_equal("Look [photo] [voice message] [file]", Lyre::Placeholder.add("Look", %w[photo voice file]))
+      assert_equal(
+        "Look [photo] [voice message] [from a voice message] [file]",
+        Lyre::Placeholder.add("Look", %w[photo voice heard file])
+      )
     end
 
     it "is only that word when there is no caption" do

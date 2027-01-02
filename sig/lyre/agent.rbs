@@ -33,6 +33,8 @@ class Lyre::Agent
 
   def images?: () -> bool
 
+  def speech: () -> Lyre::Config::Speech?
+
   def channels: () -> Array[Lyre::Config::Channel]
 
   def episodes: () -> Lyre::Config::Episodes

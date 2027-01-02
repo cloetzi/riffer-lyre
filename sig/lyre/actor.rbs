@@ -55,6 +55,8 @@ class Lyre::Actor
 
   STOP: Regexp
   RETRY: Regexp
+  SPOKEN_YES: Regexp
+  ONLY_WRITTEN: String
   IDLE_SECONDS: Integer
   CLOSE_SECONDS: Integer
   CANCEL_SECONDS: Integer
@@ -120,6 +122,10 @@ class Lyre::Actor
   def wait_for_entry: () -> void
 
   def answer: (Message message) -> void
+
+  def asked?: (Message message) -> bool
+
+  def spoken_yes?: (Lyre::Prompt prompt) -> bool
 
   def answer_question: (Message message, again: bool) -> String?
 

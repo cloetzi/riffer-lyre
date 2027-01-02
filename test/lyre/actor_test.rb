@@ -8,6 +8,7 @@ require "support/mcp_test_server"
 require "support/owner_prompt"
 require "support/recorded_output"
 require "support/saved_episode"
+require "support/speech_endpoint"
 
 describe Lyre::Actor do
   let(:folder) { ConversationFolder.new }
@@ -25,13 +26,13 @@ describe Lyre::Actor do
     folder.remove
   end
 
-  def with_actor(folder: self.folder(), fetch: nil, **)
+  def with_actor(folder: self.folder(), fetch: nil, speech: nil, **)
     folder.open_agent do |agent|
       conversations = folder.conversations(agent.episodes, agent.fingerprint)
       conversation = folder.conversation(agent, episodes: conversations.episodes("room"))
       actor = Lyre::Actor.new(
         conversation,
-        attachments: folder.attachments("room", conversations, &fetch),
+        attachments: folder.attachments("room", conversations, speech:, &fetch),
         background:,
         log: lambda { |line|
           log << line
@@ -515,7 +516,7 @@ describe Lyre::Actor do
         output.rest
       }
 
-      assert_equal([[:notice, Lyre::Attachments::UNREAD], [:answer, "One."]], lines)
+      assert_equal([[:notice, Lyre::Attachments::NO_SPEECH], [:answer, "One."]], lines)
     end
 
     it "ends the wait for a photo on stop, and asks the model nothing" do
@@ -626,6 +627,152 @@ describe Lyre::Actor do
     end
   end
 
+  describe "#post with a voice message" do
+    let(:heard) { ["Call Ann."] }
+    let(:transcripts) { Queue.new }
+    let(:endpoint) do
+      heard.each { |text| transcripts << SpeechEndpoint.text(text) }
+      answers = transcripts
+      SpeechEndpoint.new(-> { answers.pop(timeout: RecordedOutput::WAIT_SECONDS) })
+    end
+
+    after do
+      transcripts.close
+      endpoint.stop
+    end
+
+    def voice(ref = "1")
+      audio = Attachments.photo("voice #{ref}", kind: "voice").with(media_type: "audio/ogg")
+      prompt("[voice message]", ref:, said: "", attachments: [audio])
+    end
+
+    def with_ears(&)
+      speech = Lyre::Config::Speech.new(url: endpoint.url, key: nil, model: "whisper", timeout: 30)
+      with_actor(speech:, &)
+    end
+
+    def post_in_turn(*prompts)
+      with_ears do |actor|
+        prompts.each do |sent|
+          actor.post(sent, output)
+          output.wait_until_finished
+        end
+      end
+
+      output.rest
+    end
+
+    def saved = folder.episodes.flatten.select { |message| message[:source] == "owner" }
+
+    it "says what it heard, answers it, and saves it as the owner's words without the audio" do
+      provider = ScriptedProvider.answer_with({content: "Done."})
+      lines = post_in_turn(voice)
+
+      assert_equal(
+        [
+          [[:notice, "Heard: \"Call Ann.\""], [:answer, "Done."]],
+          "[voice message] Call Ann.",
+          [["Call Ann.", ["heard"]]],
+          []
+        ],
+        [
+          lines,
+          provider.calls.last.fetch(:messages).last.fetch(:content),
+          saved.map { |message| [message.fetch(:said), message.fetch(:attachments).map { |sent| sent.fetch(:kind) }] },
+          Dir.children(File.join(folder.dir, "runtime/media"))
+        ]
+      )
+    end
+
+    it "hears two that wait in a row, in their order" do
+      heard << "And Bob."
+      answer_when_told_to_go_on("One.", "Two.", "Three.")
+      with_ears do |actor|
+        actor.post(prompt("First"), output)
+        wait_until_begun
+        [voice("1"), voice("2")].each { |sent| actor.post(sent, output) }
+        3.times { go_on << true }
+        3.times { output.wait_until_finished }
+      end
+
+      assert_equal(
+        ["First", "One.", "[voice message] Call Ann.", "[voice message] And Bob.", "Two."],
+        folder.said
+      )
+    end
+
+    it "hears one that joins a turn" do
+      answer_when_told_to_go_on("One.", "Two.")
+      with_ears do |actor|
+        actor.post(prompt("First"), output)
+        wait_until_begun
+        actor.post(prompt("Second"), output)
+        actor.post(voice, output)
+        2.times { go_on << true }
+        3.times { output.wait_until_finished }
+      end
+
+      assert_equal(
+        [["First", "One.", "Second", "[voice message] Call Ann.", "Two."], ["Heard: \"Call Ann.\""]],
+        [folder.said, output.rest.filter_map { |kind, line| line if kind == :notice }]
+      )
+    end
+
+    it "takes a spoken stop or retry for a normal message" do
+      heard.replace(["Stop.", "Retry."])
+      ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
+      post_in_turn(voice("1"), voice("2"))
+
+      assert_equal(["[voice message] Stop.", "One.", "[voice message] Retry.", "Two."], folder.said)
+    end
+
+    it "listens again on retry when there was no text" do
+      heard.unshift("")
+      ScriptedProvider.answer_with({content: "Done."})
+      failure, *lines = post_in_turn(voice, prompt("retry"))
+      reason = "I couldn't turn the voice message into text: nothing was heard"
+
+      assert_equal(
+        [
+          [:notice, "The answer failed: #{reason} (send \"retry\" to try again)"],
+          [[:notice, "Heard: \"Call Ann.\""], [:answer, "Done."]]
+        ],
+        [failure, lines]
+      )
+    end
+
+    it "does not listen again on retry when only the model failed" do
+      ScriptedProvider.follow(Riffer::Error.new("overloaded"), {content: "Done."})
+      post_in_turn(voice, prompt("retry"))
+
+      assert_equal([1, ["[voice message] Call Ann.", "Done."]], [endpoint.requests.size, folder.said])
+    end
+
+    it "listens on retry to one that a restart cut off before its text was there" do
+      ScriptedProvider.answer_with({content: "Done."})
+      with_ears do |actor|
+        actor.resume([voice], [output])
+        actor.post(prompt("retry"), output)
+        2.times { output.wait_until_finished }
+      end
+
+      assert_equal(["[voice message] Call Ann.", "Done."], folder.said)
+    end
+
+    it "ends the wait for the text on stop, and asks the model nothing" do
+      heard.clear
+      provider = ScriptedProvider.answer_with({content: "Done."})
+      lines = with_ears do |actor|
+        actor.post(voice, output)
+        sleep(0.01) until endpoint.requests.any?
+        actor.post(prompt("stop"), output)
+        output.take(1)
+      end
+
+      assert_equal([[[:notice, "Stopped."]], []], [lines, provider.calls])
+    end
+  end
+
   describe "#post with a skill to offer" do
     let(:question) { "I worked out how to do \"plan\": Plans\nKeep it for next time? Answer \"yes\" to keep it." }
     let(:kept) { "Kept. I'll use \"plan\" from our next conversation on." }
@@ -712,6 +859,26 @@ describe Lyre::Actor do
         ["Hello.", question, "Call.", "Yes what.", question],
         lines.map(&:last)
       )
+    end
+
+    {"Yes, keep it." => [Lyre::Actor::ONLY_WRITTEN], "What now?" => []}.each do |words, told|
+      it "takes a spoken #{words.inspect} for a no" do
+        endpoint = SpeechEndpoint.new(SpeechEndpoint.text(words))
+        speech = Lyre::Config::Speech.new(url: endpoint.url, key: nil, model: "whisper", timeout: 30)
+        ScriptedProvider.answer_with({content: "Hello."}, {content: "One."})
+        voice = Attachments.photo(kind: "voice").with(media_type: "audio/ogg")
+        lines = with_actor(speech:) do |actor|
+          actor.post(prompt("Hi"), output)
+          output.wait_until_finished
+          actor.post(prompt("[voice message]", said: "", attachments: [voice]), output)
+          output.wait_until_finished
+          output.rest.map(&:last)
+        end
+
+        assert_equal([["Hello.", question, "Heard: \"#{words}\"", *told, "One."], 0], [lines, skill])
+      ensure
+        endpoint.stop
+      end
     end
 
     ["What now?", "stop", "retry"].each do |words|

@@ -1,0 +1,15 @@
+module Lyre::Hearing
+  class Failed < StandardError
+  end
+
+  STOP_CHECK_SECONDS: Float
+
+  def self.call: (
+    Lyre::Config::Speech speech,
+    String audio,
+    media_type: String,
+    stopped: ^() -> bool
+  ) -> String
+
+  def self.text_of: (Lyre::Transcription::Heard | Lyre::Transcription::Unheard result) -> String
+end

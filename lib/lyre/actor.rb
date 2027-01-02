@@ -12,6 +12,8 @@ class Lyre::Actor
   IDLE_SECONDS = 30 * 60
   CLOSE_SECONDS = 5
   CANCEL_SECONDS = 5
+  SPOKEN_YES = /\A[^[:alnum:]]*yes\b/i
+  ONLY_WRITTEN = "I only count a written \"yes\", so I took that as a no. Ask me again if you want it."
   INTERRUPTED = "I was interrupted before this answer was finished, and tools may have done part of the work. " \
     "Send \"retry\" to run it again."
 
@@ -186,12 +188,14 @@ class Lyre::Actor
     settled = nil
     error = failure_of {
       stopped = -> { @stopped }
+      asked = asked?(message)
       output.during_turn(prompts) do
         settled = answer_question(message, again: !failed.nil?)
         if settled
           write_last(settled, output)
         else
           prompts = prompts.map { |prompt| fetch_attachments(prompt, output) }
+          tell_lines([ONLY_WRITTEN], output) if asked && prompts.any? { |prompt| spoken_yes?(prompt) }
           @background.settle(@conversation.id, stopped:)
           stop_reason = @conversation.turn(prompts, output, again: !failed.nil?, stopped:, joining:)
         end
@@ -208,6 +212,15 @@ class Lyre::Actor
     make_offer(output) if stop_reason == :completed && joinable
     failure_of { @attachments.release }
     outputs.each { |finished| finish_output(finished) } unless @cut
+  end
+
+  def asked?(message)
+    asked = message.question
+    !asked.nil? && asked.equal?(@conversation.question.current)
+  end
+
+  def spoken_yes?(prompt)
+    prompt.attachments.any? { |attachment| attachment.kind == "heard" } && prompt.said.to_s.match?(SPOKEN_YES)
   end
 
   def answer_question(message, again:)
