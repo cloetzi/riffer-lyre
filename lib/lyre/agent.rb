@@ -60,6 +60,8 @@ class Lyre::Agent
 
   def speech = @config.speech
 
+  def sandbox = @config.sandbox
+
   def channels = @config.channels
 
   def episodes = @config.episodes

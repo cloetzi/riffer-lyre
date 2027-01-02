@@ -7,12 +7,16 @@ module Lyre::Placeholder
     "heard" => "[from a voice message]",
     "file" => "[file]"
   }.freeze
+  NAMED = "[file %s]"
 
-  def self.add(text, kinds)
-    [text, *kinds.map { |kind| TEXTS.fetch(kind) }].reject { |part| part.strip.empty? }.join(" ")
-  end
+  def self.add(text, attachments) = add_saved(text, {attachments: attachments.map(&:to_h)})
 
   def self.add_saved(text, message)
-    add(text, message.fetch(:attachments, []).map { |attachment| attachment.fetch(:kind) })
+    words = message.fetch(:attachments, []).map do |attachment|
+      filename = attachment[:filename]
+      filename ? format(NAMED, filename) : TEXTS.fetch(attachment.fetch(:kind))
+    end
+
+    [text, *words].reject { |part| part.strip.empty? }.join(" ")
   end
 end

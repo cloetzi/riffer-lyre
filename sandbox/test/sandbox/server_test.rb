@@ -52,19 +52,20 @@ describe Sandbox::Server do
     end
 
     it "answers each request of the protocol" do
-      run, put, get, reset, reset_all = requests
+      run, put, get, reset, reset_all, run_with_files = requests
       found = [
         sandbox.ask(run),
         sandbox.ask(put, "a,b\n1\n"),
         sandbox.ask(get),
         sandbox.ask(reset),
         sandbox.ask(get),
-        sandbox.ask(reset_all)
+        sandbox.ask(reset_all),
+        sandbox.ask(run_with_files)
       ]
-      started, finished, stored, file, done, refused = answers.map { |answer| "#{JSON.generate(answer)}\n" }
+      started, finished, stored, file, done, refused, no_folder = answers.map { |answer| "#{JSON.generate(answer)}\n" }
 
       assert_equal(
-        [[started, finished], [stored], [file, "a,b\n", "1\n"], [done], [refused], [done]],
+        [[started, finished], [stored], [file, "a,b\n", "1\n"], [done], [refused], [done], [no_folder]],
         found
       )
     end

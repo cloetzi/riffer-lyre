@@ -56,6 +56,7 @@ pub struct Attachment {
     pub kind: Kind,
     pub media_type: String,
     pub size: u64,
+    pub filename: Option<String>,
     pub reference: String,
 }
 

@@ -154,6 +154,7 @@ class Lyre::State::Journal::Incoming
         kind: attachment.fetch(:kind),
         media_type: attachment.fetch(:media_type),
         size: attachment.fetch(:size),
+        filename: attachment[:filename],
         reference: attachment.fetch(:reference),
         sha256: attachment.fetch(:sha256)
       )

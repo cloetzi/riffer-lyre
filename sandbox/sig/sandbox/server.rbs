@@ -19,7 +19,7 @@ class Sandbox::Server
 
   def answer: (TCPSocket connection, Hash[String, untyped] request) -> void
 
-  def run: (TCPSocket connection, String workspace, String code) -> void
+  def run: (TCPSocket connection, String workspace, String code, needs_folder: bool) -> void
 
   def put: (TCPSocket connection, String workspace, String path, untyped size) -> void
 

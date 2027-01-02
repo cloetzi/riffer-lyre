@@ -39,6 +39,13 @@ describe Sandbox::Workspaces do
       assert_equal("refused", run_code("a", "1").fetch("event"))
     end
 
+    it "runs nothing without the folder that the caller needs" do
+      started = false
+      answer = workspaces.run("a", "1", connection.first, needs_folder: true) { started = true }
+
+      assert_equal([{"event" => "no_folder"}, false, []], [answer, started, Dir.children(root)])
+    end
+
     it "waits for its turn, and says when that has come" do
       events = Queue.new
       first = Thread.new { workspaces.run("a", "sleep 0.3", connection.first) { events << :first } }

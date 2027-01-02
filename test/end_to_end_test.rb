@@ -556,6 +556,54 @@ describe "lyre serve, end to end" do
     end
   end
 
+  describe "with a file from the chat" do
+    let(:sandbox) { RunningSandbox.new }
+    let(:load) {
+      <<~RUBY
+        require "csv"
+        hikes = CSV.read("received/my_hikes.csv", headers: true, converters: :integer)
+        hikes.sum { |hike| hike["km"] }
+      RUBY
+    }
+
+    after { sandbox.close }
+
+    it "has the file in the workspace, and again after both restarted" do
+      model_answers(
+        ChatEndpoint.tool_call("ruby_eval", {code: load}),
+        ChatEndpoint.text("19 km in all."),
+        ChatEndpoint.tool_call("ruby_eval", {code: load}),
+        ChatEndpoint.text("Still 19 km.")
+      )
+      write_settings("sandbox" => {"address" => "127.0.0.1:#{sandbox.port}"})
+      answers = []
+      lyre.serve(profile.path) do
+        homeserver.say("How far?", room:, sender: owner, attachments: [FakeHomeserver::TABLE])
+        answers += homeserver.take(1)
+      end
+
+      sandbox.ask({"request" => "reset_all"})
+      lyre.serve(profile.path) { answers += ask("And now?") }
+
+      assert_equal(
+        [
+          ["19 km in all.", "Still 19 km."],
+          "How far? [file my_hikes.csv]\n[It is in the workspace as \"received/my_hikes.csv\", 30 bytes.]",
+          ["=> 19", "=> 19"],
+          ["table"],
+          []
+        ],
+        [
+          answers.map(&:last),
+          said(bodies.last).first,
+          said(bodies.last).compact.grep(/=>/).map { |result| result.lines.last },
+          homeserver.fetched,
+          lyre.output.scan(/hikes|seymour/i)
+        ]
+      )
+    end
+  end
+
   it "asks before it calls a tool that a server adds and an ask rule covers" do
     model_answers(
       ChatEndpoint.text("Hello."),

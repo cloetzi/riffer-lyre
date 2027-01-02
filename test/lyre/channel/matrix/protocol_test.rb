@@ -103,9 +103,30 @@ describe "the Matrix protocol" do
       sent_at: Time.at(1.5),
       reply_to: "$0",
       attachments: [
-        Lyre::Attachment.new(kind: "photo", media_type: "image/jpeg", size: 3, reference: "file of $1", sha256: nil),
-        Lyre::Attachment.new(kind: "voice", media_type: "audio/ogg", size: 4, reference: "file of $2", sha256: nil),
-        Lyre::Attachment.new(kind: "file", media_type: "application/pdf", size: 5, reference: "file of $3", sha256: nil)
+        Lyre::Attachment.new(
+          kind: "photo",
+          media_type: "image/jpeg",
+          size: 3,
+          filename: nil,
+          reference: "file of $1",
+          sha256: nil
+        ),
+        Lyre::Attachment.new(
+          kind: "voice",
+          media_type: "audio/ogg",
+          size: 4,
+          filename: nil,
+          reference: "file of $2",
+          sha256: nil
+        ),
+        Lyre::Attachment.new(
+          kind: "file",
+          media_type: "application/pdf",
+          size: 5,
+          filename: "letter.pdf",
+          reference: "file of $3",
+          sha256: nil
+        )
       ]
     )
 

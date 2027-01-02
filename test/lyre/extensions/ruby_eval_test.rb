@@ -15,7 +15,7 @@ describe Lyre::Extensions::RubyEval do
 
   def tool_of(workspace)
     client = Lyre::Sandbox.new("127.0.0.1:#{sandbox.port}")
-    Lyre::Extensions::RubyEval.call(client, workspace).trial({}).tools.fetch("ruby_eval")
+    Lyre::Extensions::RubyEval.call(client, workspace, []).trial({}).tools.fetch("ruby_eval")
   end
 
   def run_code(code, tool: self.tool()) = tool.new.call_with_validation(context:, code:)

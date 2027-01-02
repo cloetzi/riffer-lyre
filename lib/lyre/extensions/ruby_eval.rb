@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "digest"
-
 module Lyre::Extensions::RubyEval
   TOOL_NAME = "ruby_eval"
   DESCRIPTION = "Runs Ruby 4.1 code and gives what it printed and the value of its last expression. " \
@@ -15,29 +13,26 @@ module Lyre::Extensions::RubyEval
   NOTHING_PRINTED = "[It printed nothing.]"
   LOST = "[This ended the Ruby process, so all variables and methods are gone. The files are still there.]"
   NO_VALUES = "[It started without variables and methods of earlier calls. The files are still there.]"
-  NO_FILES = "[It started in an empty workspace, without variables, methods and files of earlier calls.]"
+  NO_FILES = "[It started in a new workspace, without variables, methods and files of earlier calls. " \
+    "Only what the owner sent in this conversation is there.]"
 
   def self.load(_profile, settings)
     address = settings.dig("sandbox", "address")
     loaded = Lyre::Extensions::Loaded.new({}) do |_mcp, episode|
       chat = episode&.chat
-      call(Lyre::Sandbox.new(address), workspace(chat.conversation)) if address && chat
+      call(Lyre::Sandbox.new(address), Lyre::Sandbox.workspace(chat.conversation), chat.files) if address && chat
     end
 
     [loaded, []]
   end
 
-  def self.call(sandbox, workspace)
+  def self.call(sandbox, workspace, files)
     Riffer::Rig.extension("ruby_eval") do |rig|
-      rig.tool(tool(sandbox, workspace))
+      rig.tool(tool(sandbox, workspace, files))
     end
   end
 
-  def self.workspace(conversation) = Digest::SHA256.hexdigest(conversation)
-
-  private_class_method :workspace
-
-  def self.tool(sandbox, workspace)
+  def self.tool(sandbox, workspace, files)
     tool = Class.new(Riffer::Tool)
     tool.identifier(TOOL_NAME)
     tool.description(DESCRIPTION)
@@ -54,7 +49,7 @@ module Lyre::Extensions::RubyEval
       cancel_flag = context[:cancel_flag]
       next Riffer::Tools::Response.error(CANCELLED, type: :cancelled) if cancel_flag.set?
 
-      Lyre::Extensions::RubyEval.response(sandbox.run(workspace, code) { cancel_flag.set? })
+      Lyre::Extensions::RubyEval.response(sandbox.run(workspace, code, files) { cancel_flag.set? })
     end
 
     tool

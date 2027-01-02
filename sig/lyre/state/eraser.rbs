@@ -53,7 +53,7 @@ class Lyre::State::Eraser
 
   def noted?: (Lyre::State::Redaction redaction, String file, String text) -> bool
 
-  def words_of: (line message) -> String
+  def words_of: (line message) -> Array[String]
 
   def changed_at: (Lyre::State::Redaction redaction) -> Array[String]
 

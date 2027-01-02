@@ -2,11 +2,11 @@
 
 class Lyre::Attachments
   Fetched = Data.define(:prompt, :lines)
-  Taken = Data.define(:attachment, :line, :heard)
+  Taken = Data.define(:attachment, :line, :heard, :place)
 
   MAX_BYTES = 20 * 1024 * 1024
   MOST = 10
-  UNREAD = "I can't read files yet."
+  NO_SANDBOX = "I can't take files, because no sandbox is set up."
   NO_IMAGES = "My model can't look at photos, so it gets only your words."
   NO_SPEECH = "Voice messages are not set up, so I can't listen to yours."
   OTHER_TYPE = "I can only look at photos that are JPEG, PNG, GIF or WebP."
@@ -14,12 +14,19 @@ class Lyre::Attachments
   TOO_LARGE = "An attachment is larger than 20 MB, so I didn't take it."
   GONE = "An attachment can't be downloaded any more. Please send it again."
   HEARD = "Heard: \"%s\""
+  STORED = "[It is in the workspace as \"%s\", %d bytes.]"
+  NOT_STORED = "I couldn't put your file into the sandbox. %s"
 
-  def initialize(conversation, conversations, images:, speech:, &fetch)
+  class NotStored < StandardError
+  end
+
+  def initialize(conversation, conversations, images:, speech:, files:, sandbox:, &fetch)
     @conversation = conversation
     @conversations = conversations
     @images = images
     @speech = speech
+    @files = files
+    @sandbox = sandbox
     @fetch = fetch
   end
 
@@ -28,8 +35,9 @@ class Lyre::Attachments
     return Fetched.new(prompt:, lines: []) if sent.empty?
 
     taken = sent.first(MOST).map { |attachment| take(attachment, stopped) }
+    words = with_heard(prompt, taken.filter_map(&:heard))
     Fetched.new(
-      prompt: with_heard(prompt, taken.filter_map(&:heard)).with(attachments: taken.map(&:attachment)),
+      prompt: with_places(words, taken.filter_map(&:place)).with(attachments: taken.map(&:attachment)),
       lines: [(TOO_MANY if sent.size > MOST), *taken.map(&:line)].compact.uniq
     )
   end
@@ -45,6 +53,10 @@ class Lyre::Attachments
     prompt.with(text: [prompt.text, *heard].join(" "), said:)
   end
 
+  def with_places(prompt, places)
+    prompt.with(text: [prompt.text, *places.reject { |place| prompt.text.include?(place) }].join("\n"))
+  end
+
   def take(attachment, stopped)
     case attachment.kind
     when "photo"
@@ -53,16 +65,17 @@ class Lyre::Attachments
       speech = @speech
       speech ? hear(attachment, speech, stopped) : refused(attachment, NO_SPEECH)
     when "heard"
-      Taken.new(attachment:, line: nil, heard: nil)
+      taken(attachment)
     else
-      refused(attachment, UNREAD)
+      sandbox = @sandbox
+      sandbox ? take_file(attachment, sandbox, stopped) : refused(attachment, NO_SANDBOX)
     end
   end
 
   def take_photo(attachment, stopped)
     media = @conversations.media
     kept = attachment.sha256
-    return Taken.new(attachment:, line: nil, heard: nil) if kept && media.hold(@conversation, kept)
+    return taken(attachment) if kept && media.hold(@conversation, kept)
 
     bytes, refusal = download(attachment, stopped)
     return refused(attachment, refusal) unless bytes
@@ -71,7 +84,26 @@ class Lyre::Attachments
     return refused(attachment, OTHER_TYPE) unless media_type
 
     sha256 = media.keep(@conversation, bytes)
-    Taken.new(attachment: attachment.with(media_type:, sha256:), line: nil, heard: nil)
+    taken(attachment.with(media_type:, sha256:))
+  end
+
+  def take_file(attachment, sandbox, stopped)
+    bytes, refusal = held(attachment) || download(attachment, stopped)
+    return refused(attachment, refusal) unless bytes
+
+    sha256 = @conversations.media.keep(@conversation, bytes)
+    filename = @files.name(attachment.filename || Lyre::FileName::UNNAMED, sha256)
+    path = Lyre::SentFiles.path(filename)
+    problem = sandbox.store(Lyre::Sandbox.workspace(@conversation), path, bytes, @files, &stopped)
+    raise NotStored, format(NOT_STORED, problem) if problem
+
+    taken(attachment.with(filename:, sha256:), place: format(STORED, path, bytes.bytesize))
+  end
+
+  def held(attachment)
+    kept = attachment.sha256
+    bytes = @conversations.media.read(kept) if kept
+    [bytes, nil] if bytes
   end
 
   def hear(attachment, speech, stopped)
@@ -79,7 +111,7 @@ class Lyre::Attachments
     return refused(attachment, refusal) unless audio
 
     heard = Lyre::Hearing.call(speech, audio, media_type: attachment.media_type, stopped:)
-    Taken.new(attachment: attachment.with(kind: "heard"), line: format(HEARD, heard), heard:)
+    Taken.new(attachment: attachment.with(kind: "heard"), line: format(HEARD, heard), heard:, place: nil)
   end
 
   def download(attachment, stopped)
@@ -93,7 +125,9 @@ class Lyre::Attachments
     [nil, GONE]
   end
 
+  def taken(attachment, line: nil, place: nil) = Taken.new(attachment:, line:, heard: nil, place:)
+
   def refused(attachment, line)
-    Taken.new(attachment: attachment.with(sha256: nil), line:, heard: nil)
+    taken(attachment.with(sha256: nil), line:)
   end
 end

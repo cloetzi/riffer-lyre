@@ -1,7 +1,8 @@
 module Lyre::Placeholder
   TEXTS: Hash[String, String]
+  NAMED: String
 
-  def self.add: (String text, Array[String] kinds) -> String
+  def self.add: (String text, Array[Lyre::Attachment] attachments) -> String
 
   def self.add_saved: (String text, Hash[Symbol, untyped] message) -> String
 end

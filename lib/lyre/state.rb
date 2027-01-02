@@ -38,6 +38,7 @@ class Lyre::State
     },
     only_new_entries,
     {"runtime/journals/*.jsonl" => -> (lines) { Lyre::State::NoAttachments.add(lines) }},
+    only_new_entries,
     only_new_entries
   ].freeze
 

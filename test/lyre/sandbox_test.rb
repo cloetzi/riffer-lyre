@@ -12,7 +12,7 @@ describe Lyre::Sandbox do
 
   def client_of(port, **) = Lyre::Sandbox.new("127.0.0.1:#{port}", **)
 
-  def run_code(client, code = "1 + 1") = client.run("room-1", code) { false }
+  def run_code(client, code = "1 + 1", files: []) = client.run("room-1", code, files) { false }
 
   def failed(reason) = Lyre::Sandbox::Failed.new(reason:)
 
@@ -27,6 +27,14 @@ describe Lyre::Sandbox do
 
     result = yield
     [result, server.value]
+  end
+
+  def serve_one(answer)
+    connection = listener.accept
+    request = JSON.parse(connection.gets)
+    connection.puts(JSON.generate(answer))
+    connection.close
+    request.fetch("request")
   end
 
   def result_of(*lines) = answering({"event" => "started"}, *lines) { run_code(client) }.first
@@ -55,7 +63,7 @@ describe Lyre::Sandbox do
     it "says that the sandbox has no such name" do
       assert_equal(
         failed(Lyre::Sandbox::UNREACHABLE),
-        Lyre::Sandbox.new("no-sandbox.invalid:4000").run("a", "1") { false }
+        Lyre::Sandbox.new("no-sandbox.invalid:4000").run("a", "1", []) { false }
       )
     end
 
@@ -84,7 +92,7 @@ describe Lyre::Sandbox do
         end
 
         asked = 0
-        [client.run("a", "1") { (asked += 1) > 3 }, server.value]
+        [client.run("a", "1", []) { (asked += 1) > 3 }, server.value]
       end
 
       assert_equal([[nil, ""], [nil, ""]], hung_up)
@@ -131,11 +139,66 @@ describe Lyre::Sandbox do
       )
     end
 
+    it "says why the code didn't run when the owner's files can't be put, or after they were" do
+      refused = {"event" => "refused", "reason" => "Full."}
+      found = [[refused, {"event" => "reset"}], [{"event" => "stored", "new_folder" => true}, refused]].map do |answers|
+        server = Thread.new { [{"event" => "no_folder"}, *answers].map { |answer| serve_one(answer) } }
+        [run_code(client, files: {"a" => "1"}), server.value]
+      end
+
+      assert_equal(
+        [
+          [failed(format(Lyre::Sandbox::NO_OWN_FILES, "Full.")), %w[run put reset]],
+          [failed("The sandbox refused to run the code: Full."), %w[run put run]]
+        ],
+        found
+      )
+    end
+
+    it "puts the owner's files in again after the sandbox lost them" do
+      sandbox = RunningSandbox.new
+      client = client_of(sandbox.port)
+      files = {"received/a.csv" => "one", "received/b.csv" => "two"}
+      results = Array.new(2) { run_code(client, "Dir['received/*'].sort.map { File.read(it) }", files:) }
+
+      assert_equal(
+        [["[\"one\", \"two\"]", true], ["[\"one\", \"two\"]", false]],
+        results.map { |result| [result.value, result.new_folder] }
+      )
+    ensure
+      sandbox.close
+    end
+
     it "takes the longest answer that the sandbox gives" do
       sandbox = RunningSandbox.new
       result = run_code(client_of(sandbox.port), "puts \"\\0\" * 20_000; \"\\0\" * 20_000")
 
       assert_equal([true, true], [result.output, result.value].map { |text| text.end_with?(" bytes.]") })
+    ensure
+      sandbox.close
+    end
+  end
+
+  describe "#store" do
+    def store(client, path, bytes, files: {}) = client.store("room-1", path, bytes, files) { false }
+
+    it "says why the file is not in the workspace" do
+      answers = [{"event" => "refused", "reason" => "Full."}, {"event" => "refused"}, {"event" => "file"}, "[]\n"]
+      problems = answers.map { |line| answering(line) { store(client, "a", "1") }.first }
+
+      assert_equal(["Full.", *([Lyre::Sandbox::NOT_REACHED] * 3)], problems)
+    end
+
+    it "puts the other files in too when the sandbox lost them" do
+      sandbox = RunningSandbox.new
+      client = client_of(sandbox.port)
+      problem = store(client, "b", "2", files: {"a" => "1"})
+      problems = [problem, store(client, "c", "3", files: {"d" => "4"})]
+
+      assert_equal(
+        [[nil, nil], %w[a b c]],
+        [problems, Dir.children(File.join(sandbox.workspaces, "room-1")).sort]
+      )
     ensure
       sandbox.close
     end

@@ -63,10 +63,15 @@ module Lyre::State::Transcript
     entries.flat_map { |entry| entry.is_a?(Riffer::Rig::Stores::MessageEntry) ? [entry] : [] }
   end
 
+  def attachments_in(entries) = messages_in(entries).flat_map { |entry| entry.message.fetch(:attachments, []) }
+
   def photos_in(entries)
-    messages_in(entries)
-      .flat_map { |entry| entry.message.fetch(:attachments, []) }
-      .filter_map { |attachment| attachment.fetch(:sha256) }
+    attachments_in(entries).filter_map { |saved| saved.fetch(:sha256) if saved.fetch(:kind) == "photo" }
+  end
+
+  def files_in(entries)
+    named = attachments_in(entries).select { |saved| saved.key?(:filename) }
+    named.to_h { |saved| [saved.fetch(:filename), saved.fetch(:sha256)] }
   end
 
   private
@@ -102,6 +107,11 @@ module Lyre::State::Transcript
     origin = prompt.to_h.slice(:source, :ref, :said).compact
     return origin if prompt.attachments.empty?
 
-    {**origin, attachments: prompt.attachments.map { |sent| sent.to_h.slice(:kind, :media_type, :sha256) }}
+    {**origin, attachments: prompt.attachments.map { |sent| saved_attachment(sent) }}
+  end
+
+  def saved_attachment(sent)
+    saved = sent.to_h
+    saved.slice(:kind, :media_type, :sha256).merge(saved.slice(:filename).compact)
   end
 end

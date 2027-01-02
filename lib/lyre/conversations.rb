@@ -31,19 +31,30 @@ class Lyre::Conversations
 
   def start(id, background:, on_turn:, broken:, close_seconds:, &fetch)
     images = @agent.images?
+    episodes = @saved.episodes(id)
+    files = Lyre::SentFiles.new(episodes, @saved.media)
     conversation = Lyre::Conversation.new(
       agent: @agent,
-      episodes: @saved.episodes(id),
+      episodes:,
       learned:,
       forgetting: Lyre::Forgetting.new(@eraser, @saved),
       news: @saved.news(id),
       offers: @saved.offers(id),
       approvals: @approvals,
       photos: Lyre::Photos.new(@saved.media, shown: images),
+      files:,
       clock: @clock,
       on_turn:
     )
-    attachments = Lyre::Attachments.new(id, @saved, images:, speech: @agent.speech, &fetch)
+    attachments = Lyre::Attachments.new(
+      id,
+      @saved,
+      images:,
+      speech: @agent.speech,
+      files:,
+      sandbox: @agent.sandbox,
+      &fetch
+    )
     Lyre::Actor.new(conversation, attachments:, background:, log: @log, broken:, close_seconds:)
   end
 end

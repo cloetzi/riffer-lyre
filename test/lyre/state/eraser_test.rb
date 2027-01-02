@@ -48,6 +48,12 @@ describe Lyre::State::Eraser do
       assert_equal(1, found.messages)
     end
 
+    it "counts a message whose file has the words in its name" do
+      chat(session, line("Look", attachments: [{kind: "file", filename: "my_sister_Ann.csv"}]))
+
+      assert_equal(1, eraser.find(["sister_Ann"]).messages)
+    end
+
     it "counts a message once that a copy of before a migration has too" do
       chat(session, line(words, ref: "$1"))
       chat("before-3/#{session}", line(words))
@@ -89,6 +95,17 @@ describe Lyre::State::Eraser do
       assert_equal(
         [line("[deleted]", ref: "$1"), {type: "closing", reason: "quiet", recorded_at: noon}],
         forgetful.read(session).drop(1)
+      )
+    end
+
+    it "deletes the name of a file" do
+      file = {kind: "file", media_type: "text/csv", sha256: "abc", filename: "#{words}.csv"}
+      chat(session, line("Look", attachments: [file]))
+      eraser.erase(found)
+
+      assert_equal(
+        [{**file, filename: "[deleted]"}],
+        forgetful.read(session).fetch(1).fetch(:message).fetch(:attachments)
       )
     end
 

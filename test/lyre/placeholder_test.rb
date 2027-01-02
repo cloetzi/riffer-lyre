@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/attachments"
 
 describe Lyre::Placeholder do
   describe ".add" do
@@ -11,12 +12,16 @@ describe Lyre::Placeholder do
     it "puts a word for each attachment behind the caption" do
       assert_equal(
         "Look [photo] [voice message] [from a voice message] [file]",
-        Lyre::Placeholder.add("Look", %w[photo voice heard file])
+        Lyre::Placeholder.add("Look", %w[photo voice heard file].map { |kind| Attachments.photo(kind:) })
       )
     end
 
+    it "names a file" do
+      assert_equal("[file orders.csv]", Lyre::Placeholder.add("", [Attachments.file]))
+    end
+
     it "is only that word when there is no caption" do
-      assert_equal("[photo]", Lyre::Placeholder.add("", %w[photo]))
+      assert_equal("[photo]", Lyre::Placeholder.add("", [Attachments.photo]))
     end
   end
 

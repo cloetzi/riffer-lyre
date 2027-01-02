@@ -7,7 +7,7 @@
 {"event":"verification_failed","user":"@owner:example.org","problem":"cancelled"}
 {"event":"done"}
 {"event":"ready"}
-{"event":"message","room":"!home:example.org","sender":"@owner:example.org","id":"$1","sent_at_ms":1500,"text":"Hi","reply_to":"$0","attachments":[{"kind":"photo","media_type":"image/jpeg","size":3,"reference":"file of $1"},{"kind":"voice","media_type":"audio/ogg","size":4,"reference":"file of $2"},{"kind":"file","media_type":"application/pdf","size":5,"reference":"file of $3"}]}
+{"event":"message","room":"!home:example.org","sender":"@owner:example.org","id":"$1","sent_at_ms":1500,"text":"Hi","reply_to":"$0","attachments":[{"kind":"photo","media_type":"image/jpeg","size":3,"filename":null,"reference":"file of $1"},{"kind":"voice","media_type":"audio/ogg","size":4,"filename":null,"reference":"file of $2"},{"kind":"file","media_type":"application/pdf","size":5,"filename":"letter.pdf","reference":"file of $3"}]}
 {"event":"position","position":"s2"}
 {"event":"sent","request":1,"id":"$2"}
 {"event":"not_sent","request":2,"problem":"no such room","room_gone":true}

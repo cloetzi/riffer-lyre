@@ -1,0 +1,17 @@
+class Lyre::SentFiles
+  FOLDER: String
+
+  @episodes: Lyre::State::Episodes
+  @media: Lyre::State::Media
+  @named: Hash[String, String]
+
+  def self.path: (String name) -> String
+
+  def initialize: (Lyre::State::Episodes episodes, Lyre::State::Media media) -> void
+
+  def name: (String filename, String sha256) -> String
+
+  def any?: () -> bool
+
+  def each: () { (String path, String bytes) -> void } -> void
+end

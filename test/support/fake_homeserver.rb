@@ -6,7 +6,9 @@ require "socket"
 
 class FakeHomeserver
   WAIT_SECONDS = 20
-  VOICE = {kind: "voice", media_type: "audio/ogg", size: 4, reference: "voice"}.freeze
+  VOICE = {kind: "voice", media_type: "audio/ogg", size: 4, filename: nil, reference: "voice"}.freeze
+  TABLE = {kind: "file", media_type: "text/csv", size: 30, filename: "my hikes.csv", reference: "table"}.freeze
+  CONTENTS = {"voice" => "OggS", "table" => "peak,km\nSeymour,9\nStrachan,10\n"}.freeze
 
   attr_reader :fetched
 
@@ -94,9 +96,10 @@ class FakeHomeserver
 
   def hand_over_file(command)
     request = command.fetch("request")
-    @fetched << command.fetch("reference")
+    reference = command.fetch("reference")
+    @fetched << reference
     file = File.join(@folder, "attachment-#{request}")
-    File.write(file, "OggS")
+    File.write(file, CONTENTS.fetch(reference))
     @mutex.synchronize { write(event: "fetched", request:, file:) }
   end
 

@@ -67,10 +67,16 @@ describe Lyre::State::Transcript do
     end
 
     it "names the file, the kind and the type of an attachment, but not where it came from" do
-      prompt = OwnerPrompt.build("Hi", attachments: [Attachments.photo(sha256: "abc")])
+      prompt = OwnerPrompt.build("Hi", attachments: [Attachments.photo(sha256: "abc"), Attachments.file("a.csv")])
       saved = Lyre::State::Transcript.with_origin(Riffer::Messages::User.new("Hi"), prompt)
 
-      assert_equal([{kind: "photo", media_type: "image/jpeg", sha256: "abc"}], saved.fetch(:attachments))
+      assert_equal(
+        [
+          {kind: "photo", media_type: "image/jpeg", sha256: "abc"},
+          {kind: "file", media_type: "text/csv", sha256: nil, filename: "a.csv"}
+        ],
+        saved.fetch(:attachments)
+      )
     end
 
     it "gives what a job asked to the job" do
@@ -174,6 +180,14 @@ describe Lyre::State::Transcript do
       line = Lyre::State::Line.new(text: "Stopped.", recorded_at:)
 
       assert_equal([message], Lyre::State::Transcript.messages_in([line, message]))
+    end
+  end
+
+  describe ".photos_in" do
+    it "gives no other attachments" do
+      sent = %w[photo file].map { |kind| {kind:, sha256: kind} }
+
+      assert_equal(["photo"], Lyre::State::Transcript.photos_in([entry({content: "Look", attachments: sent})]))
     end
   end
 end

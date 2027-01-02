@@ -111,6 +111,11 @@ class Lyre::Config
     )
   end
 
+  def sandbox
+    address = @written.settings.dig("sandbox", "address")
+    Lyre::Sandbox.new(address) if address && extensions.key?("ruby_eval")
+  end
+
   def timezone = @written.settings["timezone"]
 
   def max_steps = @written.settings.fetch("max_steps", DEFAULT_MAX_STEPS)
