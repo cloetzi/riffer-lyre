@@ -777,7 +777,7 @@ Lyre doesn't ask you before it runs code, because of these limits. `bin/image` c
 ### What it doesn't protect
 
 - **Your conversations from each other.** Each has a workspace of its own, but all of them share one Ruby process and one container. Code that wants to can read, change or delete the variables and files of your other conversations, the files that you sent there too.
-- **What the others have stored.** Code that crashes the Ruby process, or can't be stopped, costs every conversation its variables, but no files. The model is told when that happened. A full disk is full for all of them.
+- **One conversation from the mistakes of another.** Code that crashes the Ruby process, or can't be stopped, costs every conversation its variables, but no files. The model is told when that happened. A full disk is full for all of them.
 - **The files, when memory runs out.** Code that uses up all memory with several processes at once can end the container. It then starts again, with every workspace empty.
 - **The model from what the code reads.** A file can hold text that is meant to steer the model, like a web page can. Put every tool that can do harm under [`tools.ask`](#have-lyre-ask-before-it-uses-a-tool).
 
