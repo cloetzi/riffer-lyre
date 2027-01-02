@@ -288,6 +288,15 @@ describe Lyre::Config do
       assert_equal([0.5, 0, 9], [episodes.idle_hours, episodes.carry_messages, episodes.max_tokens])
     end
 
+    it "waits for an approval as long as the settings say, and 30 minutes when they don't" do
+      seconds = [{"approvals" => {"timeout" => 90}}, {}].map do |settings|
+        profile.write_settings("model" => "mock/model", **settings)
+        Lyre::Config.load(Lyre::Profile.new(profile.path), env: {}).approval_seconds
+      end
+
+      assert_equal([90, 1800], seconds)
+    end
+
     it "ends an episode after 4 hours and carries 6 messages over when the settings name neither" do
       episodes = load_fixture("no_shared").episodes
 

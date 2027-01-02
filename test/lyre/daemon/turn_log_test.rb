@@ -7,10 +7,10 @@ require "stringio"
 describe Lyre::Daemon::TurnLog do
   let(:out) { StringIO.new }
 
-  def line_for(*messages, stop_reason: :completed)
+  def line_for(*messages, stop_reason: :completed, approvals: {})
     model = Lyre::Config::Model.new(role: "review", name: "local/big", reasoning: nil)
     log = Lyre::Daemon::TurnLog.new(out, profile: "example", fingerprint: "3f1c", channel: "matrix", model:)
-    log.write(messages, stop_reason, 1.23456)
+    log.write(messages, stop_reason, 1.23456, approvals)
     JSON.parse(out.string, symbolize_names: true)
   end
 
@@ -45,13 +45,14 @@ describe Lyre::Daemon::TurnLog do
             model: "local/big",
             steps: 2,
             tools: ["clock"],
+            approvals: {allowed: ["clock"]},
             tokens: {input_tokens: 30, output_tokens: 5},
             seconds: 1.235,
             stop_reason: "completed"
           },
           1
         ],
-        [line_for(*messages), out.string.lines.size]
+        [line_for(*messages, approvals: {allowed: ["clock"]}), out.string.lines.size]
       )
     end
   end

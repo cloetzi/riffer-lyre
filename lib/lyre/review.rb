@@ -122,7 +122,8 @@ class Lyre::Review
       source: -> { SOURCE },
       clock: @clock,
       tell: -> (_line) { },
-      ask: -> (_text, _yes) { }
+      ask: -> (_text, _yes) { },
+      approve: Lyre::Mcp::AskingServer::NOBODY
     )
   end
 

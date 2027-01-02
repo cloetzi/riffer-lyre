@@ -32,7 +32,12 @@ module Lyre::CLI::Serve
     Lyre::Profile profile,
     Lyre::Agent agent,
     String channel
-  ) -> ^(Array[Riffer::Messages::Base] messages, Symbol? stop_reason, Float seconds) -> void
+  ) -> ^(
+    Array[Riffer::Messages::Base] messages,
+    Symbol? stop_reason,
+    Float seconds,
+    Hash[Symbol, Array[String]] approvals
+  ) -> void
 
   def conversation_id: (String channel, String room) -> String
 

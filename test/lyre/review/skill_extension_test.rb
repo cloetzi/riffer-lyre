@@ -20,7 +20,8 @@ describe Lyre::Review::SkillExtension do
       clock: -> { Time.at(0) },
       forgetting: nil,
       tell: -> (_line) { },
-      ask: -> (_text, _yes) { }
+      ask: -> (_text, _yes) { },
+      approve: Lyre::Mcp::AskingServer::NOBODY
     )
     registrar = Lyre::Review::SkillExtension.call(draft, episode, profile_skills:, auto: false).trial({})
     registrar.prompts.fetch(:skill).call(nil)

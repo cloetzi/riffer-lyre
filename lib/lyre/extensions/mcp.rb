@@ -8,14 +8,14 @@ module Lyre::Extensions::Mcp
   Offer = Data.define(:extension, :definitions, :down, :left_out)
 
   def self.load(_profile, _settings)
-    [Lyre::Extensions::Loaded.new({}) { |mcp, _episode| mcp.extension }, []]
+    [Lyre::Extensions::Loaded.new({}) { |mcp, episode| mcp.extension.call(episode) }, []]
   end
 
-  def self.call(servers, settings)
+  def self.call(servers, settings, approval_seconds: Lyre::Config::DEFAULT_APPROVAL_SECONDS)
     listings = servers.to_h { |server| [server, server.listing] }
     settings_by_name = settings.to_h { |server_settings| [server_settings.name, server_settings] }
     offered = listings.flat_map do |server, listing|
-      offered_tools(server, listing.tools, settings_by_name.fetch(server.name))
+      offered_tools(server, listing.tools, settings_by_name.fetch(server.name), approval_seconds)
     end
 
     uses = offered.map { |_origin, identifier| identifier }.tally
@@ -33,14 +33,17 @@ module Lyre::Extensions::Mcp
     end
 
     Offer.new(
-      extension: Riffer::Rig.extension("mcp") { |rig| builds.each { |build| rig.tool(build.call) } },
+      extension: lambda do |episode|
+        approve = episode ? episode.approve : Lyre::Mcp::AskingServer::NOBODY
+        Riffer::Rig.extension("mcp") { |rig| builds.each { |build| rig.tool(build.call(approve)) } }
+      end,
       definitions: usable.to_h { |origin, _identifier, _build, _fault, definition| [origin, definition] },
       down:,
       left_out:
     )
   end
 
-  def self.offered_tools(server, definitions, settings)
+  def self.offered_tools(server, definitions, settings, approval_seconds)
     definitions.filter_map do |definition|
       name = definition.name
       printed_name = Lyre::OneLine.of(name.to_s)[0, MAX_PRINTED_NAME_LENGTH].inspect
@@ -49,20 +52,22 @@ module Lyre::Extensions::Mcp
         next [origin, nil, nil, "its name is not a non-empty string", nil]
       end
 
-      caller = caller_for(server, name, settings)
-      next unless caller
+      rule = Lyre::Mcp::ToolRules.decide(name, allow: settings.allow, ask: settings.ask)
+      next if rule == :hide
 
       identifier = Lyre::Mcp::Tool.identifier(server.name, name)
       fault = definition_fault(identifier, definition)
       next [origin, identifier, nil, fault, nil] if fault
 
-      build = lambda do
+      build = lambda do |approve|
+        asks = rule == :ask
+        asking = Lyre::Mcp::AskingServer.new(server, identifier:, seconds: approval_seconds, approve:) if asks
         Lyre::Mcp::Tool.build(
           identifier,
           name,
-          caller,
+          asking || server,
           definition,
-          timeout: settings.timeout,
+          timeout: asks ? settings.timeout.to_f + approval_seconds.to_f : settings.timeout,
           max_result: settings.max_result
         )
       end
@@ -72,17 +77,6 @@ module Lyre::Extensions::Mcp
   end
 
   private_class_method :offered_tools
-
-  def self.caller_for(server, tool_name, settings)
-    case Lyre::Mcp::ToolRules.decide(tool_name, allow: settings.allow, ask: settings.ask)
-    when :allow
-      server
-    when :ask
-      Lyre::Mcp::ApprovalRequired
-    end
-  end
-
-  private_class_method :caller_for
 
   def self.definition_fault(identifier, definition)
     if identifier.length > MAX_IDENTIFIER_LENGTH
