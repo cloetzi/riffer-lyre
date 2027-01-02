@@ -75,7 +75,7 @@ class Lyre::Agent
   def env = @config.env
 
   def mcp
-    Lyre::Extensions::Mcp.call(@servers, @config.servers, approval_seconds: @config.approval_seconds)
+    Lyre::Extensions::Mcp.call(@servers, @config.servers, approval_seconds: @config.approval_seconds, images: images?)
   end
 
   def read_tools_again

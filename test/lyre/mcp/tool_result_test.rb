@@ -1,11 +1,21 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "base64"
 
 describe Lyre::Mcp::ToolResult do
   def respond(content, max_result: 100, **rest)
     result = {"content" => content, **rest.transform_keys(&:to_s)}
     Lyre::Mcp::ToolResult.to_response(result, max_result:)
+  end
+
+  def image(bytes) = {"type" => "image", "data" => Base64.strict_encode64(bytes), "mimeType" => "image/png"}
+
+  def keeping(content, room: 10)
+    kept = []
+    keep = -> (file) { (kept.size < room).tap { |fits| kept << file if fits } }
+    response = Lyre::Mcp::ToolResult.to_response({"content" => content}, max_result: 100, keep:)
+    [response.content, kept.map { |file| [file.media_type, file.data_bytes] }]
   end
 
   def outcome(response) = [response.error?, response.content]
@@ -51,6 +61,56 @@ describe Lyre::Mcp::ToolResult do
       response = respond([text("a chart"), image, image, {"type" => "audio"}])
 
       assert_equal("a chart\n[Left out, because only text is supported: 2 image, 1 audio]", response.content)
+    end
+
+    it "keeps an image and says that it follows, whatever type the server claims" do
+      gif = "GIF89a".b
+
+      assert_equal(
+        ["a chart\n[1 image from this call, in the next message.]", [["image/gif", gif]]],
+        keeping([text("a chart"), image(gif)])
+      )
+    end
+
+    it "says that the images follow when the answer has nothing else" do
+      assert_equal("[2 images from this call, in the next message.]", keeping([image("GIF89a")] * 2).first)
+    end
+
+    [nil, "not base64!", Base64.strict_encode64("<svg/>")].each do |data|
+      it "leaves out an image with the data #{data.inspect}" do
+        content = [{"type" => "image", "data" => data}]
+
+        assert_equal(
+          ["[Left out: 1 image that is broken or not JPEG, PNG, GIF or WebP]", []],
+          keeping(content)
+        )
+      end
+    end
+
+    it "leaves out an image that is too large" do
+      large = "GIF89a".b + ("0".b * Lyre::Attachments::MAX_BYTES)
+
+      assert_equal(["[Left out: 1 image larger than 20 MB]", []], keeping([image(large)]))
+    end
+
+    it "leaves out what the next message can't carry" do
+      answer, kept = keeping([image("GIF89a")] * 2, room: 1)
+
+      assert_equal(
+        [
+          "[1 image from this call, in the next message.]\n" \
+            "[Left out: 1 image more than the 10 that the next message can carry]",
+          1
+        ],
+        [answer, kept.size]
+      )
+    end
+
+    it "keeps images and still says what else it left out" do
+      assert_equal(
+        "[Left out, because only text is supported: 1 audio]\n[1 image from this call, in the next message.]",
+        keeping([{"type" => "audio"}, image("GIF89a")]).first
+      )
     end
 
     it "does not repeat a type that MCP does not define" do

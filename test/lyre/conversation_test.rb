@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "base64"
+require "digest"
 require "support/attachments"
 require "support/chat_endpoint"
 require "support/conversation_folder"
@@ -509,6 +510,94 @@ describe Lyre::Conversation do
       assert_equal([[]], shown)
     ensure
       blind.remove
+    end
+  end
+
+  describe "#turn with an image from a tool" do
+    let(:endpoint) do
+      ChatEndpoint.new(ChatEndpoint.tool_call("server__shot"), *Array.new(3) { ChatEndpoint.text("Seen.") })
+    end
+
+    let(:gif) { {type: "image", data: Base64.strict_encode64("GIF89a"), mimeType: "image/gif"} }
+    let(:url) { "data:image/gif;base64,#{gif.fetch(:data)}" }
+
+    after { endpoint.stop }
+
+    def with_camera(content, images: true)
+      server = McpTestServer.legacy do |mcp|
+        mcp.define_tool(name: "shot", description: "Looks", input_schema: {type: "object"}) do
+          MCP::Tool::Response.new(content)
+        end
+      end
+
+      running << server
+      provider = {"url" => endpoint.url, "insecure_http" => true}
+      settings = {"model" => "local/model", "images" => images, "providers" => {"local" => provider}}
+      camera = ConversationFolder.new(settings, mcp_url: server.url)
+      yield(camera)
+    ensure
+      camera&.remove
+    end
+
+    def shown
+      endpoint.requests.map do |request|
+        parts = request.body.fetch("messages").flat_map { |message| Array(message["content"]) }
+        parts.grep(Hash).filter_map { |part| part.dig("image_url", "url") }
+      end
+    end
+
+    def sent(role) = endpoint.requests.last.body.fetch("messages").select { |message| message["role"] == role }
+
+    def saved(camera) = camera.episodes.last.select { |message| message[:source] == "tool" }
+
+    it "shows it to the model after the result, in this request and the later ones" do
+      with_camera([{type: "text", text: "A room"}, gif]) do |camera|
+        camera.open do |conversation|
+          turn(conversation, "Look.")
+          turn(conversation, "And?")
+        end
+
+        assert_equal(
+          [[[], [url], [url]], "A room\n[1 image from this call, in the next message.]"],
+          [shown, sent("tool").first.fetch("content")]
+        )
+      end
+    end
+
+    it "saves it as the tool's, with the name of its file and no bytes" do
+      with_camera([gif]) do |camera|
+        camera.open { |conversation| turn(conversation, "Look.") }
+        images = saved(camera).last
+
+        assert_equal(
+          [%w[user tool], [Digest::SHA256.hexdigest("GIF89a")], false],
+          [
+            images.values_at(:role, :source),
+            images.fetch(:attachments).map { |kept| kept.fetch(:sha256) },
+            images.key?(:files)
+          ]
+        )
+      end
+    end
+
+    it "shows it again after a restart" do
+      with_camera([gif]) do |camera|
+        camera.open { |conversation| turn(conversation, "Look.") }
+        camera.open { |conversation| turn(conversation, "And?") }
+
+        assert_equal([[], [url], [url]], shown)
+      end
+    end
+
+    it "shows nothing to a model that is not said to see images" do
+      with_camera([gif], images: false) do |camera|
+        camera.open { |conversation| turn(conversation, "Look.") }
+
+        assert_equal(
+          [[[], []], "[Left out, because only text is supported: 1 image]"],
+          [shown, sent("tool").first.fetch("content")]
+        )
+      end
     end
   end
 

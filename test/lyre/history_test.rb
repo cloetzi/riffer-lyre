@@ -41,6 +41,12 @@ describe Lyre::History do
       )
     end
 
+    it "leaves out the images that a tool returned" do
+      images = entry("tool", "[Images]", role: "user", attachments: [{kind: "photo", sha256: "a"}])
+
+      assert_equal(%w[First One.], last_said([owner("First"), tool, images, model("One.")]))
+    end
+
     it "leaves out a message without text" do
       assert_equal(%w[First], last_said([owner("First"), model(" ")]))
     end

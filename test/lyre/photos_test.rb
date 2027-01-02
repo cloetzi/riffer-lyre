@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "digest"
 require "support/attachments"
 require "support/conversation_folder"
 
@@ -38,6 +39,18 @@ describe Lyre::Photos do
       shown = folder.photos.add(asked, [photo(sha256: keep(gif))])
 
       assert_equal(["Look", "1", [["image/gif", gif]]], [shown.content, shown.id, files(shown)])
+    end
+  end
+
+  describe "#keep" do
+    it "keeps the bytes and gives what a saved message says about them" do
+      files = [Riffer::Messages::User::FilePart.new(media_type: "image/gif", bytes: gif)]
+      kept = folder.photos.keep("room", files)
+
+      assert_equal(
+        [[{kind: "photo", media_type: "image/gif", sha256: Digest::SHA256.hexdigest(gif)}], gif],
+        [kept, folder.media.read(kept.first.fetch(:sha256))]
+      )
     end
   end
 

@@ -13,6 +13,12 @@ class Lyre::Photos
     files.empty? ? message : Riffer::Messages::User.new(message.content, id: message.id, files:)
   end
 
+  def keep(conversation, files)
+    files.map do |file|
+      {kind: "photo", media_type: file.media_type, sha256: @media.keep(conversation, file.data_bytes.to_s)}
+    end
+  end
+
   def add_saved(saved)
     files = files_of(saved.fetch(:attachments, []))
     files.empty? ? saved : {**saved, files:}
