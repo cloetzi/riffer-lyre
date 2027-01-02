@@ -65,8 +65,7 @@ module Lyre::CLI::Serve
         channels.each do |settings, channel|
           name = settings.name
           journal = state.journal(name)
-          images = agent.images?
-          routers[name] = build_router(settings, channel, journal, conversations, background, images:, log:) do |id|
+          routers[name] = build_router(settings, channel, journal, conversations, background, agent, log:) do |id|
             Lyre::Conversation.new(
               agent:,
               episodes: conversations.episodes(id),
@@ -74,7 +73,7 @@ module Lyre::CLI::Serve
               forgetting: Lyre::Forgetting.new(state.eraser, conversations),
               news: conversations.news(id),
               offers: conversations.offers(id),
-              photos: Lyre::Photos.new(conversations.media, shown: images),
+              photos: Lyre::Photos.new(conversations.media, shown: agent.images?),
               clock: CLOCK,
               on_turn: turn_logs.fetch(name)
             )
@@ -120,12 +119,12 @@ module Lyre::CLI::Serve
 
   def conversation_id(channel, room) = "#{channel}:#{room}"
 
-  def build_router(settings, channel, journal, conversations, background, images:, log:)
+  def build_router(settings, channel, journal, conversations, background, agent, log:)
     Lyre::Daemon::Router.new(channel, journal, allowed: settings.allowed, clock: CLOCK, log:) do |room, broken|
       conversation = yield(conversation_id(settings.name, room))
-      attachments = Lyre::Attachments.new(conversation.id, conversations, images:) do |reference, stopped|
-        channel.fetch_attachment(reference, stopped:)
-      end
+      fetch = -> (reference, stopped) { channel.fetch_attachment(reference, stopped:) }
+      images = agent.images?
+      attachments = Lyre::Attachments.new(conversation.id, conversations, images:, speech: agent.speech, &fetch)
 
       Lyre::Actor.new(conversation, attachments:, background:, log:, broken:, close_seconds: CLOSE_SECONDS)
     end

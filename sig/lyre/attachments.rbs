@@ -6,24 +6,36 @@ class Lyre::Attachments
     def self.new: (prompt: Lyre::Prompt, lines: Array[String]) -> instance
   end
 
+  class Taken < Data
+    attr_reader attachment: Lyre::Attachment
+    attr_reader line: String?
+    attr_reader heard: String?
+
+    def self.new: (attachment: Lyre::Attachment, line: String?, heard: String?) -> instance
+  end
+
   MAX_BYTES: Integer
   MOST: Integer
   UNREAD: String
   NO_IMAGES: String
+  NO_SPEECH: String
   OTHER_TYPE: String
   TOO_MANY: String
   TOO_LARGE: String
   GONE: String
+  HEARD: String
 
   @conversation: String
   @conversations: Lyre::State::Conversations
   @images: bool
+  @speech: Lyre::Config::Speech?
   @fetch: ^(String reference, ^() -> bool stopped) -> String
 
   def initialize: (
     String conversation,
     Lyre::State::Conversations conversations,
-    images: bool
+    images: bool,
+    speech: Lyre::Config::Speech?
   ) { (String reference, ^() -> bool stopped) -> String } -> void
 
   def fetch: (Lyre::Prompt prompt, stopped: ^() -> bool) -> Fetched
@@ -32,7 +44,15 @@ class Lyre::Attachments
 
   private
 
-  def take: (Lyre::Attachment attachment, ^() -> bool stopped) -> [Lyre::Attachment, String?]
+  def with_heard: (Lyre::Prompt prompt, Array[String] heard) -> Lyre::Prompt
 
-  def refusal_of: (Lyre::Attachment attachment) -> String?
+  def take: (Lyre::Attachment attachment, ^() -> bool stopped) -> Taken
+
+  def take_photo: (Lyre::Attachment attachment, ^() -> bool stopped) -> Taken
+
+  def hear: (Lyre::Attachment attachment, Lyre::Config::Speech speech, ^() -> bool stopped) -> Taken
+
+  def download: (Lyre::Attachment attachment, ^() -> bool stopped) -> ([String, nil] | [nil, String])
+
+  def refused: (Lyre::Attachment attachment, String? line) -> Taken
 end

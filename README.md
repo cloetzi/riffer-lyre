@@ -257,13 +257,17 @@ Then the chat's model gets the photos that you send, up to 20 MB each and ten in
 
 ### Turn speech into text
 
-`models.speech` names the model that turns speech into text. Lyre doesn't answer voice messages yet, so nothing uses it so far.
+Lyre answers a voice message like a written one. `models.speech` names the model that turns it into text:
 
 ```json
 "models": { "speech": { "model": "local/whisper-1" } }
 ```
 
-Its provider must be one under `providers`. Lyre sends the audio to `/audio/transcriptions` at that provider's `url`, with the provider's `key` and without its `options`. `timeout` is how many seconds Lyre waits for the text: 120 unless you set it. There is no `reasoning`, and without `models.speech` nothing is transcribed.
+Its provider must be one under `providers`. Lyre sends the audio to `/audio/transcriptions` at that provider's `url`, with the provider's `key` and without its `options`. `timeout` is how many seconds Lyre waits for the text: 120 unless you set it. There is no `reasoning`. Without `models.speech`, Lyre says that voice messages are not set up.
+
+Before the answer, Lyre says what it understood, as in `Heard: "Call Ann tomorrow."`, so that you can correct a wrong word. This text counts as your own words, and Lyre can learn from it. It is all that Lyre keeps: the audio is never saved. When there is no text, Lyre says why, and "retry" listens again.
+
+A spoken "yes" never answers a question of Lyre, because a wrong word could then delete something. It counts as a no, and Lyre says that it needs a written one. A spoken "stop" or "retry" is a normal message.
 
 The endpoint has to accept Ogg with Opus, which Matrix sends, and AAC in an M4A file, because Lyre doesn't convert audio: no media decoder runs beside your keys. whisper.cpp's server does this with `--convert`, which needs ffmpeg beside it, and `--inference-path /v1/audio/transcriptions`.
 
@@ -562,7 +566,7 @@ When that folder is lost, run `lyre login` again. It finds that the account has 
 - It stays only in encrypted rooms where everyone is in `allowed`. It leaves every other room and says why, because others could read the answers.
 - It reads a message only when it came from a device that its verified owner has signed. It ignores everything else, and says so once in the room. If you wrote such a message yourself, verify that device in your app.
 - It shows that it is typing while it works on an answer, and splits a long answer into several messages.
-- It reads text. When you reply to a message, the model also gets the start of that message, if it is one of the last few hundred. It takes photos of up to 20 MB [when the model sees them](#let-the-model-see-photos). To voice messages, files, stickers, videos and locations it answers that it can't read them. It ignores edits and reactions.
+- It reads text. When you reply to a message, the model also gets the start of that message, if it is one of the last few hundred. It takes photos [when the model sees them](#let-the-model-see-photos) and voice messages [with a model for speech](#turn-speech-into-text), up to 20 MB each. To files, stickers, videos and locations it answers that it can't read them. It ignores edits and reactions.
 
 ## Run as a daemon
 

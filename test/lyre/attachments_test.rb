@@ -4,6 +4,7 @@ require "test_helper"
 require "support/attachments"
 require "support/conversation_folder"
 require "support/owner_prompt"
+require "support/speech_endpoint"
 
 describe Lyre::Attachments do
   let(:folder) { ConversationFolder.new }
@@ -13,18 +14,20 @@ describe Lyre::Attachments do
 
   def photo(...) = Attachments.photo(...)
 
+  def voice(reference) = Attachments.photo(reference, kind: "voice").with(media_type: "audio/ogg")
+
   def gif(text) = "GIF89a #{text}".b
 
   def digest(text) = Digest::SHA256.hexdigest(gif(text))
 
-  def fetch(*sent, images: true, &answer)
+  def fetch(*sent, images: true, speech: nil, said: "Look", &answer)
     answer ||= -> (reference, _stopped) { gif(reference) }
-    attachments = folder.attachments(images:) do |reference, stopped|
+    attachments = folder.attachments(images:, speech:) do |reference, stopped|
       fetched << reference
       answer.call(reference, stopped)
     end
 
-    attachments.fetch(OwnerPrompt.build("Look", attachments: sent), stopped: -> { false })
+    attachments.fetch(OwnerPrompt.build("Look", said:, attachments: sent), stopped: -> { false })
   end
 
   def names(result) = result.prompt.attachments.map(&:sha256)
@@ -34,17 +37,26 @@ describe Lyre::Attachments do
   describe "#fetch" do
     it "leaves a message without attachments alone" do
       assert_equal(
-        Lyre::Attachments::Fetched.new(prompt: OwnerPrompt.build("Look"), lines: []),
+        Lyre::Attachments::Fetched.new(prompt: OwnerPrompt.build("Look", said: "Look"), lines: []),
         fetch
       )
     end
 
-    it "fetches neither voice messages nor files, and says once that it can't read them" do
-      result = fetch(photo("a", kind: "voice"), photo("b", kind: "file", sha256: "old"))
+    it "fetches no files, and says once that it can't read them" do
+      result = fetch(photo("a", kind: "file"), photo("b", kind: "file", sha256: "old"))
 
       assert_equal(
         [[], [nil, nil], [Lyre::Attachments::UNREAD]],
         [fetched, names(result), result.lines]
+      )
+    end
+
+    it "fetches no voice message without a model for speech, and says so" do
+      result = fetch(voice("a"))
+
+      assert_equal(
+        [[], "Look", [voice("a")], [Lyre::Attachments::NO_SPEECH]],
+        [fetched, result.prompt.said, result.prompt.attachments, result.lines]
       )
     end
 
@@ -118,6 +130,49 @@ describe Lyre::Attachments do
       result = fetch(photo) { raise Lyre::Channel::AttachmentTooLarge }
 
       assert_equal([[nil], Lyre::Attachments::TOO_LARGE], [names(result), result.lines.last])
+    end
+  end
+
+  describe "#fetch with a voice message" do
+    after { @endpoint&.stop }
+
+    def hear(*sent, answer: SpeechEndpoint.text("Call Ann."), **, &)
+      @endpoint = SpeechEndpoint.new(answer)
+      speech = Lyre::Config::Speech.new(url: @endpoint.url, key: nil, model: "whisper", timeout: 5)
+      fetch(*sent, speech:, **, &)
+    end
+
+    it "adds what was heard to the owner's words, says it, and keeps no audio" do
+      result = hear(voice("a"), said: "")
+
+      assert_equal(
+        [["Look Call Ann.", "Call Ann.", ["heard"]], ["Heard: \"Call Ann.\""], []],
+        [[result.prompt.text, result.prompt.said, result.prompt.attachments.map(&:kind)], result.lines, files]
+      )
+    end
+
+    it "puts what was heard behind the caption" do
+      assert_equal("Look\nCall Ann.\nCall Ann.", hear(voice("a"), voice("b")).prompt.said)
+    end
+
+    it "does not listen again to what it has heard" do
+      heard = hear(voice("a")).prompt
+      again = fetch(*heard.attachments)
+
+      assert_equal([["a"], heard.attachments, []], [fetched, again.prompt.attachments, again.lines])
+    end
+
+    it "fails when nothing was heard" do
+      assert_raises_with_message(
+        Lyre::Hearing::Failed,
+        "I couldn't turn the voice message into text: nothing was heard"
+      ) { hear(voice("a"), answer: SpeechEndpoint.text(" ")) }
+    end
+
+    it "goes on without one that is gone" do
+      result = hear(voice("a")) { raise Lyre::Channel::AttachmentGone }
+
+      assert_equal([[voice("a")], [Lyre::Attachments::GONE]], [result.prompt.attachments, result.lines])
     end
   end
 
