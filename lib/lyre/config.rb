@@ -24,6 +24,7 @@ class Lyre::Config
   DEFAULT_CARRY_MESSAGES = 6
   DEFAULT_MAX_TOKENS = 24_000
   DEFAULT_TIMEOUT = 60
+  DEFAULT_APPROVAL_SECONDS = 30 * 60
   DEFAULT_MAX_RESULT = 16_000
   DEFAULT_SPEECH_TIMEOUT = 120
 
@@ -113,6 +114,8 @@ class Lyre::Config
   def timezone = @written.settings["timezone"]
 
   def max_steps = @written.settings.fetch("max_steps", DEFAULT_MAX_STEPS)
+
+  def approval_seconds = @written.settings.dig("approvals", "timeout") || DEFAULT_APPROVAL_SECONDS
 
   def episodes
     episodes = @written.settings["episodes"] || {}

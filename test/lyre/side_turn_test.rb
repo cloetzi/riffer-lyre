@@ -15,7 +15,7 @@ describe Lyre::SideTurn do
 
   def side_turn
     folder.open_agent do |agent|
-      on_turn = lambda do |messages, stop_reason, seconds|
+      on_turn = lambda do |messages, stop_reason, seconds, _approvals|
         reports << [messages.map(&:role), stop_reason, seconds]
       end
 

@@ -115,9 +115,19 @@ before something is kept; a "yes" as the next message accepts.
 
 ### Questions (`Lyre::OpenQuestion`)
 
-Each conversation has at most one open question, from an offer or from the
-`forget` tool. Only a message of the owner that arrives after the question was
+Each conversation has at most one open question, from an offer, from the
+`forget` tool or about a tool call. Only a message of the owner that arrives after the question was
 delivered can answer it, so a "yes" can only mean the question they have seen.
+
+### Approvals (`Lyre::Mcp::AskingServer`)
+
+A tool under `tools.ask` gets an `AskingServer` in place of its MCP server. It
+asks before it passes a call on, and the call waits inside the running turn, so
+the model gets the real result. The "yes" never becomes a message of the chat.
+Any other message means no and joins the turn. The wait also ends after
+`approvals.timeout`, with "stop", and when Lyre closes: the turn then counts as
+interrupted. Only a turn that the owner started can ask. Jobs, quiet runs,
+reviews and `lyre ask` get the answer that nobody can approve the call.
 
 ### Forgetting (`Lyre::Forgetting`, `Lyre::State::Eraser`)
 

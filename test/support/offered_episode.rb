@@ -21,7 +21,8 @@ module OfferedEpisode
       source: -> { source },
       clock: -> { now },
       tell: told.method(:<<).to_proc,
-      ask: -> (text, yes) { asked[text] = yes }
+      ask: -> (text, yes) { asked[text] = yes },
+      approve: Lyre::Mcp::AskingServer::NOBODY
     )
   end
 end

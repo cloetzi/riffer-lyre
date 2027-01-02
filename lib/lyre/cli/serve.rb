@@ -115,7 +115,7 @@ module Lyre::CLI::Serve
       channel:,
       model: agent.model(Lyre::Config::CHAT)
     )
-    -> (messages, stop_reason, seconds) { log.write(messages, stop_reason, seconds) }
+    -> (messages, stop_reason, seconds, approvals) { log.write(messages, stop_reason, seconds, approvals) }
   end
 
   def conversation_id(channel, room) = "#{channel}:#{room}"

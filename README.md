@@ -160,6 +160,27 @@ Without a name, `lyre mcp login --state /state profiles/example` lists the serve
 | 2           | The command was used wrongly, or the profile folder does not exist                         |
 | 130         | Ctrl-C ended it                                                                            |
 
+### Have Lyre ask before it uses a tool
+
+A tool that matches a pattern under `tools.ask` runs only after you allowed that one call, also when a pattern under `tools.allow` matches it too. Put every tool there that can do harm, because a web page or a mail that the model reads can talk it into a call:
+
+```json
+"tools": { "allow": ["list_*"], "ask": ["create_*", "delete_*"] }
+```
+
+Lyre writes the question itself, with the name of the tool and the values that it would get, so the model can't make it sound harmless:
+
+```
+Allow `create_event` on "calendar" with title: "Dentist", start: "2027-01-08 09:00"? Answer "yes" to allow it.
+```
+
+- Only a written "yes" that you send after the question counts, and it counts for one call. Lyre asks again for the next one, and when "retry" repeats a turn.
+- Any other message means no, and the model reads it as a normal message. "stop" ends the whole answer.
+- Without an answer Lyre waits for 30 minutes, and then says in the chat what it did not run. It asks nothing more in that turn unless you wrote something meanwhile. `"approvals": { "timeout": 600 }` in the settings changes the time, in seconds.
+- When Lyre is closed while it waits, the tool has not run. After the restart it says that it was interrupted.
+
+While Lyre waits, the room is busy: reminders and jobs for it come after the answer, and Lyre does nothing in the background. Jobs, quiet jobs and `lyre ask` can't ask you, so there the model gets the answer that the tool needs your approval and was not called.
+
 ### Use a local model or a gateway
 
 A model that runs on your own machine, or behind a gateway, needs an entry under `providers` that says where it is. The endpoint must speak OpenAI's Chat Completions API, as llama.cpp, Ollama, vLLM and most gateways do:
@@ -442,7 +463,7 @@ Lyre refuses a profile it could write to, because it could then change its own s
 lyre ask --dev profiles/example "What is on my calendar tomorrow?"
 ```
 
-Every environment variable that the settings need must be set, itself or [through a file](#the-profile-folder), and so must the key of a model provider that Lyre already knows, such as `ANTHROPIC_API_KEY`. A tool listed under `ask` is never called, because there is no way to approve it yet. Ctrl-C cancels the question.
+Every environment variable that the settings need must be set, itself or [through a file](#the-profile-folder), and so must the key of a model provider that Lyre already knows, such as `ANTHROPIC_API_KEY`. A tool listed under `ask` is never called, because nobody can [approve it](#have-lyre-ask-before-it-uses-a-tool) here. Ctrl-C cancels the question.
 
 A turn stops after 50 steps, where a step is one request to the model, and `lyre ask` then says that the answer is not complete. Set `max_steps` in the settings to change the limit.
 
@@ -465,6 +486,7 @@ Each line you type is a message. The answers go to the standard output as they a
 | ----------------------------- | ------------------------------------------------------------------------------------ |
 | Send `stop`, or press Ctrl-C  | The running answer stops, and the messages that wait are dropped                     |
 | Send `retry` after a failure  | The failed message is sent again                                                     |
+| Send `yes` after a question   | The tool [that Lyre asked about](#have-lyre-ask-before-it-uses-a-tool) runs            |
 | Press Ctrl-C again            | Lyre leaves, also when the model has not reacted to the first one yet                |
 | End the input, such as Ctrl-D | Lyre answers the messages it has and leaves, so `echo "Hello" \| lyre chat` works too |
 
@@ -567,10 +589,10 @@ On TERM or Ctrl-C it takes no more messages and gives running answers 20 seconds
 After each turn, one line of JSON goes to the standard output. It never holds the text of a message, a tool's arguments, a sender or a secret:
 
 ```json
-{"profile":"example","fingerprint":"a6ec…","channel":"matrix","role":"chat","model":"anthropic/claude-sonnet-5-6","steps":2,"tools":["calendar__list_events"],"tokens":{"input_tokens":5120,"output_tokens":96},"seconds":3.4,"stop_reason":"completed"}
+{"profile":"example","fingerprint":"a6ec…","channel":"matrix","role":"chat","model":"anthropic/claude-sonnet-5-6","steps":3,"tools":["calendar__list_events","calendar__create_event"],"approvals":{"allowed":["calendar__create_event"]},"tokens":{"input_tokens":5120,"output_tokens":96},"seconds":3.4,"stop_reason":"completed"}
 ```
 
-`tokens` is `null` when the provider doesn't report them. `stop_reason` is `failed` when the turn ended in an error. Everything else goes to the error output.
+`approvals` names the tools that Lyre asked you about, under `allowed`, `refused` or `timed_out`. `tokens` is `null` when the provider doesn't report them. `stop_reason` is `failed` when the turn ended in an error. Everything else goes to the error output.
 
 | Exit status | Meaning                                                    |
 | ----------- | ---------------------------------------------------------- |

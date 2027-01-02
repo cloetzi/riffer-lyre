@@ -7,12 +7,20 @@ class Lyre::OpenQuestion
     def self.new: (yes: ^() -> String?, no: ^() -> void, dropped: ^() -> void) -> instance
   end
 
+  type ending = :timed_out | :unattended | :stopped
+  type reply = :allowed | :refused
+
   YES: Regexp
+  WAITED_FOR: Answers
+  CHECK_SECONDS: Float
 
   @mutex: Thread::Mutex
   @open: Answers?
   @delivered: Answers?
   @confirmed: Answers?
+  @awaited: Answers?
+  @reply: reply?
+  @replied: Thread::ConditionVariable
 
   def initialize: () -> void
 
@@ -24,6 +32,16 @@ class Lyre::OpenQuestion
 
   def ask: (String text, Answers answers, Lyre::Turn::_Output output) -> void
 
+  def wait: (
+    String text,
+    Lyre::Turn::_Output output,
+    seconds: Integer | Float
+  ) { () -> ending? } -> (reply | ending)
+
+  def allow: (Answers? answers, String words) -> bool
+
+  def refuse: (Answers? answers) -> bool
+
   def reopen: (Answers answers) -> void
 
   def answer: (Answers? answers, String words, again: bool) -> String?
@@ -33,6 +51,12 @@ class Lyre::OpenQuestion
   def drop: () -> void
 
   private
+
+  def reply: (Answers? answers, reply reply) -> bool
+
+  def outcome_or_wait: (ending? ended) -> (reply | ending)?
+
+  def now: () -> Float
 
   def take: () -> Answers?
 

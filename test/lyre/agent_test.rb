@@ -328,7 +328,7 @@ describe Lyre::Agent do
         timeout: 1,
         max_result: 1
       )
-      extension = Riffer::Rig.extension("mcp") { |rig| rig.tool(tool) }
+      extension = -> (_episode) { Riffer::Rig.extension("mcp") { |rig| rig.tool(tool) } }
       open_agent do |agent|
         runtime = build_runtime(agent)
         runtime.ask("Hello?")
