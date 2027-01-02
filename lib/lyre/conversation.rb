@@ -45,9 +45,18 @@ class Lyre::Conversation
 
   def id = @episodes.conversation
 
-  def turn(prompts, output, stopped:, again: false, joining: -> { [] }, unanswerable: -> { :unattended })
+  def turn(
+    prompts,
+    output,
+    stopped:,
+    again: false,
+    joining: -> { [] },
+    unanswerable: -> { :unattended },
+    wrote: -> { false }
+  )
     @stopped = stopped
     @unanswerable = unanswerable
+    @wrote = wrote
     @joining = joining
     reported do
       @output = noted(output)
@@ -325,6 +334,7 @@ class Lyre::Conversation
   def outcome_of(text, seconds)
     ended = @unanswerable.call
     return ended if ended
+    return :overtaken if @wrote.call
     return :timed_out if @silent
 
     question.wait(text, @output, seconds:, &@unanswerable)

@@ -122,6 +122,10 @@ class Lyre::Actor
 
   def unanswerable: (bool from_owner) -> (:unattended | :stopped)?
 
+  def wrote_meanwhile?: (bool joinable) -> bool
+
+  def joining_messages: (bool joinable) -> Array[Message]
+
   def work: () -> void
 
   def take: () -> entry?

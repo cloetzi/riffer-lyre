@@ -22,6 +22,7 @@ class Lyre::Conversation
   @approvals: Hash[Symbol, Array[String]]
   @silent: bool
   @unanswerable: ^() -> (:unattended | :stopped)?
+  @wrote: ^() -> bool
   @messages: Array[Riffer::Messages::Base]
   @stopped: ^() -> bool
   @runtime: Riffer::Rig::Runtime?
@@ -60,7 +61,8 @@ class Lyre::Conversation
     stopped: ^() -> bool,
     ?again: bool,
     ?joining: ^() -> Array[Lyre::Prompt],
-    ?unanswerable: ^() -> (:unattended | :stopped)?
+    ?unanswerable: ^() -> (:unattended | :stopped)?,
+    ?wrote: ^() -> bool
   ) -> Symbol?
 
   def make_offer: (Lyre::Turn::_Output output) -> void

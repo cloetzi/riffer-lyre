@@ -1,5 +1,5 @@
 class Lyre::Mcp::AskingServer
-  type outcome = :allowed | :refused | :timed_out | :unattended | :stopped
+  type outcome = :allowed | :refused | :timed_out | :overtaken | :unattended | :stopped
   type approve = ^(String text, Lyre::Mcp::AskedTool tool, Integer | Float seconds) -> outcome
 
   NOBODY: approve
