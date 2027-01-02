@@ -29,6 +29,7 @@ module Lyre::Reminders::Tool
 
   def offer: (
     Lyre::Extensions::Episode episode,
+    Lyre::Extensions::Chat chat,
     Lyre::Reminders reminders,
     Lyre::Reminders::Reminder reminder,
     Time now
@@ -40,13 +41,14 @@ module Lyre::Reminders::Tool
 
   def remove: (
     Lyre::Extensions::Episode episode,
+    Lyre::Extensions::Chat chat,
     Lyre::Reminders reminders,
     Lyre::Reminders::Saved old,
     Time now
   ) -> Riffer::Tools::Response
 
   def answer: (
-    Lyre::Extensions::Episode episode,
+    Lyre::Extensions::Chat chat,
     Lyre::State::Learned::Change | Lyre::State::Learned::Refused made,
     String line
   ) -> Riffer::Tools::Response

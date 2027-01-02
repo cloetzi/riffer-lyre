@@ -89,6 +89,9 @@ module Lyre::Reminders::Tool
     return Riffer::Tools::Response.text(list(saved, now)) if action == "list"
     return refused("a scheduled job can't change reminders") if episode.source.call == "job"
 
+    chat = episode.chat
+    return refused("nobody can be asked here") unless chat
+
     if %w[change remove].include?(action)
       fitting = fitting(saved, which.to_s)
       return refused("#{fitting.size} reminders fit #{which.inspect}. #{list(saved, now)}") if fitting.size != 1
@@ -96,7 +99,7 @@ module Lyre::Reminders::Tool
       old = fitting.first
     end
 
-    return remove(episode, reminders, old, now) if action == "remove" && old
+    return remove(episode, chat, reminders, old, now) if action == "remove" && old
 
     problem = quote_problem(episode, quote.to_s)
     problem ||= "there are #{Lyre::Reminders::MOST} already; remove one first" if action == "add" && reminders.full?
@@ -104,10 +107,10 @@ module Lyre::Reminders::Tool
 
     reminder, problem = yield(old&.reminder, now)
     return refused(problem.to_s) unless reminder
-    return offer(episode, reminders, reminder.with(about: quote), now) if action == OFFER
+    return offer(episode, chat, reminders, reminder.with(about: quote), now) if action == OFFER
 
     made = old ? reminders.replace(old, reminder, episode: episode.id) : reminders.add(reminder, episode: episode.id)
-    answer(episode, made, "#{"Changed: " if old}#{Lyre::Reminders::Words.line(reminder, now)}")
+    answer(chat, made, "#{"Changed: " if old}#{Lyre::Reminders::Words.line(reminder, now)}")
   end
 
   private
@@ -124,10 +127,8 @@ module Lyre::Reminders::Tool
     end
   end
 
-  def offer(episode, reminders, reminder, now)
-    offers = episode.offers
-    return refused("nobody can be asked here") unless offers
-
+  def offer(episode, chat, reminders, reminder, now)
+    offers = chat.offers
     kind = Lyre::Reminders::Offers::KIND
     check_ins = Lyre::Reminders::Offers.new(reminders, clock: episode.clock)
     problem = check_ins.problem(reminder, offers.added(kind), episode: episode.id)
@@ -149,15 +150,15 @@ module Lyre::Reminders::Tool
     "the quote #{problem}; call this tool again with words copied from their message" if problem
   end
 
-  def remove(episode, reminders, old, now)
+  def remove(episode, chat, reminders, old, now)
     made = reminders.remove(old, source: "model", episode: episode.id)
-    answer(episode, made, "Removed: #{Lyre::Reminders::Words.line(old.reminder, now)}")
+    answer(chat, made, "Removed: #{Lyre::Reminders::Words.line(old.reminder, now)}")
   end
 
-  def answer(episode, made, line)
+  def answer(chat, made, line)
     return refused(made.reason) if made.is_a?(Lyre::State::Learned::Refused)
 
-    episode.tell.call(line)
+    chat.tell.call(line)
     Riffer::Tools::Response.text("Done, and the owner was told: #{line}")
   end
 

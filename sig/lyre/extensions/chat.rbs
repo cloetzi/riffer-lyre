@@ -1,0 +1,21 @@
+class Lyre::Extensions::Chat < Data
+  attr_reader conversation: String
+  attr_reader forgetting: Lyre::Forgetting
+  attr_reader note: ^(String? started) -> String?
+  attr_reader offers: Lyre::State::Offers
+  attr_reader tell: ^(String line) -> void
+  attr_reader ask: ^(String text, ^() -> String? yes) -> void
+  attr_reader approve: Lyre::Mcp::AskingServer::approve
+  attr_reader show: ^(Riffer::Messages::User message) -> Riffer::Messages::User
+
+  def self.new: (
+    conversation: String,
+    forgetting: Lyre::Forgetting,
+    note: ^(String? started) -> String?,
+    offers: Lyre::State::Offers,
+    tell: ^(String line) -> void,
+    ask: ^(String text, ^() -> String? yes) -> void,
+    approve: Lyre::Mcp::AskingServer::approve,
+    show: ^(Riffer::Messages::User message) -> Riffer::Messages::User
+  ) -> instance
+end

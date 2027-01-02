@@ -12,7 +12,7 @@ module Lyre::Forgetting::Tool
     before they answer "yes". When a noted fact is only out of date, change it instead.
   TEXT
 
-  def build(episode, forgetting)
+  def build(chat)
     tool = Class.new(Riffer::Tool)
     tool.identifier(NAME)
     tool.description(DESCRIPTION)
@@ -27,19 +27,20 @@ module Lyre::Forgetting::Tool
 
     tool.define_method(:call) do |words:, **|
       # @type var words: Array[String]
-      Lyre::Forgetting::Tool.call(episode, forgetting, words)
+      Lyre::Forgetting::Tool.call(chat, words)
     end
 
     tool
   end
 
-  def call(episode, forgetting, words)
+  def call(chat, words)
+    forgetting = chat.forgetting
     result = forgetting.propose(words)
     case result
     when Lyre::Forgetting::Refused
       Riffer::Tools::Response.error("Nothing was deleted, because #{result.reason}.")
     else
-      episode.ask.call(result.text, -> { forgetting.delete(result) })
+      chat.ask.call(result.text, -> { forgetting.delete(result) })
       Riffer::Tools::Response.text(
         "Nothing is deleted yet. The owner sees this question now, and only their next message can answer it: " \
           "#{result.text}\nDon't answer it yourself. Tell them that you wait for their answer."

@@ -56,8 +56,8 @@ class Lyre::Agent
 
   def build_runtime: (
     host: Riffer::Rig::Hosts::_Host,
+    episode: Lyre::Extensions::Episode?,
     ?mcp: Lyre::Extensions::Mcp::Offer,
-    ?episode: Lyre::Extensions::Episode?,
     ?also: Array[Riffer::Rig::Extension],
     ?snapshot: Hash[Symbol, untyped]?
   ) -> Riffer::Rig::Runtime

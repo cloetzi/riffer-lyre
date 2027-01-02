@@ -73,7 +73,8 @@ module Lyre::Memory::Tool
     made = episode.learned.change([edit], source: SOURCE, episode: episode.id, max_chars:)
     return Riffer::Tools::Response.error(made.reason) if made.is_a?(Lyre::State::Learned::Refused)
 
-    made.edits.each { |change| episode.tell.call(line(change)) }
+    chat = episode.chat
+    made.edits.each { |change| chat.tell.call(line(change)) } if chat
     Riffer::Tools::Response.text(before ? SAVED : saved_beside(similar(entries, text.to_s), quote))
   end
 

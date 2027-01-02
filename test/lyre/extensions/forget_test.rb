@@ -9,7 +9,7 @@ describe Lyre::Extensions::Forget do
 
   after { forgetful.remove }
 
-  def episode(forgetting) = OfferedEpisode.build(forgetful.folder, forgetting:)
+  def chat = OfferedEpisode.chat(forgetting: forgetful.forgetting)
 
   describe ".load" do
     def build(episode)
@@ -22,18 +22,17 @@ describe Lyre::Extensions::Forget do
     end
 
     it "builds nothing for a review, which can't ask the owner" do
-      assert_nil(build(episode(nil)))
+      assert_nil(build(OfferedEpisode.build(forgetful.folder)))
     end
 
     it "builds the extension otherwise" do
-      assert_equal("forget", build(episode(forgetful.forgetting)).name)
+      assert_equal("forget", build(OfferedEpisode.build(forgetful.folder, chat:)).name)
     end
   end
 
   describe ".call" do
     it "offers one tool, and says that nothing else deletes" do
-      forgetting = forgetful.forgetting
-      registrar = Lyre::Extensions::Forget.call(episode(forgetting), forgetting).trial({})
+      registrar = Lyre::Extensions::Forget.call(chat).trial({})
 
       assert_equal(
         [["forget"], true],

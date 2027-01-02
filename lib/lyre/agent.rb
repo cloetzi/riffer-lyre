@@ -90,7 +90,7 @@ class Lyre::Agent
     offer.down.values + offer.left_out
   end
 
-  def build_runtime(host:, mcp: self.mcp(), episode: nil, also: [], snapshot: nil)
+  def build_runtime(host:, episode:, mcp: self.mcp(), also: [], snapshot: nil)
     build(Lyre::Config::CHAT, extensions(mcp, episode) + also, host:, snapshot:)
   end
 

@@ -55,15 +55,9 @@ class Lyre::SideTurn
       id:,
       sessions: @sessions,
       learned: @learned,
-      forgetting: nil,
-      note: -> (_started) { },
-      offers: nil,
       source: -> { "job" },
       clock: @clock,
-      tell: -> (_line) { },
-      ask: -> (_text, _yes) { },
-      approve: Lyre::Mcp::AskingServer::NOBODY,
-      show: -> (message) { message }
+      chat: nil
     )
   end
 end

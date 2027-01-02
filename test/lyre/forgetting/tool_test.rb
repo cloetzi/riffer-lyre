@@ -11,9 +11,8 @@ describe Lyre::Forgetting::Tool do
   after { forgetful.remove }
 
   def forget(*words)
-    forgetting = forgetful.forgetting
-    episode = OfferedEpisode.build(forgetful.folder, forgetting:, asked:)
-    Lyre::Forgetting::Tool.build(episode, forgetting).new.call_with_validation(context: nil, words:)
+    chat = OfferedEpisode.chat(forgetting: forgetful.forgetting, asked:)
+    Lyre::Forgetting::Tool.build(chat).new.call_with_validation(context: nil, words:)
   end
 
   it "tells the model why nothing can be deleted, and asks the owner nothing" do

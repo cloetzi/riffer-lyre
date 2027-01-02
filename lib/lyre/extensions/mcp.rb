@@ -34,8 +34,9 @@ module Lyre::Extensions::Mcp
 
     Offer.new(
       extension: lambda do |episode|
-        approve = episode ? episode.approve : Lyre::Mcp::AskingServer::NOBODY
-        show = episode ? episode.show : -> (message) { message }
+        chat = episode&.chat
+        approve = chat ? chat.approve : Lyre::Mcp::AskingServer::NOBODY
+        show = chat ? chat.show : -> (message) { message }
         waiting = Lyre::Mcp::Images.new if images
         Riffer::Rig.extension("mcp") do |rig|
           builds.each { |build| rig.tool(build.call(approve, waiting)) }

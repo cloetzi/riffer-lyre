@@ -57,15 +57,14 @@ class Lyre::Conversation
     wrote: -> { false }
   )
     @stopped = stopped
-    @unanswerable = unanswerable
-    @wrote = wrote
     @joining = joining
+    @output = noted(output)
+    @approvals = Lyre::Approvals.new(@saved_approvals, question, @output, clock: @clock, unanswerable:, wrote:)
     reported do
-      @output = noted(output)
       earlier = question.current
       end_episode
       stop_reason = answer(again ? repeated(prompts) : prompts, @output)
-      hint_how_to_stop_asking
+      @approvals.hint_how_to_stop_asking
       question.drop if earlier && asked? && earlier.equal?(question.current)
       end_full_episode
       stop_reason
@@ -113,17 +112,14 @@ class Lyre::Conversation
 
   def reported
     @messages = []
-    @silent = false
     @refusal_told = false
-    @approvals = {}
-    @allowed = []
     began = @clock.call
     # @type var stop_reason: Symbol?
     stop_reason = :failed
     begin
       stop_reason = yield
     ensure
-      @on_turn.call(@messages, stop_reason, @clock.call - began, @approvals)
+      @on_turn.call(@messages, stop_reason, @clock.call - began, @approvals.answers)
     end
   end
 
@@ -233,7 +229,7 @@ class Lyre::Conversation
   def join(messages)
     prompts = @rest + @joining.call.map { |prompt| without_refused(prompt) }
     @rest = []
-    @silent = false if prompts.any?
+    @approvals.owner_wrote if prompts.any?
     @prompts += prompts
     joined = prompts.map do |prompt|
       message = Riffer::Messages::User.new(prompt.text)
@@ -333,59 +329,27 @@ class Lyre::Conversation
 
   def offered(id)
     source = -> { @prompts.fetch(-1).source }
-    tell = -> (line) { @output.notice(line) }
-    ask = -> (text, yes) { ask_owner(text, yes) }
-    note = -> (started) { note_for(started) }
     Lyre::Extensions::Episode.new(
       id:,
       sessions: @episodes.sessions,
       learned: @learned,
-      forgetting: @forgetting,
-      note:,
-      offers: @saved_offers,
       source:,
       clock: @clock,
-      tell:,
-      ask:,
-      approve: -> (text, tool, seconds) { approve(text, tool, seconds) },
-      show: -> (message) { keep_images(message) }
+      chat:
     )
   end
 
-  def approve(text, tool, seconds)
-    outcome = outcome_of(text, seconds)
-    case outcome
-    when :allowed, :refused, :timed_out
-      record(outcome, tool)
-    end
-
-    if outcome == :timed_out
-      @silent = true
-      @output.notice("I got no answer, so I did not run `#{tool.identifier}`.")
-    end
-
-    outcome
-  end
-
-  def record(outcome, tool)
-    @approvals[outcome] = [*@approvals[outcome], tool.identifier]
-    @saved_approvals.note(tool.server, tool.name, outcome, @clock.call)
-    @allowed |= [tool] if outcome == :allowed
-  end
-
-  def hint_how_to_stop_asking
-    due = @allowed.select { |tool| @saved_approvals.hint_due?(tool.server, tool.name) }
-    times = Lyre::State::Approvals::HINT_AFTER
-    due.each { |tool| @output.notice(Lyre::Mcp::ApprovalQuestion.hint(tool, times:)) }
-  end
-
-  def outcome_of(text, seconds)
-    ended = @unanswerable.call
-    return ended if ended
-    return :overtaken if @wrote.call
-    return :timed_out if @silent
-
-    question.wait(text, @output, seconds:, &@unanswerable)
+  def chat
+    Lyre::Extensions::Chat.new(
+      conversation: id,
+      forgetting: @forgetting,
+      note: -> (started) { note_for(started) },
+      offers: @saved_offers,
+      tell: -> (line) { @output.notice(line) },
+      ask: -> (text, yes) { ask_owner(text, yes) },
+      approve: -> (text, tool, seconds) { @approvals.ask(text, tool, seconds) },
+      show: -> (message) { keep_images(message) }
+    )
   end
 
   def ask_owner(text, yes)

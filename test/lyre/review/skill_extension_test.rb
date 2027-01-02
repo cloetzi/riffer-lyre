@@ -14,15 +14,9 @@ describe Lyre::Review::SkillExtension do
       id: "a",
       sessions: folder.sessions,
       learned: draft,
-      note: nil,
-      offers: nil,
       source: -> { "review" },
       clock: -> { Time.at(0) },
-      forgetting: nil,
-      tell: -> (_line) { },
-      ask: -> (_text, _yes) { },
-      approve: Lyre::Mcp::AskingServer::NOBODY,
-      show: nil
+      chat: nil
     )
     registrar = Lyre::Review::SkillExtension.call(draft, episode, profile_skills:, auto: false).trial({})
     registrar.prompts.fetch(:skill).call(nil)

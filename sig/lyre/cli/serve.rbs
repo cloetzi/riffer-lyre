@@ -41,15 +41,5 @@ module Lyre::CLI::Serve
 
   def conversation_id: (String channel, String room) -> String
 
-  def build_router: (
-    Lyre::Config::Channel settings,
-    Lyre::Channel::_Channel channel,
-    Lyre::State::Journal journal,
-    Lyre::State::Conversations conversations,
-    Lyre::Background background,
-    Lyre::Agent agent,
-    log: ^(String) -> void
-  ) { (String id) -> Lyre::Conversation } -> Lyre::Daemon::Router
-
   def until_signalled: () { (Thread::Queue[String?]) -> String? } -> String?
 end
