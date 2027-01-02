@@ -19,7 +19,10 @@ describe Lyre::Extensions do
     it "reads no files of disabled extensions" do
       loaded, problems = load("persona", "skills", "recall")
 
-      assert_equal([%w[learned_skills mcp memory note reminders ruby_eval send_file forget], []], [loaded.keys, problems])
+      assert_equal(
+        [%w[learned_skills mcp memory note reminders ruby_eval send_file forget], []],
+        [loaded.keys, problems]
+      )
     end
 
     it "returns the problems of all extensions together" do
