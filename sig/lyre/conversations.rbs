@@ -1,0 +1,35 @@
+class Lyre::Conversations
+  @agent: Lyre::Agent
+  @clock: ^() -> Time
+  @log: ^(String) -> void
+  @saved: Lyre::State::Conversations
+  @sessions: Lyre::State::Sessions
+  @approvals: Lyre::State::Approvals
+  @eraser: Lyre::State::Eraser
+
+  attr_reader learned: Lyre::State::Learned
+
+  def initialize: (
+    Lyre::Agent agent,
+    Lyre::State state,
+    clock: ^() -> Time,
+    log: ^(String) -> void
+  ) -> void
+
+  def carried: (String id) -> Array[Riffer::Rig::Stores::MessageEntry]
+
+  def background: (Array[Lyre::Background::_Source] sources) -> Lyre::Background
+
+  def start: (
+    String id,
+    background: Lyre::Background,
+    on_turn: ^(
+      Array[Riffer::Messages::Base] messages,
+      Symbol? stop_reason,
+      Float seconds,
+      Hash[Symbol, Array[String]] approvals
+    ) -> void,
+    broken: ^(String problem) -> void,
+    close_seconds: Integer | Float
+  ) { (String reference, ^() -> bool stopped) -> String } -> Lyre::Actor
+end

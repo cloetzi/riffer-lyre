@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "support/mcp_test_server"
+require "support/offered_episode"
 
 describe Lyre::Extensions::Mcp do
   let(:running) { [] }
@@ -232,9 +233,8 @@ describe Lyre::Extensions::Mcp do
         :allowed
       end
 
-      episode = Object.new
-      episode.define_singleton_method(:approve) { approve }
-      episode.define_singleton_method(:show) { nil }
+      chat = OfferedEpisode.chat(approve:)
+      episode = Lyre::Extensions::Episode.new(id: "a", sessions: nil, learned: nil, source: nil, clock: nil, chat:)
       response = call_asking(offer, episode)
 
       assert_equal(

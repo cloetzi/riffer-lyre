@@ -22,11 +22,9 @@ module Lyre::CLI::Serve
         end
 
         err.puts("fingerprint #{agent.fingerprint}", agent.missing)
-        conversations = state.conversations(settings: agent.episodes, fingerprint: agent.fingerprint, clock: CLOCK)
-        state.keep_profile_skills(agent.profile_skills)
-        learned = state.learned(clock: CLOCK)
+        conversations = Lyre::Conversations.new(agent, state, clock: CLOCK, log:)
+        learned = conversations.learned
         last_runs = state.last_runs
-        approvals = state.approvals
         quiet_jobs, chat_jobs = agent.jobs.partition(&:quiet)
 
         turn_logs = channels.to_h { |settings, _channel|
@@ -57,28 +55,20 @@ module Lyre::CLI::Serve
                 clock: CLOCK,
                 on_turn: turn_logs.fetch(name)
               ) do |room|
-                conversations.episodes(conversation_id(name, room)).carried
+                conversations.carried(conversation_id(name, room))
               end
           end
 
-        reviews = Lyre::Review::Source.new(conversations:, sessions: state.sessions, learned:, agent:, clock: CLOCK)
-        background = Lyre::Background.new(conversations, [quiet, reviews], clock: CLOCK, log:)
+        background = conversations.background([quiet])
         channels.each do |settings, channel|
           name = settings.name
+          fetch = -> (reference, stopped) { channel.fetch_attachment(reference, stopped:) }
+          on_turn = turn_logs.fetch(name)
           journal = state.journal(name)
-          routers[name] = build_router(settings, channel, journal, conversations, background, agent, log:) do |id|
-            Lyre::Conversation.new(
-              agent:,
-              episodes: conversations.episodes(id),
-              learned:,
-              forgetting: Lyre::Forgetting.new(state.eraser, conversations),
-              news: conversations.news(id),
-              offers: conversations.offers(id),
-              approvals:,
-              photos: Lyre::Photos.new(conversations.media, shown: agent.images?),
-              clock: CLOCK,
-              on_turn: turn_logs.fetch(name)
-            )
+          allowed = settings.allowed
+          routers[name] = Lyre::Daemon::Router.new(channel, journal, allowed:, clock: CLOCK, log:) do |room, broken|
+            id = conversation_id(name, room)
+            conversations.start(id, background:, on_turn:, broken:, close_seconds: CLOSE_SECONDS, &fetch)
           end
         end
 
@@ -120,17 +110,6 @@ module Lyre::CLI::Serve
   end
 
   def conversation_id(channel, room) = "#{channel}:#{room}"
-
-  def build_router(settings, channel, journal, conversations, background, agent, log:)
-    Lyre::Daemon::Router.new(channel, journal, allowed: settings.allowed, clock: CLOCK, log:) do |room, broken|
-      conversation = yield(conversation_id(settings.name, room))
-      fetch = -> (reference, stopped) { channel.fetch_attachment(reference, stopped:) }
-      images = agent.images?
-      attachments = Lyre::Attachments.new(conversation.id, conversations, images:, speech: agent.speech, &fetch)
-
-      Lyre::Actor.new(conversation, attachments:, background:, log:, broken:, close_seconds: CLOSE_SECONDS)
-    end
-  end
 
   def until_signalled
     stopping = Thread::Queue.new

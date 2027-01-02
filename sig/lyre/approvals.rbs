@@ -1,0 +1,33 @@
+class Lyre::Approvals
+  @saved: Lyre::State::Approvals
+  @question: Lyre::OpenQuestion
+  @output: Lyre::Turn::_Output
+  @clock: ^() -> Time
+  @unanswerable: ^() -> (:unattended | :stopped)?
+  @wrote: ^() -> bool
+  @allowed: Array[Lyre::Mcp::AskedTool]
+  @silent: bool
+
+  attr_reader answers: Hash[Symbol, Array[String]]
+
+  def initialize: (
+    Lyre::State::Approvals saved,
+    Lyre::OpenQuestion question,
+    Lyre::Turn::_Output output,
+    clock: ^() -> Time,
+    unanswerable: ^() -> (:unattended | :stopped)?,
+    wrote: ^() -> bool
+  ) -> void
+
+  def ask: (String text, Lyre::Mcp::AskedTool tool, Integer | Float seconds) -> Lyre::Mcp::AskingServer::outcome
+
+  def owner_wrote: () -> void
+
+  def hint_how_to_stop_asking: () -> void
+
+  private
+
+  def outcome_of: (String text, Integer | Float seconds) -> Lyre::Mcp::AskingServer::outcome
+
+  def record: (:allowed | :refused | :timed_out outcome, Lyre::Mcp::AskedTool tool) -> void
+end

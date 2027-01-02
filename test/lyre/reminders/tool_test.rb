@@ -26,8 +26,15 @@ describe Lyre::Reminders::Tool do
     sessions.append("a", Riffer::Rig::Stores::MessageEntry.new(message:, recorded_at: "2027-01-05T09:00:00Z"))
   end
 
-  def call(action, turn: "owner", offers: nil, quote: self.quote(), **arguments)
-    episode = OfferedEpisode.build(folder, source: turn, offers:, now:, told:)
+  def call(
+    action,
+    turn: "owner",
+    offers: nil,
+    chat: OfferedEpisode.chat(offers:, told:),
+    quote: self.quote(),
+    **arguments
+  )
+    episode = OfferedEpisode.build(folder, source: turn, now:, chat:)
     tool = Lyre::Reminders::Tool.build(episode, offers: true)
     Lyre::TimeZone.use("UTC") { tool.new.call_with_validation(context: nil, action:, quote:, **arguments).content }
   end
@@ -135,7 +142,7 @@ describe Lyre::Reminders::Tool do
     end
 
     it "refuses where nobody can be asked" do
-      assert_equal("nothing was changed, because nobody can be asked here", offer(offers: nil))
+      assert_equal("nothing was changed, because nobody can be asked here", offer(chat: nil))
     end
 
     it "refuses what only a tool's result says" do

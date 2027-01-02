@@ -6,11 +6,7 @@ module Lyre::Forgetting::Tool
   NAME: String
   DESCRIPTION: String
 
-  def build: (Lyre::Extensions::Episode episode, Lyre::Forgetting forgetting) -> singleton(Riffer::Tool)
+  def build: (Lyre::Extensions::Chat chat) -> singleton(Riffer::Tool)
 
-  def call: (
-    Lyre::Extensions::Episode episode,
-    Lyre::Forgetting forgetting,
-    Array[String] words
-  ) -> Riffer::Tools::Response
+  def call: (Lyre::Extensions::Chat chat, Array[String] words) -> Riffer::Tools::Response
 end

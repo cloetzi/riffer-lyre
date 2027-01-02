@@ -9,17 +9,17 @@ module Lyre::Extensions::Forget
 
   def self.load(_profile, _settings)
     loaded = Lyre::Extensions::Loaded.new({}) do |_mcp, episode|
-      forgetting = episode&.forgetting
-      call(episode, forgetting) if episode && forgetting
+      chat = episode&.chat
+      call(chat) if chat
     end
 
     [loaded, []]
   end
 
-  def self.call(episode, forgetting)
+  def self.call(chat)
     Riffer::Rig.extension("forget") do |rig|
       rig.prompt(:forget) { PROMPT }
-      rig.tool(Lyre::Forgetting::Tool.build(episode, forgetting))
+      rig.tool(Lyre::Forgetting::Tool.build(chat))
     end
   end
 end

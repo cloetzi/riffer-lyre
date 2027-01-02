@@ -24,15 +24,9 @@ describe Lyre::Extensions::Recall do
         id:,
         sessions:,
         learned: nil,
-        forgetting: nil,
-        note: nil,
-        offers: nil,
         source: nil,
         clock: nil,
-        tell: nil,
-        ask: nil,
-        approve: nil,
-        show: nil
+        chat: nil
       )
     end
 

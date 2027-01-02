@@ -13,17 +13,13 @@ class Lyre::Conversation
   @news: Lyre::State::News
   @saved_offers: Lyre::State::Offers
   @saved_approvals: Lyre::State::Approvals
-  @allowed: Array[Lyre::Mcp::AskedTool]
   @offers: Lyre::Offers
   @photos: Lyre::Photos
   @unshown: Lyre::Prompt?
   @output: NotedOutput
   @clock: ^() -> Time
   @on_turn: ^(Array[Riffer::Messages::Base], Symbol?, Float, Hash[Symbol, Array[String]]) -> void
-  @approvals: Hash[Symbol, Array[String]]
-  @silent: bool
-  @unanswerable: ^() -> (:unattended | :stopped)?
-  @wrote: ^() -> bool
+  @approvals: Lyre::Approvals
   @refusal_told: bool
   @messages: Array[Riffer::Messages::Base]
   @stopped: ^() -> bool
@@ -135,15 +131,9 @@ class Lyre::Conversation
 
   def offered: (String id) -> Lyre::Extensions::Episode
 
+  def chat: () -> Lyre::Extensions::Chat
+
   def ask_owner: (String text, ^() -> String? yes) -> void
-
-  def approve: (String text, Lyre::Mcp::AskedTool tool, Integer | Float seconds) -> Lyre::Mcp::AskingServer::outcome
-
-  def record: (:allowed | :refused | :timed_out outcome, Lyre::Mcp::AskedTool tool) -> void
-
-  def hint_how_to_stop_asking: () -> void
-
-  def outcome_of: (String text, Integer | Float seconds) -> Lyre::Mcp::AskingServer::outcome
 
   def note_for: (String? started) -> String?
 end

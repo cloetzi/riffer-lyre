@@ -1,28 +1,26 @@
 # frozen_string_literal: true
 
 module OfferedEpisode
-  def self.build(
-    folder,
-    learned: folder.learned,
-    forgetting: nil,
-    offers: nil,
-    source: "owner",
-    now: Time.at(0),
-    told: [],
-    asked: {}
-  )
+  def self.build(folder, learned: folder.learned, source: "owner", now: Time.at(0), chat: nil)
     Lyre::Extensions::Episode.new(
       id: "a",
       sessions: folder.sessions,
       learned:,
+      source: -> { source },
+      clock: -> { now },
+      chat:
+    )
+  end
+
+  def self.chat(forgetting: nil, offers: nil, told: [], asked: {}, approve: Lyre::Mcp::AskingServer::NOBODY)
+    Lyre::Extensions::Chat.new(
+      conversation: "room",
       forgetting:,
       note: -> (_started) { },
       offers:,
-      source: -> { source },
-      clock: -> { now },
       tell: told.method(:<<).to_proc,
       ask: -> (text, yes) { asked[text] = yes },
-      approve: Lyre::Mcp::AskingServer::NOBODY,
+      approve:,
       show: -> (message) { message }
     )
   end

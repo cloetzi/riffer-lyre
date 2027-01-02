@@ -13,28 +13,16 @@ class Lyre::Extensions::Episode < Data
   attr_reader id: String
   attr_reader sessions: Lyre::State::Sessions
   attr_reader learned: _Learned
-  attr_reader forgetting: Lyre::Forgetting?
-  attr_reader note: ^(String? started) -> String?
-  attr_reader offers: Lyre::State::Offers?
   attr_reader source: ^() -> String
   attr_reader clock: ^() -> Time
-  attr_reader tell: ^(String line) -> void
-  attr_reader ask: ^(String text, ^() -> String? yes) -> void
-  attr_reader approve: Lyre::Mcp::AskingServer::approve
-  attr_reader show: ^(Riffer::Messages::User message) -> Riffer::Messages::User
+  attr_reader chat: Lyre::Extensions::Chat?
 
   def self.new: (
     id: String,
     sessions: Lyre::State::Sessions,
     learned: _Learned,
-    forgetting: Lyre::Forgetting?,
-    note: ^(String? started) -> String?,
-    offers: Lyre::State::Offers?,
     source: ^() -> String,
     clock: ^() -> Time,
-    tell: ^(String line) -> void,
-    ask: ^(String text, ^() -> String? yes) -> void,
-    approve: Lyre::Mcp::AskingServer::approve,
-    show: ^(Riffer::Messages::User message) -> Riffer::Messages::User
+    chat: Lyre::Extensions::Chat?
   ) -> instance
 end

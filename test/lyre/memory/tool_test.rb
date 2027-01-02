@@ -23,7 +23,8 @@ describe Lyre::Memory::Tool do
   end
 
   def remember(action: "add", file: "USER.md", quote: "I am vegetarian", max_chars: 100, turn: "owner", **arguments)
-    episode = OfferedEpisode.build(folder, source: turn, told:)
+    chat = OfferedEpisode.chat(told:) if turn == "owner"
+    episode = OfferedEpisode.build(folder, source: turn, chat:)
     tool = Lyre::Memory::Tool.build(episode, max_chars:)
     tool.new.call_with_validation(context: nil, action:, file:, quote:, **arguments).content
   end

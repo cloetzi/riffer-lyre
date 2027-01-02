@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/offered_episode"
 
 describe Lyre::Extensions::Note do
   describe ".load" do
@@ -9,27 +10,20 @@ describe Lyre::Extensions::Note do
       loaded.build(Lyre::Extensions::Mcp.call([], []), episode)
     end
 
+    def episode(chat)
+      Lyre::Extensions::Episode.new(id: "a", sessions: nil, learned: nil, source: nil, clock: nil, chat:)
+    end
+
     it "builds nothing without an episode" do
       assert_nil(build(nil))
     end
 
-    it "builds the extension otherwise" do
-      episode = Lyre::Extensions::Episode.new(
-        id: "a",
-        sessions: nil,
-        learned: nil,
-        forgetting: nil,
-        note: nil,
-        offers: nil,
-        source: nil,
-        clock: nil,
-        tell: nil,
-        ask: nil,
-        approve: nil,
-        show: nil
-      )
+    it "builds nothing for an episode outside a chat" do
+      assert_nil(build(episode(nil)))
+    end
 
-      assert_equal("note", build(episode).name)
+    it "builds the extension otherwise" do
+      assert_equal("note", build(episode(OfferedEpisode.chat)).name)
     end
   end
 end

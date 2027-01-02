@@ -44,13 +44,10 @@ module Lyre::CLI::Chat
   ) -> Integer
 
   def converse: (
-    Lyre::Conversation conversation,
-    Lyre::Attachments attachments,
-    Lyre::Background background,
+    Lyre::Conversations conversations,
     _Each[String] lines,
     Lyre::Actor::_Output output,
-    clock: ^() -> Time,
-    log: ^(String) -> void
+    clock: ^() -> Time
   ) -> void
 
   def until_left: (Lyre::Actor actor, Lyre::Actor::_Output output) { () -> void } -> bool

@@ -116,15 +116,9 @@ class Lyre::Review
       id:,
       sessions: @sessions,
       learned: draft,
-      forgetting: nil,
-      note: -> (_started) { },
-      offers: nil,
       source: -> { SOURCE },
       clock: @clock,
-      tell: -> (_line) { },
-      ask: -> (_text, _yes) { },
-      approve: Lyre::Mcp::AskingServer::NOBODY,
-      show: -> (message) { message }
+      chat: nil
     )
   end
 

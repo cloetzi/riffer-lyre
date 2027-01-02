@@ -14,15 +14,9 @@ describe Lyre::Review::SkillTool do
       id: "a",
       sessions:,
       learned: draft,
-      note: nil,
-      offers: nil,
       source: -> { "review" },
       clock: -> { Time.at(0) },
-      forgetting: nil,
-      tell: -> (_line) { },
-      ask: -> (_text, _yes) { },
-      approve: Lyre::Mcp::AskingServer::NOBODY,
-      show: nil
+      chat: nil
     )
   end
 

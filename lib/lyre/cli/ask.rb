@@ -24,7 +24,7 @@ module Lyre::CLI::Ask
   private
 
   def answer(agent, question, out, err)
-    runtime = agent.build_runtime(host: Riffer::Rig::Hosts::Null.new)
+    runtime = agent.build_runtime(host: Riffer::Rig::Hosts::Null.new, episode: nil)
     begin
       Lyre::CLI::Answer.call(runtime, question, out:, err:)
     ensure

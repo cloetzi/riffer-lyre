@@ -48,7 +48,7 @@ describe Lyre::Agent do
     Lyre::Agent.open(Lyre::Profile.new(profile.path), env:, clock: -> { 0.0 }, allow_writable:, sign_ins:, &)
   end
 
-  def build_runtime(agent, **) = agent.build_runtime(host: Riffer::Rig::Hosts::Null.new, **)
+  def build_runtime(agent, **) = agent.build_runtime(host: Riffer::Rig::Hosts::Null.new, episode: nil, **)
 
   def text_sent
     provider = ScriptedProvider.answer_with({content: "Hello."})
