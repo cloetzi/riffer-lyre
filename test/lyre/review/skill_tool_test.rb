@@ -21,7 +21,8 @@ describe Lyre::Review::SkillTool do
       forgetting: nil,
       tell: -> (_line) { },
       ask: -> (_text, _yes) { },
-      approve: Lyre::Mcp::AskingServer::NOBODY
+      approve: Lyre::Mcp::AskingServer::NOBODY,
+      show: nil
     )
   end
 

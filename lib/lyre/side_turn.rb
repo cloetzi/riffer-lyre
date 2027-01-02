@@ -62,7 +62,8 @@ class Lyre::SideTurn
       clock: @clock,
       tell: -> (_line) { },
       ask: -> (_text, _yes) { },
-      approve: Lyre::Mcp::AskingServer::NOBODY
+      approve: Lyre::Mcp::AskingServer::NOBODY,
+      show: -> (_message) { }
     )
   end
 end

@@ -21,6 +21,7 @@ class Lyre::Extensions::Episode < Data
   attr_reader tell: ^(String line) -> void
   attr_reader ask: ^(String text, ^() -> String? yes) -> void
   attr_reader approve: Lyre::Mcp::AskingServer::approve
+  attr_reader show: ^(Riffer::Messages::User message) -> void
 
   def self.new: (
     id: String,
@@ -33,6 +34,7 @@ class Lyre::Extensions::Episode < Data
     clock: ^() -> Time,
     tell: ^(String line) -> void,
     ask: ^(String text, ^() -> String? yes) -> void,
-    approve: Lyre::Mcp::AskingServer::approve
+    approve: Lyre::Mcp::AskingServer::approve,
+    show: ^(Riffer::Messages::User message) -> void
   ) -> instance
 end

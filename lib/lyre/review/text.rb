@@ -29,7 +29,7 @@ module Lyre::Review::Text
 
   def of(messages)
     results = messages
-      .select { |message| message.fetch(:source) == "tool" }
+      .select { |message| message.fetch(:role) == "tool" }
       .to_h { |message| [message.fetch(:tool_call_id), message] }
     messages.flat_map { |message| lines(message, results) }.join("\n")
   end

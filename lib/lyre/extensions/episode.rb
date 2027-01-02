@@ -11,5 +11,6 @@ Lyre::Extensions::Episode = Data.define(
   :clock,
   :tell,
   :ask,
-  :approve
+  :approve,
+  :show
 )

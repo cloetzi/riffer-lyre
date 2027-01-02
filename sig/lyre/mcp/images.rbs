@@ -1,0 +1,12 @@
+class Lyre::Mcp::Images
+  @mutex: Thread::Mutex
+  @waiting: Array[[String, Riffer::Messages::User::FilePart]]
+
+  def initialize: () -> void
+
+  def add: (String tool, Riffer::Messages::User::FilePart file) -> bool
+
+  def take: () -> Riffer::Messages::User?
+
+  def clear: () -> nil
+end

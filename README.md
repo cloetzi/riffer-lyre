@@ -254,7 +254,7 @@ Lyre can't tell whether your model can look at photos, so say so:
 "images": true
 ```
 
-Then the chat's model gets the photos that you send, up to 20 MB each and ten in one message, for as long as the episode lasts. Lyre takes JPEG, PNG, GIF and WebP, and goes by the first bytes of a photo rather than by what your app calls it. Without the setting, Lyre says that its model can't look at photos and answers only your words. The review sees `[photo]` in place of a photo, and never learns from the text in one as if you had said it. Until the endpoint reports how many tokens a request had, Lyre counts 1,500 for each photo.
+Then the chat's model gets the photos that you send, up to 20 MB each and ten in one message, for as long as the episode lasts. Lyre takes JPEG, PNG, GIF and WebP, and goes by the first bytes of a photo rather than by what your app calls it. Without the setting, Lyre says that its model can't look at photos and answers only your words. The review sees `[photo]` in place of a photo, and never learns from the text in one as if you had said it. Until the endpoint reports how many tokens a request had, Lyre counts 1,500 for each photo. With the setting, the model also gets the images that MCP tools return, with the same types and limits, right after the tool's result. They are saved with the episode, but are not carried into the next one.
 
 ### Turn speech into text
 

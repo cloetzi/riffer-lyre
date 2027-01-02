@@ -70,6 +70,25 @@ describe Lyre::Extensions::Mcp do
 
   def calls(server) = server.requests.count { |request| request.body&.fetch("method") == "tools/call" }
 
+  describe "the images of the tools" do
+    def hooks(episode)
+      offer = Lyre::Extensions::Mcp.call([], [], images: true)
+      offer.extension.call(episode).trial({}).hooks
+    end
+
+    it "asks the model without one more message when no tool returned an image" do
+      messages = []
+
+      hooks(nil).fetch(:before_request).each do |hook|
+        assert_equal(messages, hook.call(Riffer::Rig::Events::BeforeRequest.new(messages)))
+      end
+    end
+
+    it "changes nothing of the prompt that starts a turn" do
+      assert_equal([nil], hooks(nil).fetch(:before_prompt).map { |hook| hook.call(nil) })
+    end
+  end
+
   describe ".call" do
     [nil, 5, "", " ", "caf\xE9"].each do |name|
       it "leaves out a tool with the name #{name.inspect}, whatever the rules" do
@@ -215,6 +234,7 @@ describe Lyre::Extensions::Mcp do
 
       episode = Object.new
       episode.define_singleton_method(:approve) { approve }
+      episode.define_singleton_method(:show) { nil }
       response = call_asking(offer, episode)
 
       assert_equal(

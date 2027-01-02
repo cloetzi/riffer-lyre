@@ -6,6 +6,8 @@ class Lyre::Photos
 
   def add: (Riffer::Messages::Base message, Array[Lyre::Attachment] attachments) -> Riffer::Messages::Base
 
+  def keep: (String conversation, Array[Riffer::Messages::User::FilePart] files) -> Array[Lyre::Attachment::saved]
+
   def add_saved: (Hash[Symbol, untyped] saved) -> Hash[Symbol, untyped]
 
   private

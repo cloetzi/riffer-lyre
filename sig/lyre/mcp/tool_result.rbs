@@ -1,8 +1,15 @@
 module Lyre::Mcp::ToolResult
   CUT: Regexp
   OTHER_TYPES: Array[String]
+  LEFT_OUT_IMAGES: Hash[Symbol, String]
 
-  def self.to_response: (Hash[String, Lyre::Mcp::Connection::json] result, max_result: Integer) -> Riffer::Tools::Response
+  type keep = ^(Riffer::Messages::User::FilePart file) -> bool
+
+  def self.to_response: (Hash[String, Lyre::Mcp::Connection::json] result, max_result: Integer, ?keep: keep?) -> Riffer::Tools::Response
+
+  def self.keep_image: (Lyre::Mcp::Connection::json data, keep keep) -> Symbol
+
+  def self.image_notices: (Hash[Symbol, Integer] counts) -> Array[String]
 
   def self.cut?: (String answer) -> bool
 

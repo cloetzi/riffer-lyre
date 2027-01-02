@@ -210,6 +210,11 @@ class Lyre::Conversation
     @messages << message
   end
 
+  def keep_images(message)
+    @episodes.save_images(message, @photos.keep(id, message.files))
+    @messages << message
+  end
+
   def repeat(output)
     stop_reason = attempt(@prompts, output)
     if stop_reason == :context_window
@@ -285,7 +290,8 @@ class Lyre::Conversation
       clock: @clock,
       tell:,
       ask:,
-      approve: -> (text, tool, seconds) { approve(text, tool, seconds) }
+      approve: -> (text, tool, seconds) { approve(text, tool, seconds) },
+      show: -> (message) { keep_images(message) }
     )
   end
 

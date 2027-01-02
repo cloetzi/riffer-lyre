@@ -103,6 +103,8 @@ class Lyre::Conversation
 
   def keep: (Riffer::Messages::Base message, Lyre::Prompt prompt) -> void
 
+  def keep_images: (Riffer::Messages::User message) -> void
+
   def repeat: (Lyre::Turn::_Output output) -> Symbol?
 
   def runtime_with: (Lyre::Extensions::Mcp::Offer mcp) -> Riffer::Rig::Runtime

@@ -21,7 +21,8 @@ describe Lyre::Review::SkillExtension do
       forgetting: nil,
       tell: -> (_line) { },
       ask: -> (_text, _yes) { },
-      approve: Lyre::Mcp::AskingServer::NOBODY
+      approve: Lyre::Mcp::AskingServer::NOBODY,
+      show: nil
     )
     registrar = Lyre::Review::SkillExtension.call(draft, episode, profile_skills:, auto: false).trial({})
     registrar.prompts.fetch(:skill).call(nil)

@@ -54,6 +54,8 @@ class Lyre::State::Episodes
 
   def save: (Riffer::Messages::Base message, Lyre::Prompt prompt) -> void
 
+  def save_images: (Riffer::Messages::User message, Array[Lyre::Attachment::saved] attachments) -> void
+
   def say: (String text, job: String) -> void
 
   def note: (String line) -> void

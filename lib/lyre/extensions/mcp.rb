@@ -11,7 +11,7 @@ module Lyre::Extensions::Mcp
     [Lyre::Extensions::Loaded.new({}) { |mcp, episode| mcp.extension.call(episode) }, []]
   end
 
-  def self.call(servers, settings, approval_seconds: Lyre::Config::DEFAULT_APPROVAL_SECONDS)
+  def self.call(servers, settings, approval_seconds: Lyre::Config::DEFAULT_APPROVAL_SECONDS, images: false)
     listings = servers.to_h { |server| [server, server.listing] }
     settings_by_name = settings.to_h { |server_settings| [server_settings.name, server_settings] }
     offered = listings.flat_map do |server, listing|
@@ -35,13 +35,29 @@ module Lyre::Extensions::Mcp
     Offer.new(
       extension: lambda do |episode|
         approve = episode ? episode.approve : Lyre::Mcp::AskingServer::NOBODY
-        Riffer::Rig.extension("mcp") { |rig| builds.each { |build| rig.tool(build.call(approve)) } }
+        show = episode ? episode.show : -> (_message) { }
+        waiting = Lyre::Mcp::Images.new if images
+        Riffer::Rig.extension("mcp") do |rig|
+          builds.each { |build| rig.tool(build.call(approve, waiting)) }
+          show_images(rig, waiting, show) if waiting
+        end
       end,
       definitions: usable.to_h { |origin, _identifier, _build, _fault, definition| [origin, definition] },
       down:,
       left_out:
     )
   end
+
+  def self.show_images(rig, images, show)
+    rig.on(:before_prompt) { images.clear }
+    rig.on(:before_request) do |event|
+      message = images.take
+      show.call(message) if message
+      message ? event.messages + [message] : event.messages
+    end
+  end
+
+  private_class_method :show_images
 
   def self.offered_tools(server, definitions, settings, approval_seconds)
     definitions.filter_map do |definition|
@@ -59,7 +75,7 @@ module Lyre::Extensions::Mcp
       fault = definition_fault(identifier, definition)
       next [origin, identifier, nil, fault, nil] if fault
 
-      build = lambda do |approve|
+      build = lambda do |approve, images|
         asks = rule == :ask
         if asks
           patterns = settings.ask.select { |pattern| Lyre::Mcp::ToolRules.decide(name, ask: [pattern]) == :ask }
@@ -72,7 +88,8 @@ module Lyre::Extensions::Mcp
           asking || server,
           definition,
           timeout: asks ? settings.timeout.to_f + approval_seconds.to_f : settings.timeout,
-          max_result: settings.max_result
+          max_result: settings.max_result,
+          images:
         )
       end
 
