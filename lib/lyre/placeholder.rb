@@ -1,7 +1,12 @@
 # frozen_string_literal: true
 
 module Lyre::Placeholder
-  TEXTS = {"photo" => "[photo]", "voice" => "[voice message]", "file" => "[file]"}.freeze
+  TEXTS = {
+    "photo" => "[photo]",
+    "voice" => "[voice message]",
+    "heard" => "[from a voice message]",
+    "file" => "[file]"
+  }.freeze
 
   def self.add(text, kinds)
     [text, *kinds.map { |kind| TEXTS.fetch(kind) }].reject { |part| part.strip.empty? }.join(" ")

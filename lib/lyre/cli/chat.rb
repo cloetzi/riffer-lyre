@@ -40,7 +40,8 @@ module Lyre::CLI::Chat
           .new(
             CONVERSATION,
             conversations,
-            images: agent.images?
+            images: agent.images?,
+            speech: agent.speech
           ) do |_reference, _stopped|
             raise Lyre::Channel::AttachmentGone, "the terminal has no attachments"
           end
