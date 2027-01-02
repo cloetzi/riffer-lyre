@@ -1,0 +1,143 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "support/running_sandbox"
+
+describe Lyre::Sandbox do
+  let(:listener) { TCPServer.new("127.0.0.1", 0) }
+  let(:client) { client_of(listener.local_address.ip_port) }
+  let(:finished) { JSON.parse(File.readlines("test/fixtures/sandbox_protocol/answers.jsonl").fetch(1)) }
+
+  after { listener.close }
+
+  def client_of(port, **) = Lyre::Sandbox.new("127.0.0.1:#{port}", **)
+
+  def run_code(client, code = "1 + 1") = client.run("room-1", code) { false }
+
+  def failed(reason) = Lyre::Sandbox::Failed.new(reason:)
+
+  def answering(*lines)
+    server = Thread.new do
+      connection = listener.accept
+      request = connection.gets
+      lines.each { |line| connection.write(line.is_a?(Hash) ? "#{JSON.generate(line)}\n" : line) }
+      connection.close
+      request
+    end
+
+    result = yield
+    [result, server.value]
+  end
+
+  def result_of(*lines) = answering({"event" => "started"}, *lines) { run_code(client) }.first
+
+  describe ".address?" do
+    it "takes a name or an address with a port" do
+      addresses = %w[sandbox:4000 10.0.0.2:4000 \[::1\]:4000 sandbox.example.org:65535]
+
+      assert_equal(addresses, addresses.select { |address| Lyre::Sandbox.address?(address) })
+    end
+  end
+
+  describe "#run" do
+    it "says that the sandbox can't be reached, and tries again the next time" do
+      port = listener.local_address.ip_port
+      listener.close
+      first = run_code(client_of(port))
+      second = TCPServer.open("127.0.0.1", port) do |again|
+        Thread.new { again.accept.close }
+        run_code(client_of(port))
+      end
+
+      assert_equal([failed(Lyre::Sandbox::UNREACHABLE), failed(Lyre::Sandbox::BROKEN_OFF)], [first, second])
+    end
+
+    it "says that the sandbox has no such name" do
+      assert_equal(
+        failed(Lyre::Sandbox::UNREACHABLE),
+        Lyre::Sandbox.new("no-sandbox.invalid:4000").run("a", "1") { false }
+      )
+    end
+
+    it "gives up when its turn doesn't come" do
+      busy = client_of(listener.local_address.ip_port, turn_seconds: 0.2)
+
+      assert_equal(failed(Lyre::Sandbox::BUSY), run_code(busy))
+    end
+
+    it "gives up when the code has started and no answer comes" do
+      slow = client_of(listener.local_address.ip_port, run_seconds: 0.2)
+      server = Thread.new { listener.accept.tap { |connection| connection.puts("{\"event\":\"started\"}") } }
+
+      assert_equal(failed(Lyre::Sandbox::SILENT), run_code(slow))
+    ensure
+      server.value.close
+    end
+
+    it "hangs up when it is stopped, before and after the code started" do
+      hung_up = [[], ["{\"event\":\"started\"}"]].map do |lines|
+        server = Thread.new do
+          connection = listener.accept
+          connection.gets
+          connection.puts(*lines) if lines.any?
+          connection.read
+        end
+
+        asked = 0
+        [client.run("a", "1") { (asked += 1) > 3 }, server.value]
+      end
+
+      assert_equal([[nil, ""], [nil, ""]], hung_up)
+    end
+
+    it "passes on why the sandbox refused" do
+      result, = answering({"event" => "refused", "reason" => "Full."}) { run_code(client) }
+
+      assert_equal(failed("The sandbox refused to run the code: Full."), result)
+    end
+
+    it "says that the connection broke off" do
+      assert_equal(failed(Lyre::Sandbox::BROKEN_OFF), result_of)
+    end
+
+    it "takes only the answers that it knows" do
+      starts = [{"event" => "other"}, {"event" => "refused"}, "{\n", "[]\n"].map do |line|
+        answering(line) { run_code(client) }.first
+      end
+
+      ends = [
+        finished.merge("event" => "file"),
+        finished.merge("output" => nil),
+        finished.merge("value" => 2),
+        finished.merge("error" => "x" * 20_000),
+        finished.merge("lost" => "no"),
+        finished.except("new_values"),
+        "\xFF\n",
+        "x" * 500_000
+      ].map { |line| result_of(line) }
+
+      assert_equal([failed(Lyre::Sandbox::NOT_UNDERSTOOD)], (starts + ends).uniq)
+    end
+
+    it "sends the request of the protocol and gives its answer" do
+      result, request = answering({"event" => "started"}, finished) { run_code(client) }
+
+      assert_equal(
+        [
+          JSON.parse(File.readlines("test/fixtures/sandbox_protocol/requests.jsonl").first),
+          Lyre::Sandbox::Ran.new(**finished.except("event").transform_keys(&:to_sym))
+        ],
+        [JSON.parse(request), result]
+      )
+    end
+
+    it "takes the longest answer that the sandbox gives" do
+      sandbox = RunningSandbox.new
+      result = run_code(client_of(sandbox.port), "puts \"\\0\" * 20_000; \"\\0\" * 20_000")
+
+      assert_equal([true, true], [result.output, result.value].map { |text| text.end_with?(" bytes.]") })
+    ensure
+      sandbox.close
+    end
+  end
+end

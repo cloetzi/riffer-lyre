@@ -227,6 +227,15 @@ describe Lyre::Config::Schema do
       )
     end
 
+    ["sandbox", "http://sandbox:4000", "sandbox:0", "sandbox:70000", "[sandbox]:4000", "a b:1", 4000].each do |address|
+      it "reports a sandbox.address of #{address.inspect}" do
+        assert_equal(
+          ["#{path}: \"sandbox.address\" must be a host and a port, such as \"sandbox:4000\""],
+          check({"model" => "mock/model", "sandbox" => {"address" => address}}, sources_for("model", "sandbox.address"))
+        )
+      end
+    end
+
     it "reports an episodes.idle_hours that is not a positive number" do
       assert_equal(
         ["#{path}: \"episodes.idle_hours\" must be a positive number"],
@@ -650,6 +659,7 @@ describe Lyre::Config::Schema do
         "schedule" => {"chat_jobs" => false, "offers" => false},
         "backup" => {"key" => %w[BACKUP_KEY]},
         "extensions" => {"disabled" => %w[mcp skills]},
+        "sandbox" => {"address" => "sandbox:4000"},
         "channels" => {"matrix" => MatrixSettings::WRITTEN},
         "mcp" => {
           "servers" => {
@@ -679,6 +689,7 @@ describe Lyre::Config::Schema do
         "approvals.timeout",
         "learning.memory",
         "learning.skills",
+        "sandbox.address",
         "memory.max_chars",
         "schedule.chat_jobs",
         "schedule.offers",

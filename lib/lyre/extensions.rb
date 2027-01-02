@@ -10,6 +10,7 @@ module Lyre::Extensions
     "note" => Note,
     "reminders" => Reminders,
     "recall" => Recall,
+    "ruby_eval" => RubyEval,
     "forget" => Forget
   }.freeze
 

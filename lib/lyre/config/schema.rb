@@ -167,6 +167,11 @@ module Lyre::Config::Schema
     known ? nil : "must be an array of Matrix users, such as \"@name:example.org\""
   end
 
+  SANDBOX_ADDRESS_CHECK = lambda do |value|
+    known = value.is_a?(String) && Lyre::Sandbox.address?(value)
+    known ? nil : "must be a host and a port, such as \"sandbox:4000\""
+  end
+
   HTTP_CHECK = -> (entry) { plain_http_problems("url", entry) }
   SERVER_CHECK = -> (entry) { plain_http_problems("url", entry) + oauth_problems(entry) }
   HOMESERVER_HTTP_CHECK = -> (entry) { plain_http_problems("homeserver", entry) }
@@ -227,6 +232,9 @@ module Lyre::Config::Schema
       "backup" => Branch.new(children: {"key" => Leaf.new(check: KEY_CHECK, required: true)}),
       "extensions" => Branch.new(children: {"disabled" => Leaf.new(check: EXTENSIONS_CHECK)}),
       "recall" => Branch.new(children: {"max_results" => Leaf.new(check: POSITIVE_INTEGER_CHECK)}),
+      "sandbox" => Branch.new(
+        children: {"address" => Leaf.new(check: SANDBOX_ADDRESS_CHECK, required: true)}
+      ),
       "channels" => Branch.new(
         children: {
           "matrix" => Branch.new(

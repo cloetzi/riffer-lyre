@@ -41,9 +41,13 @@ class RunningSandbox
     JSON.parse(ask({"request" => "run", "workspace" => workspace, "code" => code}).last)
   end
 
-  def close
+  def stop_listening
     @thread.kill.join
     @listener.close
+  end
+
+  def close
+    stop_listening
     @evaluator.close
     FileUtils.remove_entry(@folder)
   end
