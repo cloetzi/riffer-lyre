@@ -84,6 +84,36 @@ describe Lyre::Mcp::SignIn do
     end
   end
 
+  describe "#save" do
+    it "signs in with the registered client" do
+      sign_in.save({"client_id" => "registered", "client_secret" => "hunter2"}, {"access_token" => "new"})
+
+      assert_equal(
+        ["new", {"client_id" => "registered", "client_secret" => "hunter2"}],
+        [sign_in.access_token, folder.saved.read("calendar")["client"]]
+      )
+    end
+
+    it "leaves a secret out that the settings name" do
+      signed_in = folder.sign_in(server.url, client_id: "lyre", client_secret: "hunter2")
+      signed_in.save({**signed_in.client, "issuer" => account.issuer}, {"access_token" => "new"})
+
+      assert_equal(
+        ["new", {"client_id" => "lyre", "issuer" => account.issuer}],
+        [signed_in.access_token, folder.saved.read("calendar")["client"]]
+      )
+    end
+  end
+
+  describe "#forget" do
+    it "deletes the tokens and the client" do
+      folder.write(server)
+      sign_in.forget
+
+      assert_empty(folder.saved.read("calendar"))
+    end
+  end
+
   describe "#renew" do
     it "keeps the sign-in when the sign-in server can't answer now" do
       folder.write(server)

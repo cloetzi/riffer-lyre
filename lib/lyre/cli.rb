@@ -13,6 +13,8 @@ module Lyre::CLI
            lyre backup --state DIR PROFILE_DIR > FILE
            lyre restore --state DIR PROFILE_DIR < FILE
            lyre learned --state DIR [log | undo ID]
+           lyre mcp login [SERVER] --state DIR PROFILE_DIR
+           lyre mcp logout SERVER --state DIR PROFILE_DIR
   TEXT
 
   CHANGE = /\A\d+\z/
@@ -64,6 +66,8 @@ module Lyre::CLI
 
     when "learned"
       learned(rest, out:, err:)
+    when "mcp"
+      mcp(rest, input:, out:, err:, env:)
     else
       refuse("unknown command #{command.inspect}", err)
     end
@@ -123,6 +127,29 @@ module Lyre::CLI
       Lyre::CLI::Learned.undo(state_dir, Integer(id, 10), out:, err:)
     else
       refuse("learned takes nothing, \"log\", or \"undo\" and the number of a change", err)
+    end
+  end
+
+  def mcp(arguments, input:, out:, err:, env:)
+    state_dir, (command, *names, profile_dir) = take_state_dir(arguments)
+    return refuse("mcp needs --state and a folder", err) unless state_dir
+
+    name, *extra = names
+    known = command == "login" || (command == "logout" && name)
+    if !known || profile_dir.nil? || extra.any?
+      return refuse("mcp takes \"login\" or \"logout\", a server and one profile folder", err)
+    end
+
+    misuse = missing_folder(profile_dir)
+    return refuse(misuse, err) if misuse
+
+    profile = Lyre::Profile.new(profile_dir)
+    if name.nil?
+      Lyre::CLI::Mcp.list(profile, state_dir, out:, err:, env:)
+    elsif command == "login"
+      Lyre::CLI::Mcp.login(profile, state_dir, name, input:, out:, err:, env:)
+    else
+      Lyre::CLI::Mcp.logout(profile, state_dir, name, out:, err:, env:)
     end
   end
 

@@ -1,0 +1,40 @@
+class Lyre::Mcp::Authorization
+  interface _Request
+    def authorization_server: () -> String
+    def scopes: () -> Array[String]
+  end
+
+  interface _Storage
+    def tokens: () -> Lyre::Mcp::SignIn::entry
+    def client_information: () -> Lyre::Mcp::SignIn::entry
+    def save_client_information: (Lyre::Mcp::SignIn::entry info) -> void
+  end
+
+  interface _Flow
+    def authorization_url: () -> URI::Generic?
+    def run!: (server_url: String, resource_metadata_url: String?, scope: String?) -> Symbol
+    def finish!: (server_url: String, callback_params: Hash[String, String]) -> Symbol
+  end
+
+  type allowed = ^(_Request request) -> bool
+
+  REDIRECT: String
+  ABOUT_LYRE: Hash[String, String | Array[String]]
+
+  @url: String
+  @storage: _Storage
+  @flow: _Flow
+
+  def self.parameters: (String address) -> Hash[String, String]?
+
+  def initialize: (
+    url: String,
+    client: Lyre::Mcp::SignIn::entry,
+    allowed: allowed | Method,
+    ?request_seconds: Integer | Float
+  ) -> void
+
+  def start: (Hash[String, String] challenge, Array[String] scopes) -> String
+
+  def finish: (Hash[String, String] parameters) -> [Lyre::Mcp::SignIn::entry, Lyre::Mcp::SignIn::entry]
+end

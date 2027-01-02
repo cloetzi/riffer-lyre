@@ -49,6 +49,31 @@ module MCP
         def http_client_customizer: () -> ^(Faraday::Connection) -> void
       end
 
+      class AuthorizationRequest
+        attr_reader authorization_server: String
+        attr_reader scopes: Array[String]
+      end
+
+      class InMemoryStorage
+        attr_reader tokens: Hash[String, untyped]
+        attr_reader client_information: Hash[String, untyped]
+        def initialize: () -> void
+        def save_client_information: (Hash[String, untyped] info) -> void
+      end
+
+      class Provider
+        include _Provider
+
+        def initialize: (
+          client_metadata: Hash[String, untyped],
+          redirect_uri: String,
+          redirect_handler: ^(URI::Generic) -> void,
+          storage: InMemoryStorage,
+          authorization_request_validator: ^(AuthorizationRequest) -> bool | Method,
+          http_client_customizer: ^(Faraday::Connection) -> void
+        ) -> void
+      end
+
       module Discovery
         def self.parse_www_authenticate: (String? header) -> Hash[String, String]
         def self.secure_url?: (String url) -> bool
@@ -62,7 +87,14 @@ module MCP
         class InvalidGrantError < AuthorizationError
         end
 
+        class AuthorizationRefusedError < AuthorizationError
+        end
+
+        attr_reader authorization_url: URI::Generic?
+
         def initialize: (provider: _Provider) -> void
+        def run!: (server_url: String, resource_metadata_url: String?, scope: String?) -> Symbol
+        def finish!: (server_url: String, callback_params: Hash[String, String]) -> Symbol
         def refresh!: (server_url: String, ?resource_metadata_url: String?) -> Symbol
       end
     end

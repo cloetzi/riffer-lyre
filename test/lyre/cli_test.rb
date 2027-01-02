@@ -14,7 +14,9 @@ describe Lyre::CLI do
       "       lyre serve [--dev] --state DIR PROFILE_DIR\n" \
       "       lyre backup --state DIR PROFILE_DIR > FILE\n" \
       "       lyre restore --state DIR PROFILE_DIR < FILE\n" \
-      "       lyre learned --state DIR [log | undo ID]\n"
+      "       lyre learned --state DIR [log | undo ID]\n" \
+      "       lyre mcp login [SERVER] --state DIR PROFILE_DIR\n" \
+      "       lyre mcp logout SERVER --state DIR PROFILE_DIR\n"
   }
 
   let(:folders) { [] }
@@ -263,6 +265,41 @@ describe Lyre::CLI do
         nothing = [0, "Lyre has learned nothing yet.\n", ""]
 
         assert_equal([nothing, nothing, [1, "", "nothing was undone: there is no change 8\n"]], results)
+      end
+    end
+
+    it "prints usage and returns 2 when mcp gets no state folder" do
+      assert_equal([2, "", "lyre: mcp needs --state and a folder\n#{usage}"], start("mcp", "login", "profile"))
+    end
+
+    [[], %w[login], %w[logout profile], %w[list calendar profile], %w[login calendar mail profile]].each do |action|
+      it "prints usage and returns 2 for mcp #{action.join(" ")}" do
+        assert_equal(
+          [2, "", "lyre: mcp takes \"login\" or \"logout\", a server and one profile folder\n#{usage}"],
+          start("mcp", *action, "--state", "state")
+        )
+      end
+    end
+
+    it "prints usage and returns 2 when the profile folder of mcp does not exist" do
+      assert_equal(
+        [2, "", "lyre: no such folder: \"calendar\"\n#{usage}"],
+        start("mcp", "login", "calendar", "--state", "state")
+      )
+    end
+
+    it "lists the servers that need a sign-in, and signs in and out" do
+      profile = mock_profile
+      Dir.mktmpdir do |state|
+        Lyre::State.open(state, profile: Lyre::Profile.new(profile), &:itself)
+        results = [%w[login], %w[login calendar], %w[logout calendar]].map do |action|
+          start("mcp", *action, "--state", state, profile)
+        end
+
+        unknown = [1, "", "no MCP server \"calendar\" with \"oauth\" is in the settings\n"]
+        none = [0, "No MCP server in the settings has \"oauth\", so none needs a sign-in.\n", ""]
+
+        assert_equal([none, unknown, unknown], results)
       end
     end
 
