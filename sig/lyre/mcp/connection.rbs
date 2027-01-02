@@ -55,6 +55,8 @@ class Lyre::Mcp::Connection
 
   def connect: () -> void
 
+  def sign_in_challenge: () -> Hash[String, String]
+
   def reconnect: () -> Lyre::Mcp::Connection
 
   def modern?: () -> bool

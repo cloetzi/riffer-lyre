@@ -100,7 +100,7 @@ class Lyre::CLI::Login
       "- You compare emoji once more.",
       "- Lyre stays in its rooms, but can't read the messages from before."
     )
-    yes?("Make a new identity?")
+    Lyre::CLI::Question.yes?("Make a new identity?", input: @input, out: @out)
   end
 
   def ask_to_verify(user)
@@ -113,12 +113,6 @@ class Lyre::CLI::Login
   def same?(emoji)
     shown = emoji.map { |one| "#{one.fetch("symbol")} #{one.fetch("name")}" }
     @out.puts(shown.join("  "))
-    yes?("Does your app show the same emoji in the same order?")
-  end
-
-  def yes?(question)
-    @out.print("#{question} [y/N] ")
-    @out.flush
-    @input.gets.to_s.strip.match?(/\Ay(?:es)?\z/i)
+    Lyre::CLI::Question.yes?("Does your app show the same emoji in the same order?", input: @input, out: @out)
   end
 end

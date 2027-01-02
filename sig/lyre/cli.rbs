@@ -22,6 +22,8 @@ module Lyre::CLI
 
   def learned: (Array[String] arguments, out: IO, err: IO) -> Integer
 
+  def mcp: (Array[String] arguments, input: IO, out: IO, err: IO, env: Hash[String, String]) -> Integer
+
   def ask: (Array[String] arguments, out: IO, err: IO, env: Hash[String, String]) -> Integer
 
   def with_state_dir: (

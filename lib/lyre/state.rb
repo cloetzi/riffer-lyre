@@ -118,6 +118,10 @@ class Lyre::State
 
   def self.profile_skills_path(path) = File.join(path, "runtime", "profile_skills.jsonl")
 
+  def self.sign_ins(path, writes)
+    Lyre::State::SignIns.new(Lyre::State::Folder.create(File.join(path, "runtime", "mcp-tokens")), writes)
+  end
+
   private_class_method :new, :claim, :claim_empty, :lock, :beside, :allowed_path
 
   # @dynamic sessions, eraser
@@ -149,7 +153,7 @@ class Lyre::State
     Lyre::State::Journal.new(File.join(runtime_folder("journals"), "#{channel}.jsonl"), @writes)
   end
 
-  def sign_ins = Lyre::State::SignIns.new(runtime_folder("mcp-tokens"), @writes)
+  def sign_ins = Lyre::State.sign_ins(@path, @writes)
 
   def learned(clock:) = Lyre::State::Learned.new(File.join(@path, "learned"), @writes, clock:)
 
