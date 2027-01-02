@@ -72,6 +72,7 @@ class Lyre::Actor
   @mutex: Thread::Mutex
   @arrived: Thread::ConditionVariable
   @waiting: Array[entry]
+  @said_meanwhile: Array[Saying]
   @running: bool
   @stopped: bool
   @closing: bool
@@ -167,6 +168,14 @@ class Lyre::Actor
   def recover: (StandardError error, Array[Lyre::Prompt] prompts, _Output output) -> void
 
   def say_now: (Saying entry) -> void
+
+  def say_meanwhile: () -> nil
+
+  def save_said_meanwhile: () -> void
+
+  def deliver: (Saying entry) -> void
+
+  def save_said: (Saying entry) -> void
 
   def recover_interrupted: (Interrupted entry) -> void
 

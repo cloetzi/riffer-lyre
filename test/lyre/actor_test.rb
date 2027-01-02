@@ -1122,6 +1122,11 @@ describe Lyre::Actor do
       ConversationFolder.texts(messages.select { |message| message.fetch(:role).to_s == "tool" })
     end
 
+    def conversation_in(call)
+      messages = call.fetch(:messages).reject { |message| message.fetch(:role).to_s == "system" }
+      messages.map { |message| message.fetch(:role).to_s }.zip(ConversationFolder.texts(messages))
+    end
+
     def answer(outcome) = Lyre::Mcp::AskingServer::ANSWERS.fetch(outcome)
 
     it "runs it after a yes, which finishes the yes and is not passed on" do
@@ -1260,6 +1265,63 @@ describe Lyre::Actor do
       end
 
       assert_equal([[answer(:refused)], []], [results(provider), called])
+    end
+
+    describe "while a reminder is due" do
+      def remind_during_the_question(*words)
+        with_actor do |actor|
+          actor.post(prompt("Delete it"), output)
+          asked = output.take(1)
+          actor.say("Call the garage.", output, job: "garage")
+          reminded = output.take(1)
+          words.each_with_index do |word, index|
+            actor.post(prompt(word), output)
+            output.take(1) if index < words.size - 1
+          end
+
+          asked + reminded + output.take(1)
+        end
+      end
+
+      it "writes it at once, and a yes after it still allows the call" do
+        provider = ScriptedProvider.answer_with(calling("delete"), {content: "Deleted."}, {content: "Fine."})
+        lines = remind_during_the_question("yes")
+        with_actor do |actor|
+          actor.post(prompt("Thanks"), output)
+          output.take(1)
+        end
+
+        assert_equal(
+          [
+            [question("delete"), [:notice, "Call the garage."], [:answer, "Deleted."]],
+            ["delete"],
+            [
+              ["user", "Delete it"],
+              ["assistant", ""],
+              ["tool", "delete ran"],
+              ["assistant", "Deleted.\n\nCall the garage."],
+              %w[user Thanks]
+            ]
+          ],
+          [lines, called, conversation_in(provider.calls.last)]
+        )
+      end
+
+      it "leaves a history that the model can go on from when the turn is stopped" do
+        provider = ScriptedProvider.answer_with(calling("delete"), {content: "Fine."})
+        remind_during_the_question("stop", "Thanks")
+
+        assert_equal(
+          [
+            ["user", "Delete it"],
+            ["assistant", ""],
+            ["tool", "The call was cancelled."],
+            ["assistant", "Call the garage."],
+            %w[user Thanks]
+          ],
+          conversation_in(provider.calls.last)
+        )
+      end
     end
 
     it "is not answered by a job, which waits for its turn" do
