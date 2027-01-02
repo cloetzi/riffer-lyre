@@ -6,8 +6,13 @@ require "socket"
 
 class FakeHomeserver
   WAIT_SECONDS = 20
+  VOICE = {kind: "voice", media_type: "audio/ogg", size: 4, reference: "voice"}.freeze
+
+  attr_reader :fetched
 
   def initialize(folder)
+    @folder = folder
+    @fetched = []
     @mutex = Mutex.new
     @messages = []
     @transactions = []
@@ -17,7 +22,7 @@ class FakeHomeserver
     @accepting = Thread.new { loop { serve(@listener.accept) } }
   end
 
-  def say(text, room:, sender:)
+  def say(text, room:, sender:, attachments: [])
     @mutex.synchronize do
       number = @messages.size + 1
       sent_at_ms = (Time.now.to_r * 1000).to_i
@@ -30,7 +35,7 @@ class FakeHomeserver
           sent_at_ms:,
           text:,
           reply_to: nil,
-          attachments: []
+          attachments:
         }
       deliver(number) if @connected
     end
@@ -79,12 +84,27 @@ class FakeHomeserver
   end
 
   def receive(command)
-    return unless command.fetch("command") == "send"
+    case command.fetch("command")
+    when "send"
+      take_text(command)
+    when "fetch"
+      hand_over_file(command)
+    end
+  end
 
+  def hand_over_file(command)
+    request = command.fetch("request")
+    @fetched << command.fetch("reference")
+    file = File.join(@folder, "attachment-#{request}")
+    File.write(file, "OggS")
+    @mutex.synchronize { write(event: "fetched", request:, file:) }
+  end
+
+  def take_text(command)
     transaction = command.fetch("transaction")
+    @mutex.synchronize { write(event: "sent", request: command.fetch("request"), id: "$#{transaction}") }
     @sent << command.values_at("room", "text") unless @transactions.include?(transaction)
     @transactions |= [transaction]
-    @mutex.synchronize { write(event: "sent", request: command.fetch("request"), id: "$#{transaction}") }
   end
 
   def write(event) = @connected.puts(JSON.generate(event))
