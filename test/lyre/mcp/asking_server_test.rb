@@ -46,7 +46,7 @@ describe Lyre::Mcp::AskingServer do
       assert_equal([tool], asked)
     end
 
-    %i[refused timed_out unattended].each do |outcome|
+    %i[refused timed_out overtaken unattended].each do |outcome|
       it "answers with an error when the call is #{outcome}, and doesn't pass it on" do
         text = Lyre::Mcp::AskingServer::ANSWERS.fetch(outcome)
 

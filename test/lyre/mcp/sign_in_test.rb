@@ -130,7 +130,7 @@ describe Lyre::Mcp::SignIn do
       text = folder.hold_writes { renew }
 
       assert_equal(
-        ["its sign-in could not be saved: Connection timed out - another command holds", 0],
+        ["its sign-in could not be saved: #{Errno::ETIMEDOUT.new.message} - another command holds", 0],
         [text[/\A.* holds/], account.renewals.size]
       )
     end

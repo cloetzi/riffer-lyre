@@ -1178,6 +1178,49 @@ describe Lyre::Actor do
       )
     end
 
+    it "asks no second question before the model has read the other words that answered the first" do
+      provider = ScriptedProvider.answer_with(calling("delete", "send"), {content: "I did neither."})
+      lines = with_actor do |actor|
+        actor.post(prompt("Do both"), output)
+        first = output.take(1)
+        actor.post(prompt("No, leave it alone"), output)
+        first + output.take(1)
+      end
+
+      assert_equal(
+        [
+          [question("delete"), [:answer, "I did neither."]],
+          [answer(:refused), answer(:overtaken)],
+          "No, leave it alone",
+          []
+        ],
+        [lines, results(provider), ConversationFolder.texts(provider.calls.last.fetch(:messages)).last, called]
+      )
+    end
+
+    it "allows the call with the caption of a photo, which the model sees in the same turn" do
+      provider = ScriptedProvider.answer_with(calling("delete"), {content: "Deleted."})
+      photo = prompt("yes [photo]", said: "yes", attachments: [Attachments.photo("receipt")])
+      with_actor do |actor|
+        actor.post(prompt("Delete it"), output)
+        output.take(1)
+        actor.post(photo, output)
+        2.times { output.wait_until_finished }
+      end
+
+      assert_equal(
+        [["delete ran"], "yes [photo]", 2, ["GIF89a of receipt"]],
+        [
+          results(provider),
+          ConversationFolder.texts(provider.calls.last.fetch(:messages)).last,
+          provider.calls.size,
+          folder.entries.grep(Riffer::Rig::Stores::MessageEntry).flat_map { |entry|
+            entry.message.fetch(:attachments, []).map { |kept| folder.media.read(kept.fetch(:sha256)) }
+          }
+        ]
+      )
+    end
+
     it "takes a spoken yes for a no, and says so in the same turn" do
       endpoint = SpeechEndpoint.new(SpeechEndpoint.text("Yes."))
       speech = Lyre::Config::Speech.new(url: endpoint.url, key: nil, model: "whisper", timeout: 30)

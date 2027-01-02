@@ -98,11 +98,12 @@ class Lyre::Actor
   def receive(prompt, output)
     question = @conversation.question
     delivered = question.delivered
+    words = prompt.said || prompt.text
     from_owner = prompt.source == "owner"
-    return output.done if from_owner && question.allow(delivered, prompt.said || prompt.text)
+    return output.done if from_owner && prompt.attachments.empty? && question.allow(delivered, words)
 
     add(Message.new(prompt:, output:, question: delivered))
-    question.refuse(delivered) if from_owner
+    question.allow(delivered, words) || question.refuse(delivered) if from_owner
   end
 
   def add(entry)
@@ -144,6 +145,12 @@ class Lyre::Actor
 
       :unattended if @closing || !from_owner
     end
+  end
+
+  def wrote_meanwhile?(joinable) = @mutex.synchronize { joining_messages(joinable).any? }
+
+  def joining_messages(joinable)
+    messages_in(@waiting.take_while { |entry| joinable && entry.is_a?(Message) && joins?(entry) })
   end
 
   def work
@@ -202,6 +209,7 @@ class Lyre::Actor
     end
 
     unanswerable = -> { unanswerable(joinable) }
+    wrote = -> { wrote_meanwhile?(joinable) }
     # @type var stop_reason: Symbol?
     stop_reason = nil
     # @type var settled: String?
@@ -215,7 +223,8 @@ class Lyre::Actor
         else
           prompts = prompts.map { |prompt| fetch_attachments(prompt, message.question, output) }
           @background.settle(@conversation.id, stopped:)
-          stop_reason = @conversation.turn(prompts, output, again: !failed.nil?, stopped:, joining:, unanswerable:)
+          again = !failed.nil?
+          stop_reason = @conversation.turn(prompts, output, again:, stopped:, joining:, unanswerable:, wrote:)
         end
 
         stop_reason
@@ -251,10 +260,7 @@ class Lyre::Actor
   def take_joining(joinable, output)
     return [] if @conversation.question.open?
 
-    waiting = @mutex.synchronize do
-      messages_in(@waiting.take_while { |entry| joinable && entry.is_a?(Message) && joins?(entry) })
-    end
-
+    waiting = @mutex.synchronize { joining_messages(joinable) }
     fetched = fetch_until_failure(waiting)
     taken = @mutex.synchronize do
       still_there = @waiting.first(fetched.size) == waiting.first(fetched.size)
