@@ -3,6 +3,7 @@
 require "test_helper"
 require "support/fake_sidecar"
 require "support/matrix_settings"
+require "tmpdir"
 
 describe Lyre::Channel::Matrix do
   let(:sidecar) { FakeSidecar.new({"event" => "ready"}) }
@@ -41,7 +42,8 @@ describe Lyre::Channel::Matrix do
       "id" => "$1",
       "sent_at_ms" => 1500,
       "text" => text,
-      "reply_to" => nil
+      "reply_to" => nil,
+      "attachments" => []
     }
   end
 
@@ -82,6 +84,17 @@ describe Lyre::Channel::Matrix do
           attachments: []
         ),
         received.pop(timeout: 5)
+      )
+    end
+
+    it "passes on the attachments of a message" do
+      start
+      photo = {"kind" => "photo", "media_type" => "image/jpeg", "size" => 3, "reference" => "file"}
+      sidecar.report({**incoming(""), "attachments" => [photo]})
+
+      assert_equal(
+        [Lyre::Attachment.new(kind: "photo", media_type: "image/jpeg", size: 3, reference: "file", sha256: nil)],
+        received.pop(timeout: 5).attachments
       )
     end
 
@@ -196,6 +209,105 @@ describe Lyre::Channel::Matrix do
           text.lines.map { |part| Lyre::Channel::Shown.new(id: "$sent", text: part) }
         ],
         [sent.map { |command| command.values_at("request", "room", "text", "transaction") }, shown]
+      )
+    end
+  end
+
+  describe "#fetch_attachment" do
+    let(:folder) { Dir.mktmpdir }
+    let(:file) { File.join(folder, "1").tap { |path| File.binwrite(path, "photo") } }
+
+    after { FileUtils.remove_entry(folder) }
+
+    def fetch(stopped: -> { false }) = channel.fetch_attachment("file of $1", stopped:)
+
+    def refusal(**)
+      fetch(**)
+    rescue Lyre::Channel::NotFetched, Lyre::Channel::AttachmentGone, Lyre::Channel::AttachmentTooLarge => e
+      e
+    end
+
+    def answer_fetch(answer)
+      sidecar.on_write { |command| sidecar.report({**answer, "request" => command.fetch("request")}) }
+    end
+
+    def refuse(reason)
+      answer_fetch({"event" => "not_fetched", "problem" => "no answer", "reason" => reason})
+    end
+
+    it "raises when the program is gone" do
+      start
+      sidecar.finish
+      broken.pop(timeout: 5)
+
+      assert_raises_with_message(
+        Lyre::Channel::NotFetched,
+        "channel matrix: the Matrix program ended by itself"
+      ) { fetch }
+    end
+
+    it "raises when the program ends before it has answered" do
+      start
+      sidecar.on_write { sidecar.finish }
+
+      assert_raises_with_message(
+        Lyre::Channel::NotFetched,
+        "channel matrix: the Matrix program ended by itself"
+      ) { fetch }
+    end
+
+    it "says whether it may work later" do
+      start
+      refusals = {
+        "later" => Lyre::Channel::NotFetched,
+        "gone" => Lyre::Channel::AttachmentGone,
+        "too_large" => Lyre::Channel::AttachmentTooLarge
+      }
+      raised = refusals.keys.to_h do |reason|
+        refuse(reason)
+        [reason, refusal.class]
+      end
+
+      assert_equal(refusals, raised)
+    end
+
+    it "gives up when it is stopped, and deletes the file that still comes" do
+      start
+      asked = Queue.new
+      sidecar.on_write { |command| asked << command.fetch("request") }
+      refused = refusal(stopped: -> { true })
+      sidecar.report({"event" => "fetched", "request" => asked.pop, "file" => file})
+      channel.close
+
+      assert_equal(["the attachment was not waited for", false], [refused.message, File.exist?(file)])
+    end
+
+    it "takes a file that arrives just when it is stopped" do
+      start
+      stopped = lambda do
+        sidecar.report({"event" => "fetched", "request" => 1, "file" => file})
+        sidecar.report({"event" => "position", "position" => "s1"})
+        moved.pop(timeout: 5)
+        true
+      end
+
+      assert_equal(["photo", false], [fetch(stopped:), File.exist?(file)])
+    end
+
+    it "returns the bytes and deletes the file" do
+      start
+      answer_fetch({"event" => "fetched", "file" => file})
+      bytes = fetch
+      limit = Lyre::Attachments::MAX_BYTES
+
+      assert_equal(
+        [
+          "photo",
+          Encoding::BINARY,
+          false,
+          {"command" => "fetch", "request" => 1, "reference" => "file of $1", "max_bytes" => limit}
+        ],
+        [bytes, bytes.encoding, File.exist?(file), sidecar.written.pop]
       )
     end
   end

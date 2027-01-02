@@ -88,6 +88,12 @@ describe Lyre::Attachments do
 
       assert_equal([nil, *files, Lyre::Attachments::GONE], [*names(result), result.lines.last])
     end
+
+    it "goes on without one that the channel stopped reading because of its size" do
+      result = fetch(photo) { raise Lyre::Channel::AttachmentTooLarge }
+
+      assert_equal([[nil], Lyre::Attachments::TOO_LARGE], [names(result), result.lines.last])
+    end
   end
 
   describe "#release" do

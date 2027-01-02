@@ -17,6 +17,7 @@ use tokio::{task::JoinHandle, time::sleep};
 
 use crate::{
     account,
+    media::{self, Downloads, Refused},
     message::{self, Reading},
     protocol::{Command, Commands, Event, Events, Settings},
     room,
@@ -30,7 +31,7 @@ const ROOM_WAIT: Duration = Duration::from_secs(600);
 const KEY_WAIT: Duration = Duration::from_secs(120);
 const TYPING_AGAIN: Duration = Duration::from_millis(3500);
 
-const NOT_TEXT: &str = "I can only read text so far, no photos, voice messages or files.";
+const UNREADABLE: &str = "I can't read messages of that kind, such as stickers, videos and locations.";
 const KEY_MISSING: &str = "I couldn't decrypt a message of yours. Please send it again.";
 const TOO_OLD: &str = "I have signed in anew and can't read what you wrote here before that. \
      If something in it is still open, please write it again.";
@@ -42,6 +43,7 @@ pub async fn run(settings: Settings, commands: Commands, events: Events) -> Resu
     if !account::restore(&client, &settings).await? {
         bail!("Lyre is not signed in yet; run \"lyre login\" once");
     }
+    let downloads = Downloads::open(&settings.folder).await?;
     let mut sync = Sync::new(client.clone(), events.clone(), settings.position.clone());
     let first = tokio::time::timeout(CONNECT, async {
         let unverified =
@@ -68,11 +70,17 @@ pub async fn run(settings: Settings, commands: Commands, events: Events) -> Resu
     };
     tokio::select! {
         ended = receive => ended,
-        ended = obey(&client, &settings.allowed, commands, &events) => ended,
+        ended = obey(&client, &settings.allowed, &downloads, commands, &events) => ended,
     }
 }
 
-async fn obey(client: &Client, allowed: &BTreeSet<OwnedUserId>, mut commands: Commands, events: &Events) -> Result<()> {
+async fn obey(
+    client: &Client,
+    allowed: &BTreeSet<OwnedUserId>,
+    downloads: &Downloads,
+    mut commands: Commands,
+    events: &Events,
+) -> Result<()> {
     let mut typing = Typing::default();
     while let Some(command) = commands.recv().await {
         match command {
@@ -83,6 +91,15 @@ async fn obey(client: &Client, allowed: &BTreeSet<OwnedUserId>, mut commands: Co
                         Ok(Outcome::Sent(id)) => Event::Sent { request, id },
                         Ok(Outcome::RoomGone(problem)) => Event::NotSent { request, problem, room_gone: true },
                         Err(error) => Event::NotSent { request, problem: format!("{error:#}"), room_gone: false },
+                    });
+                });
+            }
+            Command::Fetch { request, reference, max_bytes } => {
+                let (client, events, file) = (client.clone(), events.clone(), downloads.path(request));
+                tokio::spawn(async move {
+                    let _ = events.send(match media::fetch(&client, &reference, max_bytes, &file).await {
+                        Ok(()) => Event::Fetched { request, file },
+                        Err(Refused { reason, problem }) => Event::NotFetched { request, problem, reason },
                     });
                 });
             }
@@ -246,12 +263,13 @@ impl Inbox {
         }
         match message::read(&self.client, event).await {
             Reading::Nothing | Reading::Verification { .. } => {}
-            Reading::Text { sender, id, sent_at_ms, text, reply_to } => {
+            Reading::Message { sender, id, sent_at_ms, text, reply_to, attachments } => {
                 self.told.remove(room.room_id());
                 let room = room.room_id().to_owned();
-                self.events.send(Event::Message { room, sender, id: id.to_string(), sent_at_ms, text, reply_to })?;
+                let id = id.to_string();
+                self.events.send(Event::Message { room, sender, id, sent_at_ms, text, reply_to, attachments })?;
             }
-            Reading::NotText => self.tell(room, event, NOT_TEXT),
+            Reading::Unreadable => self.tell(room, event, UNREADABLE),
             Reading::KeyMissing if since.elapsed() < KEY_WAIT => {
                 self.late.push(Late { room: room.clone(), event: event.clone(), since });
             }

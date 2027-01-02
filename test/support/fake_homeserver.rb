@@ -21,7 +21,17 @@ class FakeHomeserver
     @mutex.synchronize do
       number = @messages.size + 1
       sent_at_ms = (Time.now.to_r * 1000).to_i
-      @messages << {event: "message", room:, sender:, id: "$#{number}", sent_at_ms:, text:, reply_to: nil}
+      @messages <<
+        {
+          event: "message",
+          room:,
+          sender:,
+          id: "$#{number}",
+          sent_at_ms:,
+          text:,
+          reply_to: nil,
+          attachments: []
+        }
       deliver(number) if @connected
     end
   end

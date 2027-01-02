@@ -16,7 +16,7 @@ describe "the Matrix protocol" do
     %w[password_needed identity_lost signed_in verification_needed verification_failed compare verified note done]
   end
 
-  let(:serve) { %w[ready message position note sent not_sent failed] }
+  let(:serve) { %w[ready message position note sent not_sent fetched not_fetched failed] }
 
   after { FileUtils.remove_entry(folder) }
 
@@ -43,7 +43,7 @@ describe "the Matrix protocol" do
   def received = File.readlines(File.join(folder, "received")).map { |line| JSON.parse(line) }
 
   it "has a place in Lyre for every event" do
-    assert_equal(events.map { |event| event.fetch("event") }.sort, (login | serve).sort)
+    assert_equal(events.map { |event| event.fetch("event") }.uniq.sort, (login | serve).sort)
   end
 
   it "is what lyre login speaks" do
@@ -72,7 +72,7 @@ describe "the Matrix protocol" do
   end
 
   it "is what lyre serve speaks" do
-    write_program(:read, *serve[0..3], :read, "sent", :read, "not_sent", :read, "failed")
+    write_program(:read, *serve[0..3], :read, "sent", :read, "not_sent", :read, "not_fetched", :read, "failed")
     seen = Queue.new
     settings = MatrixSettings.channel
     channel = Lyre::Channel::Matrix.open(
@@ -92,20 +92,30 @@ describe "the Matrix protocol" do
       e.message
     end
 
+    gone = begin
+      channel.fetch_attachment("file of $1", stopped: -> { false })
+    rescue Lyre::Channel::AttachmentGone => e
+      e.message
+    end
+
     channel.show_typing("!home:example.org", true)
     message = {room: "!home:example.org", sender: "@owner:example.org", text: "Hi", id: "$1"}.merge(
       sent_at: Time.at(1.5),
       reply_to: "$0",
-      attachments: []
+      attachments: [
+        Lyre::Attachment.new(kind: "photo", media_type: "image/jpeg", size: 3, reference: "file of $1", sha256: nil),
+        Lyre::Attachment.new(kind: "voice", media_type: "audio/ogg", size: 4, reference: "file of $2", sha256: nil),
+        Lyre::Attachment.new(kind: "file", media_type: "application/pdf", size: 5, reference: "file of $3", sha256: nil)
+      ]
     )
 
     assert_equal(
       [
         [message, "s2", "channel matrix: left a room", "channel matrix: the homeserver does not answer"],
-        "no such room",
-        [command("serve"), command("send"), command("typing")]
+        ["no such room", "no such file"],
+        [command("serve"), command("send"), command("fetch"), command("typing")]
       ],
-      [Array.new(4) { seen.pop(timeout: 5) }, refused, received.values_at(0, 1, 3)]
+      [Array.new(4) { seen.pop(timeout: 5) }, [refused, gone], received.values_at(0, 1, 3, 4)]
     )
   ensure
     channel.close

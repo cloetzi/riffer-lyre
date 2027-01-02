@@ -7,9 +7,13 @@ use matrix_sdk::ruma::{
     EventId, event_id,
     events::{
         relation::{InReplyTo, Reply},
-        room::message::{
-            ImageMessageEventContent, MessageType, Relation, ReplacementMetadata, RoomMessageEventContent,
+        room::{
+            ImageInfo,
+            message::{
+                LocationMessageEventContent, MessageType, Relation, ReplacementMetadata, RoomMessageEventContent,
+            },
         },
+        sticker::StickerEventContent,
     },
     owned_event_id, owned_mxc_uri,
     serde::Raw,
@@ -152,15 +156,19 @@ async fn ignores_edits() {
 }
 
 #[tokio::test]
-async fn answers_a_photo_without_passing_it_on() {
+async fn answers_what_it_cannot_read_without_passing_it_on() {
     let mut world = World::new().await;
     world.room().await;
-    let photo = ImageMessageEventContent::plain("cat.jpg".into(), owned_mxc_uri!("mxc://example.org/cat"));
-    let sent =
-        world.write(&world.owner, RoomMessageEventContent::new(MessageType::Image(photo)), event_id!("$1")).await;
+    let place = LocationMessageEventContent::new("here".into(), "geo:1,2".into());
+    let place = RoomMessageEventContent::new(MessageType::Location(place));
+    let sticker = StickerEventContent::new("cat".into(), ImageInfo::new(), owned_mxc_uri!("mxc://example.org/cat"));
+    let sent = vec![
+        world.write(&world.owner, place, event_id!("$1")).await,
+        world.write(&world.owner, sticker, event_id!("$2")).await,
+    ];
     world.deliver_keys().await;
-    world.receive(vec![sent]).await;
-    assert_eq!((world.messages().len(), world.answers().await), (0, 2));
+    world.receive(sent).await;
+    assert_eq!((world.messages().len(), world.answers().await), (0, 4));
 }
 
 #[tokio::test]
