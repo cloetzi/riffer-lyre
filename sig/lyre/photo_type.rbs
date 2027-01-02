@@ -1,6 +1,0 @@
-module Lyre::PhotoType
-  SIGNATURES: Hash[String, Regexp]
-  OTHER: String
-
-  def self.of: (String bytes) -> String
-end

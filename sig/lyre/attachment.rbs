@@ -15,5 +15,5 @@ class Lyre::Attachment < Data
     sha256: String?
   ) -> instance
 
-  def with: (?media_type: String, ?sha256: String?) -> instance
+  def with: (?sha256: String?) -> instance
 end

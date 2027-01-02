@@ -13,8 +13,6 @@ describe Lyre::Attachments do
 
   def photo(...) = Attachments.photo(...)
 
-  def voice(reference, **) = Attachments.photo(reference, kind: "voice", **)
-
   def fetch(*sent, &answer)
     answer ||= -> (reference, _stopped) { reference }
     attachments = folder.attachments do |reference, stopped|
@@ -38,18 +36,12 @@ describe Lyre::Attachments do
     end
 
     it "keeps what it fetched and names it in the prompt" do
-      result = fetch(voice("a"))
+      result = fetch(photo("a"))
 
       assert_equal(
-        [[voice("a", sha256: Digest::SHA256.hexdigest("a"))], names(result), [Lyre::Attachments::ONLY_TEXT]],
+        [[photo("a", sha256: Digest::SHA256.hexdigest("a"))], names(result), [Lyre::Attachments::ONLY_TEXT]],
         [result.prompt.attachments, files, result.lines]
       )
-    end
-
-    it "takes the type of a photo from its first bytes, whatever it says it is" do
-      result = fetch(photo("a")) { "GIF89a".b }
-
-      assert_equal("image/gif", result.prompt.attachments.first.media_type)
     end
 
     it "fetches nothing again that it still has" do

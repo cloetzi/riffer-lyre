@@ -29,6 +29,4 @@ class Lyre::Attachments
   private
 
   def take: (Lyre::Attachment attachment, ^() -> bool stopped) -> [Lyre::Attachment, String?]
-
-  def type_of: (Lyre::Attachment attachment, String bytes) -> String
 end
