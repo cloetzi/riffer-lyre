@@ -7,6 +7,10 @@ module Lyre::Channel
     ) { (Message) -> void } -> void
     def send_text: (String room, String text, id: String) -> Array[Shown]
 
+    # Keeps the same promises as `send_text`, and raises AttachmentTooLarge when
+    # the chat app never takes a file of this size. `caption` can be empty.
+    def send_file: (String room, String path, filename: String, caption: String, id: String) -> Array[Shown]
+
     # Called from the threads of the rooms, several at a time, and never from
     # the thread that calls the block of `start`. Raises NotFetched when it may
     # work later, and soon after `stopped` returns true, or AttachmentGone when

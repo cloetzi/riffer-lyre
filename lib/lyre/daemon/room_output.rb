@@ -31,6 +31,8 @@ class Lyre::Daemon::RoomOutput
 
   def notice(line, &) = write(line, last: false, &)
 
+  def file(bytes, filename, caption) = @outbox.send_file(@id, bytes, filename:, caption:)
+
   def last_notice(line) = write(line, last: true)
 
   def done

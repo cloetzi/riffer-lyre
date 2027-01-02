@@ -44,6 +44,7 @@ class ConversationFolder
       approvals:,
       photos: photos(shown: agent.images?),
       files: Lyre::SentFiles.new(episodes, media),
+      read_file: nil,
       clock: -> { @now }
     )
   end

@@ -100,7 +100,7 @@ profiles/
     skills/weekly-plan/SKILL.md    instructions the agent loads when a task calls for them
 ```
 
-`.riffer/settings.json` and `AGENTS.md` are required. A profile that needs no `AGENTS.md` says so with `"extensions": {"disabled": ["persona"]}`; `skills`, `learned_skills`, `mcp`, `memory`, `note`, `reminders`, `recall`, `ruby_eval` and `forget` can be disabled the same way. A setting in the profile wins over the same one in `_shared`, and an MCP server or a provider that both name is taken whole from the profile.
+`.riffer/settings.json` and `AGENTS.md` are required. A profile that needs no `AGENTS.md` says so with `"extensions": {"disabled": ["persona"]}`; `skills`, `learned_skills`, `mcp`, `memory`, `note`, `reminders`, `recall`, `ruby_eval`, `send_file` and `forget` can be disabled the same way. A setting in the profile wins over the same one in `_shared`, and an MCP server or a provider that both name is taken whole from the profile.
 
 Each entry under `mcp.servers` is a server whose tools the agent may use. The agent only sees the tools that match a pattern under `tools.allow` or `tools.ask`. Settings never hold a secret: `auth` names the environment variable to read it from, and a `${name}` placeholder in `headers`, in the path of `url` or in the value of one of its parameters says where it goes:
 
@@ -300,6 +300,12 @@ With a sandbox, Lyre takes the files that you send in a chat app, such as a CSV,
 Letters and digits of the name stay, and other characters become `_`. A second file with the same name gets a number, such as `orders-2.csv`. When the sandbox can't be reached, Lyre says so, and "retry" sends the file there again. When the sandbox lost its files, Lyre puts yours back before the next code runs.
 
 Lyre keeps your files in the state folder while the episode is open. The name of a file stays in the saved chat, where asking Lyre to forget finds it like any other words.
+
+#### Ask it for a file
+
+Ask for one in a chat app, such as "send me the cleaned table as a CSV". The model writes the file with Ruby and sends it with the tool `send_file`, up to 20 MB and with a line of text if it likes. It arrives encrypted, as an image when it is a PNG, JPEG, GIF or WebP. Lyre doesn't ask you first, because a file goes only to the room that you wrote in. `lyre chat`, `lyre ask` and quiet jobs can't send files.
+
+A file keeps its place among the messages. While the homeserver can't be reached, Lyre keeps it in the state folder and tries again, also after a restart, and deletes it once it has arrived. When you ask Lyre to forget something, every file that hasn't arrived yet is deleted, because Lyre can't look into all kinds of files. When your homeserver doesn't take files of that size, Lyre says so.
 
 #### Try it without a container
 

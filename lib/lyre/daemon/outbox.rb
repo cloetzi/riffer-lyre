@@ -7,6 +7,7 @@ class Lyre::Daemon::Outbox
   FIRST_PAUSE = 1
   LONGEST_PAUSE = 5 * 60
   CLOSE_SECONDS = 3
+  TOO_LARGE = "I couldn't send \"%s\", because it is larger than the chat app allows."
 
   def initialize(channel, journal, room:, log:, broken:, first_pause: FIRST_PAUSE)
     @channel = channel
@@ -23,6 +24,10 @@ class Lyre::Daemon::Outbox
 
   def send_text(cause, text, last:, &arrived)
     @entries << Sending.new(text: @journal.write(cause, @room, text, last:), arrived:)
+  end
+
+  def send_file(cause, bytes, filename:, caption:)
+    @entries << Sending.new(text: @journal.write_file(cause, @room, bytes, filename:, caption:), arrived: nil)
   end
 
   def finish(cause)
@@ -63,7 +68,7 @@ class Lyre::Daemon::Outbox
 
   def settle(sending)
     text = sending.text
-    @journal.arrive(text.id, @channel.send_text(@room, text.text, id: text.id))
+    @journal.arrive(text.id, deliver(text))
     sending.arrived&.call
     true
   rescue Lyre::Channel::NotSent
@@ -72,5 +77,18 @@ class Lyre::Daemon::Outbox
     @log.call("a text was dropped, because it can never arrive: #{e.message}")
     @journal.arrive(sending.text.id, [])
     true
+  end
+
+  def deliver(text)
+    filename = text.filename
+    return @channel.send_text(@room, text.text, id: text.id) unless filename
+
+    path = @journal.file_of(text.id)
+    return @channel.send_file(@room, path, filename:, caption: text.text, id: text.id) if path
+
+    @log.call("a file was dropped, because the owner had something deleted before it arrived")
+    []
+  rescue Lyre::Channel::AttachmentTooLarge
+    @channel.send_text(@room, format(TOO_LARGE, text.filename), id: text.id)
   end
 end

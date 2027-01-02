@@ -22,6 +22,8 @@ class Lyre::CLI::RichTerminal
 
   def end_answer: () -> void
 
+  def file: (String bytes, String filename, String caption) -> void
+
   def notice: (String line) ?{ () -> void } -> void
 
   def last_notice: (String line) -> void

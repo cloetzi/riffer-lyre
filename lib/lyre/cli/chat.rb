@@ -69,9 +69,17 @@ module Lyre::CLI::Chat
     on_turn = -> (_messages, _stop_reason, _seconds, _approvals) { }
     close_seconds = Lyre::Actor::CLOSE_SECONDS
     broken = -> (problem) { reader.raise Lyre::Invalid, [problem] }
-    actor = conversations.start(CONVERSATION, background:, on_turn:, broken:, close_seconds:) do |_reference, _stopped|
-      raise Lyre::Channel::AttachmentGone, "the terminal has no attachments"
-    end
+    actor = conversations
+      .start(
+        CONVERSATION,
+        background:,
+        on_turn:,
+        broken:,
+        close_seconds:,
+        sends_files: false
+      ) do |_reference, _stopped|
+        raise Lyre::Channel::AttachmentGone, "the terminal has no attachments"
+      end
 
     begin
       background.start(broken:)

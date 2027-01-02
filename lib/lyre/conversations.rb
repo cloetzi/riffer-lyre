@@ -29,7 +29,7 @@ class Lyre::Conversations
     Lyre::Background.new(@saved, [*sources, reviews], clock: @clock, log: @log)
   end
 
-  def start(id, background:, on_turn:, broken:, close_seconds:, &fetch)
+  def start(id, background:, on_turn:, broken:, close_seconds:, sends_files:, &fetch)
     images = @agent.images?
     episodes = @saved.episodes(id)
     files = Lyre::SentFiles.new(episodes, @saved.media)
@@ -43,6 +43,7 @@ class Lyre::Conversations
       approvals: @approvals,
       photos: Lyre::Photos.new(@saved.media, shown: images),
       files:,
+      read_file: (reader(id) if sends_files),
       clock: @clock,
       on_turn:
     )
@@ -56,5 +57,12 @@ class Lyre::Conversations
       &fetch
     )
     Lyre::Actor.new(conversation, attachments:, background:, log: @log, broken:, close_seconds:)
+  end
+
+  private
+
+  def reader(id)
+    sandbox = @agent.sandbox
+    -> (path, stopped) { sandbox.read(Lyre::Sandbox.workspace(id), path, &stopped) } if sandbox
   end
 end

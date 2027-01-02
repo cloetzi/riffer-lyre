@@ -66,6 +66,7 @@ describe "scheduled jobs" do
             approvals: folder.approvals,
             photos: folder.photos,
             files: nil,
+            read_file: nil,
             clock:
           )
           attachments = folder.attachments(room, conversations)

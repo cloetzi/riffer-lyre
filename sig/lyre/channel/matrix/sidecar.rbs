@@ -20,7 +20,7 @@ class Lyre::Channel::Matrix::Sidecar
 
   def initialize: (String program, Hash[String, String] env) -> void
 
-  def write: (Hash[String, String | Integer | bool | Array[String] | nil] command) -> void
+  def write: (Hash[String, String | Integer | bool | Array[String] | Hash[String, String?] | nil] command) -> void
 
   def each_event: () { (Hash[String, untyped] event) -> void } -> void
 

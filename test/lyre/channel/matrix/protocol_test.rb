@@ -72,7 +72,7 @@ describe "the Matrix protocol" do
   end
 
   it "is what lyre serve speaks" do
-    write_program(:read, *serve[0..3], :read, "sent", :read, "not_sent", :read, "not_fetched", :read, "failed")
+    write_program(:read, *serve[0..3], :read, "sent", :read, "not_sent", :read, "not_fetched", :read, :read, "failed")
     seen = Queue.new
     settings = MatrixSettings.channel
     channel = Lyre::Channel::Matrix.open(
@@ -99,6 +99,18 @@ describe "the Matrix protocol" do
     end
 
     channel.show_typing("!home:example.org", true)
+    Thread.new do
+      channel.send_file(
+        "!home:example.org",
+        "/state/runtime/outgoing/1",
+        filename: "hikes.csv",
+        caption: "Your hikes",
+        id: "$1"
+      )
+    rescue Lyre::Channel::NotSent
+      nil
+    end
+
     message = {room: "!home:example.org", sender: "@owner:example.org", text: "Hi", id: "$1"}.merge(
       sent_at: Time.at(1.5),
       reply_to: "$0",
@@ -134,9 +146,9 @@ describe "the Matrix protocol" do
       [
         [message, "s2", "channel matrix: left a room", "channel matrix: the homeserver does not answer"],
         ["no such room", "no such file"],
-        [command("serve"), command("send"), command("fetch"), command("typing")]
+        [command("serve"), command("send"), command("fetch"), command("typing"), command("send_file")]
       ],
-      [Array.new(4) { seen.pop(timeout: 5) }, [refused, gone], received.values_at(0, 1, 3, 4)]
+      [Array.new(4) { seen.pop(timeout: 5) }, [refused, gone], received.values_at(0, 1, 3, 4, 5)]
     )
   ensure
     channel.close

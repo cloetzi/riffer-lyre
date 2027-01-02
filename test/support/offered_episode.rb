@@ -15,6 +15,7 @@ module OfferedEpisode
   def self.chat(
     conversation: "room",
     files: [],
+    sending: nil,
     forgetting: nil,
     offers: nil,
     told: [],
@@ -24,6 +25,7 @@ module OfferedEpisode
     Lyre::Extensions::Chat.new(
       conversation:,
       files:,
+      sending:,
       forgetting:,
       note: -> (_started) { },
       offers:,

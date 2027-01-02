@@ -29,6 +29,7 @@ class Lyre::State::Eraser
   CHATS: String
   OTHERS: Array[String]
   LEFTOVERS: Array[String]
+  UNSENT: String
   SAID_BY: Array[String]
 
   @path: String

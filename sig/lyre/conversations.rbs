@@ -30,6 +30,11 @@ class Lyre::Conversations
       Hash[Symbol, Array[String]] approvals
     ) -> void,
     broken: ^(String problem) -> void,
-    close_seconds: Integer | Float
+    close_seconds: Integer | Float,
+    sends_files: bool
   ) { (String reference, ^() -> bool stopped) -> String } -> Lyre::Actor
+
+  private
+
+  def reader: (String id) -> Lyre::Extensions::Sending::read?
 end

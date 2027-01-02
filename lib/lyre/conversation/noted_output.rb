@@ -12,6 +12,8 @@ class Lyre::Conversation::NotedOutput
 
   def end_answer = @output.end_answer
 
+  def file(bytes, filename, caption) = @output.file(bytes, filename, caption)
+
   def notice(line, &)
     @output.notice(line, &)
     @note.call(line)

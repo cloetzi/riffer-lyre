@@ -32,6 +32,8 @@ class Lyre::CLI::RichTerminal
 
   def end_answer = end_text
 
+  def file(_bytes, _filename, _caption) = nil
+
   def notice(line)
     puts(line)
     yield if block_given?

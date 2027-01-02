@@ -88,7 +88,10 @@ class FakeHomeserver
   def receive(command)
     case command.fetch("command")
     when "send"
-      take_text(command)
+      take_sent(command) { command.fetch("text") }
+    when "send_file"
+      file = command.fetch("file")
+      take_sent(command) { [file.fetch("filename"), File.read(file.fetch("path")), file.fetch("caption")] }
     when "fetch"
       hand_over_file(command)
     end
@@ -103,10 +106,10 @@ class FakeHomeserver
     @mutex.synchronize { write(event: "fetched", request:, file:) }
   end
 
-  def take_text(command)
+  def take_sent(command)
     transaction = command.fetch("transaction")
     @mutex.synchronize { write(event: "sent", request: command.fetch("request"), id: "$#{transaction}") }
-    @sent << command.values_at("room", "text") unless @transactions.include?(transaction)
+    @sent << [command.fetch("room"), yield] unless @transactions.include?(transaction)
     @transactions |= [transaction]
   end
 

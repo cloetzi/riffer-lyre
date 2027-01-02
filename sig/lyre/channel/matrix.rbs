@@ -1,11 +1,17 @@
 class Lyre::Channel::Matrix
-  type sent = String | Lyre::Channel::NotSent | Lyre::Channel::RoomGone
+  type sent = String | Lyre::Channel::NotSent | Lyre::Channel::RoomGone | Lyre::Channel::AttachmentTooLarge
   type fetched = String | Lyre::Channel::NotFetched | Lyre::Channel::AttachmentGone | Lyre::Channel::AttachmentTooLarge
 
   ENDED: String
   FAILED: String
   STOPPED: String
   STOP_CHECK_SECONDS: Float
+  SEND_REFUSALS: Hash[
+    String,
+    singleton(Lyre::Channel::NotSent)
+      | singleton(Lyre::Channel::RoomGone)
+      | singleton(Lyre::Channel::AttachmentTooLarge)
+  ]
   REFUSALS: Hash[
     String,
     singleton(Lyre::Channel::NotFetched)
@@ -42,6 +48,14 @@ class Lyre::Channel::Matrix
 
   def send_text: (String room, String text, id: String) -> Array[Lyre::Channel::Shown]
 
+  def send_file: (
+    String room,
+    String path,
+    filename: String,
+    caption: String,
+    id: String
+  ) -> Array[Lyre::Channel::Shown]
+
   def fetch_attachment: (String reference, stopped: ^() -> bool) -> String
 
   def show_typing: (String room, bool active) -> void
@@ -52,9 +66,11 @@ class Lyre::Channel::Matrix
 
   private
 
-  def write: (Hash[String, String | Integer | bool | Array[String]] command) -> void
+  def write: (Hash[String, String | Integer | bool | Hash[String, String?]] command) -> void
 
   def send_part: (String room, String text, String transaction) -> String
+
+  def send_to: (String room, Hash[String, String | Hash[String, String?]] command) -> String
 
   def open_request: (
     Thread::Queue[sent] | Thread::Queue[fetched] answer,

@@ -4,5 +4,7 @@ module Lyre::Placeholder
 
   def self.add: (String text, Array[Lyre::Attachment] attachments) -> String
 
+  def self.add_file: (String text, String filename) -> String
+
   def self.add_saved: (String text, Hash[Symbol, untyped] message) -> String
 end

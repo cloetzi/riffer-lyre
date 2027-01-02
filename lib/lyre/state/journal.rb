@@ -16,7 +16,9 @@ class Lyre::State::Journal
     @writes = writes
     @longest = longest
     @mutex = Mutex.new
+    @files = "#{path.delete_suffix(".jsonl")}.files"
     read_again
+    delete_arrived
   end
 
   def entries = @mutex.synchronize { @incoming.entries }
@@ -40,9 +42,24 @@ class Lyre::State::Journal
   end
 
   def write(cause, room, text, last:)
-    text = Lyre::State::Journal::Outgoing::Text.new(id: SecureRandom.uuid_v7, cause:, room:, text:, last:)
+    text = Lyre::State::Journal::Outgoing::Text.new(id: new_id, cause:, room:, text:, last:, filename: nil)
     @mutex.synchronize { add(Lyre::State::Journal::Outgoing.line_of(text)) }
     text
+  end
+
+  def write_file(cause, room, bytes, filename:, caption:)
+    file = Lyre::State::Journal::Outgoing::Text.new(id: new_id, cause:, room:, text: caption, last: false, filename:)
+    @mutex.synchronize do
+      @writes.share { Lyre::State::Folder.replace_file(File.join(Lyre::State::Folder.create(@files), file.id), bytes) }
+      add(Lyre::State::Journal::Outgoing.line_of(file))
+    end
+
+    file
+  end
+
+  def file_of(id)
+    path = File.join(@files, id)
+    path if File.exist?(path)
   end
 
   def texts = @mutex.synchronize { @outgoing.texts }
@@ -52,6 +69,7 @@ class Lyre::State::Journal
       room = @outgoing.room_of(id)
       shown.each { |part| add(Lyre::State::Journal::Recent.line_of(part.id, room, part.text)) }
       add({type: "arrived", id:})
+      delete_arrived
     end
   end
 
@@ -62,7 +80,10 @@ class Lyre::State::Journal
   end
 
   def finish(id)
-    @mutex.synchronize { add({type: "done", id:}) }
+    @mutex.synchronize do
+      add({type: "done", id:})
+      delete_arrived
+    end
   end
 
   def move_to(position)
@@ -73,6 +94,13 @@ class Lyre::State::Journal
   end
 
   private
+
+  def new_id = SecureRandom.uuid_v7
+
+  def delete_arrived
+    arrived = Dir.glob("*", base: @files) - @outgoing.texts.map(&:id)
+    @writes.share { arrived.each { |name| File.delete(File.join(@files, name)) } } if arrived.any?
+  end
 
   def read_again
     @incoming = Lyre::State::Journal::Incoming.new

@@ -203,4 +203,65 @@ describe Lyre::Sandbox do
       sandbox.close
     end
   end
+
+  describe "#read" do
+    def read(client = self.client(), path = "a", &stopped) = client.read("room-1", path, &stopped || -> { false })
+
+    def not_given = failed(Lyre::Sandbox::NOT_GIVEN)
+
+    it "says so when the sandbox doesn't give the file" do
+      answers = [
+        [],
+        ["[]\n"],
+        [{"event" => "other"}],
+        [{"event" => "refused"}],
+        [{"event" => "file", "size" => "1"}],
+        [{"event" => "file", "size" => Lyre::Attachments::MAX_BYTES + 1}],
+        [{"event" => "file", "size" => 2}, "a"]
+      ]
+
+      assert_equal([not_given], answers.map { |lines| answering(*lines) { read }.first }.uniq)
+    end
+
+    it "gives up on a file that doesn't end, and on a turn that was stopped" do
+      silent = lambda do |client, &stopped|
+        server = Thread.new do
+          connection = listener.accept
+          connection.puts("{\"event\":\"file\",\"size\":2}")
+          connection.read
+        end
+
+        read(client, &stopped).tap { server.join }
+      end
+
+      asked = 0
+      late = silent.call(client_of(listener.local_address.ip_port, run_seconds: 0.2)) { false }
+      stopped = silent.call(client) { (asked += 1) > 2 }
+
+      assert_equal([not_given, nil], [late, stopped])
+    end
+
+    it "gives nothing when it was stopped before the sandbox answered" do
+      assert_nil(answering { read { true } }.first)
+    end
+
+    it "gives the bytes, and only as many as were announced" do
+      announced, = answering({"event" => "file", "size" => 2}, "\xFF\n\n".b) { read }
+
+      assert_equal("\xFF\n".b, announced.b)
+    end
+
+    it "gives a file of the workspace, and none outside it" do
+      sandbox = RunningSandbox.new
+      client = client_of(sandbox.port)
+      run_code(client, "File.binwrite('a', 'x' * 200_000)")
+
+      assert_equal(
+        ["x" * 200_000, failed(Sandbox::Folders::OUTSIDE)],
+        [read(client), read(client, "../../etc/passwd")]
+      )
+    ensure
+      sandbox.close
+    end
+  end
 end

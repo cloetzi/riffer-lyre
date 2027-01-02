@@ -54,14 +54,19 @@ pub async fn leave(room: &Room, trouble: &Trouble) -> Result<()> {
     room.leave().await.context("leaving a room failed")
 }
 
-pub async fn send(room: &Room, text: &str, transaction: OwnedTransactionId) -> Result<OwnedEventId> {
+pub fn text(text: &str) -> RoomMessageEventContent {
+    RoomMessageEventContent::text_html(text, markdown::to_html(text))
+}
+
+pub async fn send(
+    room: &Room,
+    content: RoomMessageEventContent,
+    transaction: OwnedTransactionId,
+) -> Result<OwnedEventId> {
     if !encrypted(room).await? {
         bail!("the room is not encrypted");
     }
-    let sent = room
-        .send(RoomMessageEventContent::text_html(text, markdown::to_html(text)))
-        .with_transaction_id(transaction)
-        .await?;
+    let sent = room.send(content).with_transaction_id(transaction).await?;
     Ok(sent.response.event_id)
 }
 

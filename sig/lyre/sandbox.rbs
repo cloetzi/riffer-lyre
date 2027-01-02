@@ -30,6 +30,8 @@ class Lyre::Sandbox
   SILENT: String
   BROKEN_OFF: String
   NOT_UNDERSTOOD: String
+  NOT_GIVEN: String
+  SIZES: Range[Integer]
   NO_FOLDER: Failed
   NOT_REACHED: String
   NO_OWN_FILES: String
@@ -49,9 +51,11 @@ class Lyre::Sandbox
 
   def store: (String workspace, String path, String bytes, Lyre::SentFiles files) { () -> boolish } -> String?
 
+  def read: (String workspace, String path) { () -> boolish } -> (String | Failed | nil)
+
   private
 
-  def connected: [T] () { (Socket connection) -> T } -> (T | Failed)
+  def connected: [T] (?unreachable: String, ?broken_off: String) { (Socket connection) -> T } -> (T | Failed)
 
   def connect: () -> Socket?
 
@@ -72,6 +76,10 @@ class Lyre::Sandbox
     Integer | Float seconds,
     String too_late
   ) { () -> boolish } -> [Hash[String, untyped] | Failed | nil, String]
+
+  def read_bytes: (Socket connection, String read, Integer size) { () -> boolish } -> (String | Failed | nil)
+
+  def not_given: (Hash[String, untyped] | Failed answer) -> Failed
 
   def parse: (String line) -> (Hash[String, untyped] | Failed)
 

@@ -24,6 +24,9 @@ class Lyre::Sandbox
   BROKEN_OFF = "The connection to the sandbox broke off. The code may have run in part."
   NOT_UNDERSTOOD = "The sandbox gave an answer that Lyre doesn't understand. The code may have run."
 
+  NOT_GIVEN = "The sandbox didn't give the file, because it can't be reached, or is busy. Try again later."
+  SIZES = 0..Lyre::Attachments::MAX_BYTES
+
   NO_FOLDER = Failed.new(reason: "The sandbox lost the workspace, so the code didn't run. Try again.")
   NOT_REACHED = "The sandbox can't be reached, or is busy."
   NO_OWN_FILES = "The owner's files can't be put into the workspace, so the code didn't run. %s Try again later."
@@ -62,17 +65,28 @@ class Lyre::Sandbox
     store_all(workspace, files, &) if answer["new_folder"]
   end
 
+  def read(workspace, path, &)
+    connected(unreachable: NOT_GIVEN, broken_off: NOT_GIVEN) do |connection|
+      write(connection, {"request" => "get", "workspace" => workspace, "path" => path})
+      answer, rest = read_line(connection, "", @turn_seconds, NOT_GIVEN, &)
+      next if answer.nil?
+      next not_given(answer) unless answer.is_a?(Hash) && answer["event"] == "file" && SIZES.include?(answer["size"])
+
+      read_bytes(connection, rest, answer["size"], &)
+    end
+  end
+
   private
 
-  def connected
+  def connected(unreachable: UNREACHABLE, broken_off: BROKEN_OFF)
     connection = connect
-    return Failed.new(reason: UNREACHABLE) unless connection
+    return Failed.new(reason: unreachable) unless connection
 
     begin
       connection.timeout = @turn_seconds
       yield(connection)
     rescue SystemCallError, IOError
-      Failed.new(reason: BROKEN_OFF)
+      Failed.new(reason: broken_off)
     ensure
       connection.close
     end
@@ -136,6 +150,23 @@ class Lyre::Sandbox
 
     line, _, rest = read.partition("\n")
     [parse(line), rest]
+  end
+
+  def read_bytes(connection, read, size)
+    limit = clock + @run_seconds
+    while read.bytesize < size
+      return if yield
+      return Failed.new(reason: NOT_GIVEN) if clock > limit
+
+      read += connection.readpartial(CHUNK) if connection.wait_readable(CHECK_SECONDS)
+    end
+
+    read.byteslice(0, size)
+  end
+
+  def not_given(answer)
+    reason = answer["reason"] if answer.is_a?(Hash) && answer["event"] == "refused"
+    Failed.new(reason: text?(reason) ? reason : NOT_GIVEN)
   end
 
   def parse(line)
