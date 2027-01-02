@@ -8,7 +8,7 @@ describe Sandbox::Workspaces do
   let(:dir) { Dir.mktmpdir }
   let(:root) { File.join(dir, "workspaces") }
   let(:temporary) { File.join(dir, "temporary") }
-  let(:evaluator) { Sandbox::Evaluator.new(temporary, env: ENV.to_h, memory: nil) }
+  let(:evaluator) { Sandbox::Evaluator.new(temporary, env: ENV.to_h) }
   let(:workspaces) { Sandbox::Workspaces.new(Sandbox::Folders.new(root), evaluator) }
   let(:connection) { UNIXSocket.pair }
 

@@ -16,6 +16,8 @@ services:
       - /dev/shm:ro
       - /dev/mqueue:ro
 
+    networks: [default, sandbox]
+
     volumes:
       - ./profiles:/profiles:ro
       - state:/state
@@ -24,6 +26,38 @@ services:
       ANTHROPIC_API_KEY_FILE: /run/secrets/anthropic_api_key
       CALENDAR_KEY_FILE: /run/secrets/calendar_key
     secrets: [anthropic_api_key, calendar_key]
+
+  sandbox:
+    build:
+      context: .
+      target: sandbox
+    image: riffer-lyre-sandbox
+    restart: unless-stopped
+    init: true
+
+    # Remove this line if gVisor isn't installed. What is left is a hardened normal container.
+    runtime: runsc
+
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    pids_limit: 256
+    tmpfs:
+      - /work:size=256m,mode=0700,uid=10002,gid=10002
+      - /tmp:size=128m,mode=1777,exec
+      - /dev/shm:ro
+      - /dev/mqueue:ro
+
+    networks: [sandbox]
+
+networks:
+  default:
+  sandbox:
+    internal: true
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
 
 volumes:
   state:

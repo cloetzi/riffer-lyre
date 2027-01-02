@@ -4,12 +4,12 @@ require "socket"
 
 require_relative "lib/sandbox"
 
-abort("usage: ruby sandbox/server.rb HOST PORT WORKSPACES TEMPORARY") unless ARGV.size == 4
+abort("usage: ruby sandbox/server.rb HOST PORT WORKSPACES TEMPORARY [PROCESSES]") unless ARGV.size.between?(4, 5)
 
-host, port, workspaces, temporary = ARGV.map(&:to_s)
+host, port, workspaces, temporary, processes = ARGV
 folders = Sandbox::Folders.new(workspaces.to_s)
 memory = RUBY_PLATFORM.include?("linux") ? Sandbox::Evaluator::MEMORY : nil
-evaluator = Sandbox::Evaluator.new(temporary.to_s, env: ENV.to_h, memory:)
+evaluator = Sandbox::Evaluator.new(temporary.to_s, env: ENV.to_h, memory:, processes: processes&.to_i)
 listener = TCPServer.new(host.to_s, port.to_i)
 puts("listening on port #{listener.local_address.ip_port}")
 $stdout.flush

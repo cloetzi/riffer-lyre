@@ -13,7 +13,7 @@ class Sandbox::Evaluator
 
   @temporary: String
   @env: Hash[String, String]
-  @memory: Integer?
+  @limits: Hash[Symbol, Integer]
   @run_seconds: Integer | Float
   @workspaces: Array[String]
   @commands: IO
@@ -25,7 +25,8 @@ class Sandbox::Evaluator
   def initialize: (
     String temporary,
     env: Hash[String, String],
-    memory: Integer?,
+    ?memory: Integer?,
+    ?processes: Integer?,
     ?run_seconds: Integer | Float
   ) -> void
 

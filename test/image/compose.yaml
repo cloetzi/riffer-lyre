@@ -2,9 +2,12 @@ services:
   lyre:
     volumes:
       - ./test/image/profiles:/profiles:ro
+      - ./test/image:/checks:ro
     environment:
       LYRE_MATRIX_KEY_FILE: /run/secrets/matrix_key
     secrets: [matrix_key]
+  sandbox:
+    runtime: ${SANDBOX_RUNTIME:-runc}
 
 secrets:
   anthropic_api_key:

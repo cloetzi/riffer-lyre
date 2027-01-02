@@ -4,7 +4,12 @@ cd "$(dirname "$0")/.."
 
 compose=(docker compose --progress quiet --project-name riffer-lyre-image-check
   --file compose.yaml --file test/image/compose.yaml)
-trap '"${compose[@]}" down --volumes' EXIT
+host_service=
+clean_up() {
+  if [ -n "$host_service" ]; then docker rm --force "$host_service" > /dev/null; fi
+  "${compose[@]}" down --volumes
+}
+trap clean_up EXIT
 
 expect() {
   local name=$1 expected=$2 actual=$3
@@ -17,6 +22,15 @@ expect() {
 
 run() {
   { "${compose[@]}" run --rm --no-TTY "$@" 2>&1 || echo "exit status $?"; } | sed '/^$/d'
+}
+
+first_line() {
+  for _ in {1..100}; do
+    if "$@" 2> /dev/null | grep --max-count 1 .; then return; fi
+    sleep 0.1
+  done
+  echo "FAILED: nothing after 10 seconds from: $*" >&2
+  return 1
 }
 
 "${compose[@]}" --progress auto build
@@ -36,3 +50,37 @@ expect "Lyre starts with a read-only profile and secret files, and the Matrix pr
 expect "Lyre refuses a writable profile" \
   $'/profiles/example: cannot confirm that this is on a read-only mount*\nexit status 1' \
   "$(compose+=(--file test/image/compose.writable.yaml) && run lyre)"
+
+"${compose[@]}" up --detach sandbox
+first_line "${compose[@]}" logs --no-log-prefix sandbox > /dev/null
+
+in_sandbox() {
+  run --entrypoint ruby lyre /checks/ask_sandbox.rb "$@"
+}
+
+expect "the sandbox does not run as root or as the user of Lyre" "10002 10002" \
+  "$(in_sandbox <<< 'puts "#{Process.uid} #{Process.gid}"')"
+
+expect "the sandbox can write only to its workspaces and its /tmp" $'/tmp\n/work\n/work/WORKSPACE' \
+  "$(in_sandbox < test/image/writable_paths.rb | sed 's|^/work/.*|/work/WORKSPACE|; /^.tmp._ruby_box_/d' | sort -u)"
+
+expect "the sandbox has no secret, variable or file of Lyre" "found " \
+  "$(in_sandbox < test/image/found_secrets.rb)"
+
+host_service=$(docker run --detach --network host --entrypoint ruby --volume "$PWD/test/image:/checks:ro" \
+  riffer-lyre /checks/host_service.rb)
+host_targets=$(first_line docker logs "$host_service")
+
+expect "Lyre reaches a service on the Docker host, unlike the sandbox" "reached ?*" \
+  "$(run --entrypoint ruby lyre /checks/reached_addresses.rb $host_targets)"
+
+expect "the sandbox reaches no name, no address on the internet and no address of the Docker host" "reached " \
+  "$(in_sandbox $host_targets example.com:443 1.1.1.1:443 2606:4700:4700::1111:443 < test/image/reached_addresses.rb)"
+
+expect "a full disk is an error" *"No space left on device"* \
+  "$(in_sandbox <<< 'File.open("big", "w") { |file| loop { file.write("x" * 1_000_000) } }')"
+
+expect "too many processes are an error" *"Resource temporarily unavailable"* \
+  "$(in_sandbox <<< 'loop { fork { sleep } }')"
+
+expect "the sandbox works after both" "2" "$(in_sandbox <<< 'File.delete(*Dir["/work/*/big"]); puts(1 + 1)')"
