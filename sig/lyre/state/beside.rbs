@@ -8,5 +8,7 @@ class Lyre::State::Beside
 
   def profile_skills: () -> Array[String]
 
+  def sign_ins: () -> Lyre::State::SignIns
+
   def learned: (clock: ^() -> Time) -> Lyre::State::Learned
 end
