@@ -26,7 +26,7 @@ module Lyre::Extensions::Mcp
 
   def self.call: (Array[Lyre::Mcp::Server] servers, Array[Lyre::Config::Server] settings, ?approval_seconds: Integer | Float, ?images: bool) -> Offer
 
-  def self.show_images: (Riffer::Rig::Registrar rig, Lyre::Mcp::Images images, ^(Riffer::Messages::User message) -> void show) -> void
+  def self.show_images: (Riffer::Rig::Registrar rig, Lyre::Mcp::Images images, ^(Riffer::Messages::User message) -> Riffer::Messages::User show) -> void
 
   def self.offered_tools: (Lyre::Mcp::Server server, Array[Lyre::Mcp::Connection::_ToolDefinition] definitions, Lyre::Config::Server settings, Integer | Float approval_seconds) -> Array[offered_tool]
 

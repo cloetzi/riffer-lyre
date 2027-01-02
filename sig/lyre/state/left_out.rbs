@@ -1,0 +1,6 @@
+class Lyre::State::LeftOut < Data
+  attr_reader sha256: String
+  attr_reader recorded_at: String
+
+  def self.new: (sha256: String, recorded_at: String) -> instance
+end

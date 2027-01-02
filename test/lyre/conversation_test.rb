@@ -514,6 +514,136 @@ describe Lyre::Conversation do
     end
   end
 
+  describe "#turn with a photo that the endpoint refuses" do
+    let(:refused) { [] }
+    let(:failing) { [] }
+    let(:endpoint) do
+      unreadable = refused
+      broken = failing
+      ChatEndpoint.new.tap do |endpoint|
+        endpoint.define_singleton_method(:call) do |env|
+          super(env)
+          next broken.shift if broken.any?
+
+          sent = JSON.generate(requests.last.body)
+          next ChatEndpoint.failure(400, "invalid picture") if unreadable.any? { |photo| sent.include?(photo) }
+
+          ChatEndpoint.text("Answer.")
+        end
+      end
+    end
+
+    let(:seeing) do
+      provider = {"url" => endpoint.url, "insecure_http" => true}
+      ConversationFolder.new({"model" => "local/model", "images" => true, "providers" => {"local" => provider}})
+    end
+
+    after do
+      seeing.remove
+      endpoint.stop
+    end
+
+    def encoded(name) = Base64.strict_encode64("GIF89a#{name}")
+
+    def photo(name)
+      sha256 = seeing.media.keep("room", "GIF89a#{name}".b)
+      OwnerPrompt.build("#{name} [photo]", said: name, attachments: [Attachments.photo(sha256:)])
+    end
+
+    def look(conversation, *prompts, **)
+      conversation.turn(prompts, output, stopped: -> { false }, **)
+    end
+
+    def shown
+      names = %w[one two]
+      endpoint.requests.map do |request|
+        sent = JSON.generate(request.body)
+        names.select { |name| sent.include?(encoded(name)) }
+      end
+    end
+
+    def failure_of
+      yield
+      nil
+    rescue Riffer::APIError => e
+      e.status
+    end
+
+    it "answers without it, says so once, and never sends it again, also after a restart" do
+      refused << encoded("one")
+      seeing.open do |conversation|
+        look(conversation, photo("one"))
+        turn(conversation, "And now?")
+      end
+
+      seeing.open { |conversation| turn(conversation, "Still there?") }
+
+      assert_equal(
+        [
+          [["one"], [], [], []],
+          [Lyre::Conversation::PHOTO_REFUSED],
+          ["one [photo]", "Answer.", "And now?", "Answer.", "Still there?", "Answer."]
+        ],
+        [shown, notices, seeing.said]
+      )
+    end
+
+    it "keeps a photo that an earlier request had" do
+      refused << encoded("two")
+      seeing.open do |conversation|
+        look(conversation, photo("one"))
+        look(conversation, photo("two"))
+      end
+
+      assert_equal([%w[one], %w[one two], %w[one]], shown)
+    end
+
+    it "leaves out one that joined the turn, and answers both messages" do
+      refused << encoded("two")
+      joining = [[photo("two")]]
+      seeing.open { |conversation|
+        look(conversation, OwnerPrompt.build("First"), joining: -> { joining.shift.to_a })
+      }
+
+      assert_equal([[%w[two], []], ["First", "two [photo]", "Answer."]], [shown, seeing.said])
+    end
+
+    it "says so again when the owner sends it again, and does not try it" do
+      refused << encoded("one")
+      seeing.open do |conversation|
+        look(conversation, photo("one"))
+        look(conversation, photo("one"))
+      end
+
+      assert_equal([[%w[one], [], []], [Lyre::Conversation::PHOTO_REFUSED] * 2], [shown, notices])
+    end
+
+    it "fails when the endpoint refuses the request without the photo too" do
+      2.times { failing << ChatEndpoint.failure(400, "no such model") }
+      status = seeing.open { |conversation| failure_of { look(conversation, photo("one")) } }
+
+      assert_equal([400, [%w[one], []]], [status, shown])
+    end
+
+    it "fails on a rate limit, and sends the photo again on retry" do
+      failing << ChatEndpoint.failure(429, "slow down")
+      status = seeing.open do |conversation|
+        failed = failure_of { look(conversation, photo("one")) }
+        look(conversation, photo("one"), again: true)
+        failed
+      end
+
+      assert_equal([429, [%w[one], %w[one]], []], [status, shown, notices])
+    end
+
+    it "fails when the refused request had no photo" do
+      failing << ChatEndpoint.failure(400, "no such model")
+      status = seeing.open { |conversation| failure_of { turn(conversation, "Hello") } }
+
+      assert_equal([400, 1], [status, endpoint.requests.size])
+    end
+  end
+
   describe "#turn with an image from a tool" do
     let(:endpoint) do
       ChatEndpoint.new(ChatEndpoint.tool_call("server__shot"), *Array.new(3) { ChatEndpoint.text("Seen.") })
@@ -578,6 +708,33 @@ describe Lyre::Conversation do
             images.key?(:files)
           ]
         )
+      end
+    end
+
+    describe "that the endpoint refuses" do
+      let(:endpoint) do
+        ChatEndpoint.new(
+          ChatEndpoint.tool_call("server__shot"),
+          ChatEndpoint.failure(400, "invalid picture"),
+          ChatEndpoint.tool_call("server__shot"),
+          ChatEndpoint.text("I can't see it.")
+        )
+      end
+
+      it "goes on without it, tells the model, and does not try it when the tool returns it again" do
+        with_camera([gif]) do |camera|
+          camera.open { |conversation| turn(conversation, "Look.") }
+          missing = format(Lyre::Photos::NOT_SHOWN, 1)
+
+          assert_equal(
+            [[[], [url], [], []], 2, [Lyre::Conversation::PHOTO_REFUSED]],
+            [
+              shown,
+              JSON.generate(endpoint.requests.last.body).scan(missing).size,
+              notices
+            ]
+          )
+        end
       end
     end
 

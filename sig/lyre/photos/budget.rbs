@@ -1,0 +1,9 @@
+class Lyre::Photos::Budget
+  @left: Integer
+
+  def initialize: (Integer bytes) -> void
+
+  def spent?: () -> bool
+
+  def take?: (Integer bytes) -> bool
+end

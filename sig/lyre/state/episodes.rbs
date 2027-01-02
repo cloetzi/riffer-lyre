@@ -42,6 +42,12 @@ class Lyre::State::Episodes
 
   def media: () -> Array[String]
 
+  def unproven_photos: () -> Array[String]
+
+  def left_out: () -> Array[String]
+
+  def leave_out: (Array[String] photos) -> void
+
   def close: (String reason, ?carry: Array[Lyre::State::Entries::entry]?) -> void
 
   def erased: () -> void

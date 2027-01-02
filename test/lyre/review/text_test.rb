@@ -53,13 +53,18 @@ describe Lyre::Review::Text do
     end
 
     it "leaves out the images that a tool returned" do
-      images = entry("tool", "[Images]", attachments: [{kind: "photo"}])
+      images = entry("tool", "[Images]", attachments: [{kind: "photo", sha256: nil}])
 
       assert_equal("[2026-01-02 09:30] Owner: Look", text(entry("owner", "Look"), images))
     end
 
     it "has a word in place of an attachment" do
-      message = entry("owner", "[Fri 09:30] Mine [voice message]", said: "Mine", attachments: [{kind: "voice"}])
+      message = entry(
+        "owner",
+        "[Fri 09:30] Mine [voice message]",
+        said: "Mine",
+        attachments: [{kind: "voice", sha256: nil}]
+      )
 
       assert_equal("[2026-01-02 09:30] Owner: Mine [voice message]", text(message))
     end

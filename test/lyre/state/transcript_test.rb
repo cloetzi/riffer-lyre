@@ -97,6 +97,14 @@ describe Lyre::State::Transcript do
 
       assert_equal(others, Lyre::State::Transcript.standing([said("First", "$1"), *others]))
     end
+
+    it "takes the names of the photos that are left out from the messages, and keeps the other ones" do
+      photos = %w[a b].map { |sha256| {kind: "photo", media_type: "image/gif", sha256:} }
+      left_out = Lyre::State::LeftOut.new(sha256: "a", recorded_at:)
+      standing = Lyre::State::Transcript.standing([entry({content: "Look", attachments: photos}), left_out])
+
+      assert_equal(["b"], Lyre::State::Transcript.photos_in(standing))
+    end
   end
 
   describe ".snapshot" do

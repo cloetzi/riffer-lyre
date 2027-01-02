@@ -1,0 +1,7 @@
+module Lyre::RefusedPhoto
+  REFUSED: Array[Integer]
+  UNRELATED: Array[Integer]
+  PHRASES: Regexp
+
+  def self.reported_by?: (Riffer::Error error) -> bool
+end

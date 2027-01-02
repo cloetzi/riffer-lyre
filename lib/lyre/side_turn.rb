@@ -63,7 +63,7 @@ class Lyre::SideTurn
       tell: -> (_line) { },
       ask: -> (_text, _yes) { },
       approve: Lyre::Mcp::AskingServer::NOBODY,
-      show: -> (_message) { }
+      show: -> (message) { message }
     )
   end
 end
