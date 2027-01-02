@@ -178,6 +178,7 @@ Allow `create_event` on "calendar" with title: "Dentist", start: "2027-01-08 09:
 - Any other message means no, and the model reads it as a normal message. "stop" ends the whole answer.
 - Without an answer Lyre waits for 30 minutes, and then says in the chat what it did not run. It asks nothing more in that turn unless you wrote something meanwhile. `"approvals": { "timeout": 600 }` in the settings changes the time, in seconds.
 - When Lyre is closed while it waits, the tool has not run. After the restart it says that it was interrupted.
+- After you allowed the same tool 5 times in a row, Lyre says once after its answer which change in the settings would stop the question. It never changes the settings itself. A "no" starts the count again, and so does a question without an answer. It says it again only after a "no" and 5 more. The counts are in the state folder, without the values that the tools got, and a backup has them.
 
 While Lyre waits, the room is busy: reminders and jobs for it come after the answer, and Lyre does nothing in the background. Jobs, quiet jobs and `lyre ask` can't ask you, so there the model gets the answer that the tool needs your approval and was not called.
 

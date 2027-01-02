@@ -1,18 +1,20 @@
 class Lyre::Mcp::AskingServer
   type outcome = :allowed | :refused | :timed_out | :unattended | :stopped
-  type approve = ^(String text, String tool, Integer | Float seconds) -> outcome
+  type approve = ^(String text, Lyre::Mcp::AskedTool tool, Integer | Float seconds) -> outcome
 
   NOBODY: approve
   ANSWERS: Hash[Symbol, String]
 
   @server: Lyre::Mcp::Server
   @identifier: String
+  @patterns: Array[String]
   @seconds: Integer | Float
   @approve: approve
 
   def initialize: (
     Lyre::Mcp::Server server,
     identifier: String,
+    patterns: Array[String],
     seconds: Integer | Float,
     approve: approve
   ) -> void

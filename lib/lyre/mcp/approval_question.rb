@@ -6,15 +6,33 @@ module Lyre::Mcp::ApprovalQuestion
   MAX_ARGUMENTS = 20
   MAX_LENGTH = 300
   PLAIN_NAME = /\A[\w.-]{1,#{MAX_LENGTH}}\z/
+  PLAIN_PATTERN = /\A[\w.*-]{1,#{MAX_LENGTH}}\z/
   UNSEEN = Regexp.union(Lyre::Printable::HIDDEN, /[\u2028\u2029]/)
 
   def of(server_name, tool_name, arguments)
-    tool = PLAIN_NAME.match?(tool_name) ? "`#{tool_name}`" : shown(tool_name)
-    question = "Allow #{tool} on #{shown(server_name)} #{listed(arguments)}? Answer \"yes\" to allow it."
-    question.gsub(UNSEEN) { |character| format("\\u%04x", character.ord) }
+    asked = "#{quoted(tool_name)} on #{shown(server_name)} #{listed(arguments)}"
+    visible("Allow #{asked}? Answer \"yes\" to allow it.")
+  end
+
+  def hint(tool, times:)
+    name = quoted(tool.name)
+    tools = "under `mcp.servers.#{label(tool.server)}.tools` in the settings"
+    patterns = tool.patterns - [tool.name]
+    change = if patterns.empty?
+      "move it from `ask` to `allow` #{tools}"
+    else
+      listed = patterns.map { |pattern| quoted(pattern, PLAIN_PATTERN) }.join(" and ")
+      "list it under `allow` and change #{listed} under `ask` so that it no longer matches, #{tools}"
+    end
+
+    visible("You have allowed #{name} #{times} times in a row. To stop me asking, #{change}.")
   end
 
   private
+
+  def quoted(name, plain = PLAIN_NAME) = plain.match?(name) ? "`#{name}`" : shown(name)
+
+  def visible(text) = text.gsub(UNSEEN) { |character| format("\\u%04x", character.ord) }
 
   def listed(arguments)
     return "without arguments" if arguments.empty?

@@ -1,0 +1,8 @@
+class Lyre::Mcp::AskedTool < Data
+  attr_reader identifier: String
+  attr_reader server: String
+  attr_reader name: String
+  attr_reader patterns: Array[String]
+
+  def self.new: (identifier: String, server: String, name: String, patterns: Array[String]) -> instance
+end

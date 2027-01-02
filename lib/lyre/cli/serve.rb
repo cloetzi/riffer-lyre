@@ -26,6 +26,7 @@ module Lyre::CLI::Serve
         state.keep_profile_skills(agent.profile_skills)
         learned = state.learned(clock: CLOCK)
         last_runs = state.last_runs
+        approvals = state.approvals
         quiet_jobs, chat_jobs = agent.jobs.partition(&:quiet)
 
         turn_logs = channels.to_h { |settings, _channel|
@@ -72,6 +73,7 @@ module Lyre::CLI::Serve
               forgetting: Lyre::Forgetting.new(state.eraser, conversations),
               news: conversations.news(id),
               offers: conversations.offers(id),
+              approvals:,
               clock: CLOCK,
               on_turn: turn_logs.fetch(name)
             )

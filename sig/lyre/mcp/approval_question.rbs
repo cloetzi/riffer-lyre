@@ -9,11 +9,20 @@ module Lyre::Mcp::ApprovalQuestion
 
   PLAIN_NAME: Regexp
 
+  PLAIN_PATTERN: Regexp
+
   UNSEEN: Regexp
 
   def of: (String server_name, String tool_name, Hash[Symbol, Lyre::Mcp::Connection::json] arguments) -> String
 
+  def hint: (Lyre::Mcp::AskedTool tool, times: Integer) -> String
+
   private
+
+  def quoted: (String name, ?Regexp plain) -> String
+
+  def visible: (String text) -> String
+
 
   def listed: (Hash[Symbol, Lyre::Mcp::Connection::json] arguments) -> String
 

@@ -63,6 +63,7 @@ describe "scheduled jobs" do
             forgetting: folder.forgetting(conversations),
             news: conversations.news(room),
             offers: conversations.offers(room),
+            approvals: folder.approvals,
             clock:
           )
           attachments = folder.attachments(room, conversations)
