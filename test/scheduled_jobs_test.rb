@@ -65,7 +65,8 @@ describe "scheduled jobs" do
             offers: conversations.offers(room),
             clock:
           )
-          Lyre::Actor.new(@conversation, background: @background, log:, broken:)
+          attachments = folder.attachments(room, conversations)
+          Lyre::Actor.new(@conversation, attachments:, background: @background, log:, broken:)
         }
       routers["matrix"] = router
       router.start(broken: -> (_problem) { })
@@ -151,7 +152,7 @@ describe "scheduled jobs" do
     answer_with("Hello.", "Rain at noon.")
     serve(Jobs.build) { write("Hi") }
     journal = Lyre::State::Journal.new(File.join(dir, "matrix.jsonl"), Lyre::State::WriteLock.new(dir))
-    prompt = Lyre::Prompt.new(text: "What is on today?", source: "job", ref: "brief-1", said: nil)
+    prompt = Lyre::Prompt.new(text: "What is on today?", source: "job", ref: "brief-1", said: nil, attachments: [])
     journal.receive(Lyre::State::Journal::Run.new(id: "brief-1", room: "!home", prompt:, sent_at: at(7, 30)))
     journal.start("brief-1", [prompt])
     Lyre::State::LastRuns.new(File.join(dir, "last-run.json"), Lyre::State::WriteLock.new(dir)).start(

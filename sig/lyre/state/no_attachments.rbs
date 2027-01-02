@@ -1,0 +1,13 @@
+module Lyre::State::NoAttachments
+  extend ::Lyre::State::NoAttachments
+end
+
+module Lyre::State::NoAttachments
+  def add: (Array[Hash[Symbol, untyped]] lines) -> Array[Hash[Symbol, untyped]]
+
+  private
+
+  def add_to: (Hash[Symbol, untyped] line) -> Hash[Symbol, untyped]
+
+  def without: (Hash[Symbol, untyped] saved) -> Hash[Symbol, untyped]
+end

@@ -27,7 +27,7 @@ class Lyre::Daemon::Router
   end
 
   def run(id, text, source:)
-    prompt = Lyre::Prompt.new(text:, source:, ref: id, said: nil)
+    prompt = Lyre::Prompt.new(text:, source:, ref: id, said: nil, attachments: [])
     in_last_room { |room| Lyre::State::Journal::Run.new(id:, room:, prompt:, sent_at: @clock.call) }
   end
 
@@ -143,8 +143,10 @@ class Lyre::Daemon::Router
     said = message.text
     reply_to = message.reply_to
     piece = @journal.piece_of(reply_to, message.room) if reply_to
-    text = piece ? "[In reply to: \"#{piece}\"]\n#{said}" : said
-    Lyre::TimeStamp.owner_prompt(said, text:, sent_at: message.sent_at, ref: message.id)
+    attachments = message.attachments
+    content = Lyre::Placeholder.add(said, attachments.map(&:kind))
+    text = piece ? "[In reply to: \"#{piece}\"]\n#{content}" : content
+    Lyre::TimeStamp.owner_prompt(said, text:, sent_at: message.sent_at, ref: message.id, attachments:)
   end
 
   def tell_skipped(messages)

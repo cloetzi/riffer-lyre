@@ -69,6 +69,12 @@ describe Lyre::Config do
     Lyre::Profile.new(profile.path)
   end
 
+  def profile_with_oauth(oauth)
+    server = {"url" => "https://calendar.example/mcp", "oauth" => oauth}
+    profile.write_settings("model" => "mock/model", "mcp" => {"servers" => {"calendar" => server}})
+    Lyre::Profile.new(profile.path)
+  end
+
   def server_with_key = {"auth" => {"key" => ["MAIL_KEY"]}, "headers" => {"Authorization" => "${key}"}}
 
   describe ".load" do
@@ -143,6 +149,15 @@ describe Lyre::Config do
       end
     end
 
+    it "raises Invalid when the secret of a client is missing" do
+      assert_raises_with_message(
+        Lyre::Invalid,
+        "server \"calendar\" is missing environment variables: CALENDAR_CLIENT"
+      ) do
+        Lyre::Config.load(profile_with_oauth("client_id" => "lyre", "client_secret" => ["CALENDAR_CLIENT"]), env: {})
+      end
+    end
+
     it "raises Invalid naming the missing variables of servers and providers together" do
       assert_raises_with_message(
         Lyre::Invalid,
@@ -204,6 +219,26 @@ describe Lyre::Config do
       assert_equal(
         [["chat", "mock/model", nil], ["review", "mock/model", nil]],
         models.map { |model| [model.role, model.name, model.reasoning] }
+      )
+    end
+
+    it "has no speech without the role" do
+      profile.write_settings("model" => "mock/model")
+
+      assert_nil(Lyre::Config.load(Lyre::Profile.new(profile.path), env: {}).speech)
+    end
+
+    it "gives speech the url and key of its provider, and waits 120 seconds unless told otherwise" do
+      providers = {"local" => {"url" => "https://a.example/v1", "key" => ["SPEECH_KEY"]}}
+      speeches = [{}, {"timeout" => 7}].map do |own|
+        speech = {"model" => "local/org/whisper", **own}
+        profile.write_settings("model" => "mock/model", "providers" => providers, "models" => {"speech" => speech})
+        Lyre::Config.load(Lyre::Profile.new(profile.path), env: {"SPEECH_KEY" => "hunter2"}).speech
+      end
+
+      assert_equal(
+        [120, 7].map { |timeout| ["https://a.example/v1", "hunter2", "org/whisper", timeout] },
+        speeches.map { |speech| [speech.url, speech.key, speech.model, speech.timeout] }
       )
     end
 
@@ -292,6 +327,22 @@ describe Lyre::Config do
         [["https://notes.example/red/mcp?api_key=a%20b", ["red", "a b"]]],
         config.servers.map { |server| [server.url, server.secrets] }
       )
+    end
+
+    it "takes the client of a server that needs a sign-in from the settings, and its secret from the environment" do
+      env = {"CALENDAR_CLIENT" => "hunter2"}
+      servers = Lyre::Config.load(profile_with_oauth("client_id" => "lyre", "client_secret" => env.keys), env:).servers
+
+      assert_equal(
+        [Lyre::Config::OAuth.new(client_id: "lyre", client_secret: "hunter2"), ["hunter2"]],
+        [servers.first.oauth, servers.first.secrets]
+      )
+    end
+
+    it "needs no client for a server where clients register themselves" do
+      server = Lyre::Config.load(profile_with_oauth({}), env: {}).servers.first
+
+      assert_equal([Lyre::Config::OAuth.new(client_id: nil, client_secret: nil), []], [server.oauth, server.secrets])
     end
 
     it "works without a shared file" do
@@ -507,6 +558,12 @@ describe Lyre::Config do
         %w[MAIL_KEY FIRST_KEY SECOND_KEY],
         Lyre::Config.check(profile_with_providers(server: server_with_key)).variables
       )
+    end
+
+    it "returns the variables that hold the secret of a client" do
+      settings = {"client_id" => "lyre", "client_secret" => ["CALENDAR_CLIENT"]}
+
+      assert_equal(["CALENDAR_CLIENT"], Lyre::Config.check(profile_with_oauth(settings)).variables)
     end
 
     it "returns the variables a url uses" do

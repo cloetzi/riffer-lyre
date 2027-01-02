@@ -40,6 +40,8 @@ class Lyre::State::Episodes
 
   def entries: () -> Array[Lyre::State::Entries::entry]
 
+  def media: () -> Array[String]
+
   def close: (String reason, ?carry: Array[Lyre::State::Entries::entry]?) -> void
 
   def erased: () -> void

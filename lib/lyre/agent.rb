@@ -2,22 +2,23 @@
 
 class Lyre::Agent
   REVIEW = "review"
+  NO_STATE = "which this command can't use, because it has no state folder"
 
-  def self.open(profile, env:, clock:, allow_writable: false)
+  def self.open(profile, env:, clock:, allow_writable: false, sign_ins: nil)
     writable = Lyre::Config::ReadOnly.first_writable(profile) unless allow_writable
     raise Lyre::Invalid, [Lyre::Config::ReadOnly.problem(writable)] if writable
 
     config = Lyre::Config.load(profile, env:)
     Lyre::TimeZone.use(config.timezone) do
       Lyre::Providers.prepare(config.providers, config.models, env: config.env)
-      with_servers(config, clock) { |servers| yield(new(config:, cwd: profile.path, servers:)) }
+      with_servers(config, clock, sign_ins) { |servers| yield(new(config:, cwd: profile.path, servers:)) }
     end
   end
 
   private_class_method :new
 
-  def self.with_servers(config, clock)
-    servers = Lyre::Mcp::Server.connect_all(connections(config), clock:)
+  def self.with_servers(config, clock, sign_ins)
+    servers = Lyre::Mcp::Server.connect_all(connections(config, sign_ins), clock:)
     begin
       yield(servers)
     ensure
@@ -27,7 +28,7 @@ class Lyre::Agent
 
   private_class_method :with_servers
 
-  def self.connections(config)
+  def self.connections(config, sign_ins)
     return {} unless config.extensions.key?("mcp")
 
     config.servers.to_h do |server|
@@ -35,13 +36,31 @@ class Lyre::Agent
         url: server.url,
         timeout: server.timeout,
         headers: server.headers,
-        secrets: server.secrets
+        secrets: server.secrets,
+        sign_in: sign_in(server, sign_ins)
       )
       [server.name, connection]
     end
   end
 
   private_class_method :connections
+
+  def self.sign_in(server, sign_ins)
+    oauth = server.oauth
+    return unless oauth
+
+    needed = "MCP server \"#{server.name}\" needs a sign-in"
+    Lyre::Mcp::SignIn.new(
+      name: server.name,
+      url: server.url,
+      client_id: oauth.client_id,
+      client_secret: oauth.client_secret,
+      saved: sign_ins || Lyre::Mcp::NoSignIns,
+      problem: sign_ins ? "#{needed}: run \"lyre mcp login #{server.name}\"" : "#{needed}, #{NO_STATE}"
+    )
+  end
+
+  private_class_method :sign_in
 
   def initialize(config:, cwd:, servers:)
     @config = config

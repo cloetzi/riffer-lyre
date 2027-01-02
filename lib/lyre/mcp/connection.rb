@@ -5,31 +5,41 @@ class Lyre::Mcp::Connection
   HTTP_TIMEOUT_MARGIN = 1.1
   REFUSED = %i[bad_request not_found].freeze
 
-  # @dynamic secrets, timeout
-  attr_reader :secrets, :timeout
+  # @dynamic timeout, sign_in
+  attr_reader :timeout, :sign_in
 
-  def initialize(url:, timeout:, headers: {}, secrets: [])
+  def initialize(url:, timeout:, headers: {}, secrets: [], sign_in: nil)
     @url = url
     @timeout = timeout
     @headers = headers
     @secrets = secrets
+    @sign_in = sign_in
     http_timeout = timeout * HTTP_TIMEOUT_MARGIN
     transport = MCP::Client::HTTP.new(url:, headers:, max_reconnection_wait: http_timeout) do |http|
       http.options.timeout = http_timeout
       http.proxy = nil if http.scheme == "http"
+      http.request(:authorization, "Bearer", -> { sign_in.access_token }) if sign_in
     end
 
     @client = MCP::Client.new(transport:)
     @transport = transport
   end
 
+  def secrets = @secrets + (@sign_in&.secrets || [])
+
   def connect
-    @client.connect(client_info: {name: "lyre", version: Lyre::VERSION})
+    signed_in { @client.connect(client_info: {name: "lyre", version: Lyre::VERSION}) }
     nil
   end
 
   def reconnect
-    fresh = Lyre::Mcp::Connection.new(url: @url, timeout: @timeout, headers: @headers, secrets: @secrets)
+    fresh = Lyre::Mcp::Connection.new(
+      url: @url,
+      timeout: @timeout,
+      headers: @headers,
+      secrets: @secrets,
+      sign_in: @sign_in
+    )
     fresh.connect
     fresh
   end
@@ -38,7 +48,7 @@ class Lyre::Mcp::Connection
     @transport.modern?
   end
 
-  def tools = naming_expired_session { @client.tools }
+  def tools = naming_expired_session { signed_in { @client.tools } }
 
   def call_tool(name, arguments)
     return if yield
@@ -75,9 +85,44 @@ class Lyre::Mcp::Connection
 
   def request_tool(name, arguments, cancellation)
     Thread.current.report_on_exception = false
-    return @client.call_tool(name:, arguments:, cancellation:) if cancellation
+    signed_in do
+      next @client.call_tool(name:, arguments:, cancellation:) if cancellation
 
-    @client.call_tool(name:, arguments:, progress_token: SecureRandom.uuid)
+      @client.call_tool(name:, arguments:, progress_token: SecureRandom.uuid)
+    end
+  end
+
+  def signed_in(&)
+    sign_in = @sign_in
+    return yield unless sign_in
+
+    begin
+      renewing(sign_in, &)
+    rescue MCP::Client::RequestHandlerError => e
+      raise unless e.error_type == :forbidden && challenge(e)["error"] == "insufficient_scope"
+
+      raise sign_in.needed
+    end
+  end
+
+  def renewing(sign_in)
+    token = sign_in.access_token
+    raise sign_in.needed unless token
+
+    begin
+      yield
+    rescue MCP::Client::RequestHandlerError => e
+      raise unless e.error_type == :unauthorized
+
+      sign_in.renew(token, challenge(e)["resource_metadata"])
+      yield
+    end
+  end
+
+  def challenge(error)
+    refusal = error.original_error
+    headers = (refusal.is_a?(Faraday::Error) && refusal.response_headers) || {}
+    MCP::Client::OAuth::Discovery.parse_www_authenticate(headers["WWW-Authenticate"])
   end
 
   def result_of(name, response)

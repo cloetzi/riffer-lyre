@@ -128,6 +128,10 @@ describe Lyre::Config::Secrets do
       end
     end
 
+    it "reports the secret of a client in place of its variable, without repeating it" do
+      assert_equal([not_a_variable_name("oauth.client_secret")], check({"oauth" => {"client_secret" => ["hunter2"]}}))
+    end
+
     it "skips `headers` that is not a hash" do
       assert_empty(check({"headers" => ["hunter2"]}))
     end

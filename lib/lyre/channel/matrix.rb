@@ -38,6 +38,10 @@ class Lyre::Channel::Matrix
     }
   end
 
+  def fetch_attachment(_reference, stopped:)
+    raise NotImplementedError, "the Matrix program passes on no attachments yet"
+  end
+
   def show_typing(room, active)
     write({"command" => "typing", "room" => room, "active" => active})
   end
@@ -104,7 +108,8 @@ class Lyre::Channel::Matrix
       text: event.fetch("text"),
       id: event.fetch("id"),
       sent_at: Time.at(0, event.fetch("sent_at_ms"), :millisecond),
-      reply_to: event.fetch("reply_to")
+      reply_to: event.fetch("reply_to"),
+      attachments: []
     )
     @mutex.synchronize { on_message.call(message) if @receiving }
   end

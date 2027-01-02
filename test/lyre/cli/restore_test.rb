@@ -131,6 +131,24 @@ describe Lyre::CLI::Restore do
       )
     end
 
+    it "goes on without the photos of the open episode, which a backup leaves out" do
+      write_settings("scripted/model")
+      ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
+      chat(state_dir, "First")
+      photo = {role: "user", content: "[photo]", source: "owner", attachments: [{kind: "photo", sha256: "abc"}]}
+      use do |state|
+        entry = Riffer::Rig::Stores::MessageEntry.new(message: photo, recorded_at: Time.now.iso8601)
+        state.sessions.append(state.sessions.latest_episode("terminal").id, entry)
+        File.write(File.join(state.channel_folder("media"), "abc"), "photo")
+      end
+
+      restore(backup)
+      answer = chat(new_dir, "Second")
+      files = use(new_dir) { |state| Dir.children(state.channel_folder("media")) }
+
+      assert_equal([0, []], [answer, files])
+    end
+
     it "forgets the messages that were waiting" do
       use do |state|
         message = Lyre::Channel::Message.new(
@@ -140,7 +158,8 @@ describe Lyre::CLI::Restore do
           text: "c",
           id: "d",
           sent_at: Time.at(0),
-          reply_to: nil
+          reply_to: nil,
+          attachments: []
         )
         state.journal("matrix").receive(message)
         state.journal("matrix").move_to("position")

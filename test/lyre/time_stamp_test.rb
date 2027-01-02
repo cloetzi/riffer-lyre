@@ -10,7 +10,13 @@ describe Lyre::TimeStamp do
       end
 
       assert_equal(
-        Lyre::Prompt.new(text: "[Fri 2026-12-25 20:15] Tomorrow?", source: "owner", ref: "$1", said: "Tomorrow?"),
+        Lyre::Prompt.new(
+          text: "[Fri 2026-12-25 20:15] Tomorrow?",
+          source: "owner",
+          ref: "$1",
+          said: "Tomorrow?",
+          attachments: []
+        ),
         prompt
       )
     end

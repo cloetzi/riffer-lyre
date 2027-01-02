@@ -56,7 +56,7 @@ module Lyre::Review::Text
     at = Time.new(message.fetch(:at)).localtime.strftime(TIME_FORMAT)
     said = Riffer::Messages::Base.from_hash(message.except(:at))
     used = calls_in(message).map { |call| "[#{at}] #{call_line(call, results[call.call_id])}" }
-    text = (message[:said] || said.content).strip
+    text = Lyre::Placeholder.add_saved(message[:said] || said.content, message).strip
     [("[#{at}] #{SPEAKERS.fetch(source)}: #{text}" unless text.empty?), *used].compact
   end
 

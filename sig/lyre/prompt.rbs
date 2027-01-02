@@ -3,8 +3,21 @@ class Lyre::Prompt < Data
   attr_reader source: String
   attr_reader ref: String?
   attr_reader said: String?
+  attr_reader attachments: Array[Lyre::Attachment]
 
-  def self.new: (text: String, source: String, ref: String?, said: String?) -> instance
+  def self.new: (
+    text: String,
+    source: String,
+    ref: String?,
+    said: String?,
+    attachments: Array[Lyre::Attachment]
+  ) -> instance
 
-  def with: (?text: String, ?source: String, ?ref: String?, ?said: String?) -> instance
+  def with: (
+    ?text: String,
+    ?source: String,
+    ?ref: String?,
+    ?said: String?,
+    ?attachments: Array[Lyre::Attachment]
+  ) -> instance
 end

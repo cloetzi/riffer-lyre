@@ -45,6 +45,7 @@ module Lyre::CLI::Serve
     Lyre::Config::Channel settings,
     Lyre::Channel::_Channel channel,
     Lyre::State::Journal journal,
+    Lyre::State::Conversations conversations,
     Lyre::Background background,
     log: ^(String) -> void
   ) { (String id) -> Lyre::Conversation } -> Lyre::Daemon::Router

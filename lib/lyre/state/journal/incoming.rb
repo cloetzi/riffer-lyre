@@ -9,14 +9,21 @@ class Lyre::State::Journal::Incoming
   def self.line_of(cause)
     case cause
     when Lyre::Channel::Message
-      {type: "received", **cause.to_h.except(:sent_at), sent_at_ms: milliseconds(cause.sent_at)}
+      {
+        type: "received",
+        **cause.to_h.except(:sent_at),
+        sent_at_ms: milliseconds(cause.sent_at),
+        attachments: cause.attachments.map(&:to_h)
+      }
     when Lyre::State::Journal::Run
       sent_at_ms = milliseconds(cause.sent_at)
-      {type: "run", id: cause.id, room: cause.room, prompt: cause.prompt.to_h, sent_at_ms:}
+      {type: "run", id: cause.id, room: cause.room, prompt: line_of_prompt(cause.prompt), sent_at_ms:}
     else
       {type: "saying", **cause.to_h}
     end
   end
+
+  def self.line_of_prompt(prompt) = {**prompt.to_h, attachments: prompt.attachments.map(&:to_h)}
 
   def self.milliseconds(time) = (time.to_r * 1000).to_i
   private_class_method :milliseconds
@@ -87,7 +94,7 @@ class Lyre::State::Journal::Incoming
     id = entry.cause.id
     [
       Lyre::State::Journal::Incoming.line_of(entry.cause),
-      start_of(entry, entry.prompts.map(&:to_h)),
+      start_of(entry, entry.prompts.map { |prompt| Lyre::State::Journal::Incoming.line_of_prompt(prompt) }),
       ({type: "answered", id:} if entry.answered)
     ]
   end
@@ -108,7 +115,8 @@ class Lyre::State::Journal::Incoming
       text: line.fetch(:text),
       id: line.fetch(:id),
       sent_at: time_from(line),
-      reply_to: line.fetch(:reply_to)
+      reply_to: line.fetch(:reply_to),
+      attachments: attachments_from(line)
     )
   end
 
@@ -135,8 +143,21 @@ class Lyre::State::Journal::Incoming
       text: saved.fetch(:text),
       source: saved.fetch(:source),
       ref: saved.fetch(:ref),
-      said: saved.fetch(:said)
+      said: saved.fetch(:said),
+      attachments: attachments_from(saved)
     )
+  end
+
+  def attachments_from(saved)
+    saved.fetch(:attachments).map do |attachment|
+      Lyre::Attachment.new(
+        kind: attachment.fetch(:kind),
+        media_type: attachment.fetch(:media_type),
+        size: attachment.fetch(:size),
+        reference: attachment.fetch(:reference),
+        sha256: attachment.fetch(:sha256)
+      )
+    end
   end
 
   def prompts_from(saved) = saved.map { |prompt| prompt_from(prompt) }

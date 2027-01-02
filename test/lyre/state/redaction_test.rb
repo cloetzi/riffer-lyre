@@ -45,6 +45,12 @@ describe Lyre::State::Redaction do
       assert_equal(line, redaction.line(line))
     end
 
+    it "keeps where an attachment is, but not its caption" do
+      attachments = [{kind: "photo", media_type: "image/jpeg", size: 1, reference: "my sister Ann", sha256: "abc"}]
+
+      assert_equal({text: "[deleted]", attachments:}, redaction.line({text: "My sister Ann", attachments:}))
+    end
+
     it "replaces the name of an offer, which can be a whole reminder" do
       offer = {type: "offer", kind: "reminder", status: "waiting", name: "text: my sister Ann"}
 

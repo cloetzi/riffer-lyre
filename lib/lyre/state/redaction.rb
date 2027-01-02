@@ -19,6 +19,7 @@ class Lyre::State::Redaction
     id
     job
     kind
+    media_type
     model
     name
     outcome
@@ -28,12 +29,14 @@ class Lyre::State::Redaction
     reason
     recorded_at
     ref
+    reference
     reply_to
     riffer_rig_version
     riffer_version
     role
     room
     sender
+    sha256
     source
     status
     tool_call_id

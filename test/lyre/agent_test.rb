@@ -43,9 +43,9 @@ describe Lyre::Agent do
     profile.write_settings({"model" => "scripted/model", "mcp" => {"servers" => servers}, **settings})
   end
 
-  def open_agent(allow_writable: true, env: {}, &)
+  def open_agent(allow_writable: true, env: {}, sign_ins: nil, &)
     env = {**ScriptedProvider::ENVIRONMENT, **env}
-    Lyre::Agent.open(Lyre::Profile.new(profile.path), env:, clock: -> { 0.0 }, allow_writable:, &)
+    Lyre::Agent.open(Lyre::Profile.new(profile.path), env:, clock: -> { 0.0 }, allow_writable:, sign_ins:, &)
   end
 
   def build_runtime(agent, **) = agent.build_runtime(host: Riffer::Rig::Hosts::Null.new, **)
@@ -140,6 +140,21 @@ describe Lyre::Agent do
       assert_equal(
         ["MCP server \"down\"", "MCP tool \"say.hi\"", "MCP tool \"say_hi\""],
         open_agent(&:missing).map { |notice| notice[/\AMCP \w+ "[^"]+"/] }
+      )
+    end
+
+    it "says how to sign in to a server, or that the command has no place for a sign-in" do
+      server = {"url" => "https://calendar.example/mcp", "oauth" => {}}
+      write_settings("mcp" => {"servers" => {"calendar" => server}})
+      sign_ins = Lyre::State::SignIns.new(profile.path, nil)
+      needed = "MCP server \"calendar\" needs a sign-in"
+
+      assert_equal(
+        [
+          ["#{needed}: run \"lyre mcp login calendar\""],
+          ["#{needed}, which this command can't use, because it has no state folder"]
+        ],
+        [open_agent(sign_ins:, &:missing), open_agent(&:missing)]
       )
     end
   end

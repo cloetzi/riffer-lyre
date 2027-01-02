@@ -23,7 +23,8 @@ describe Lyre::Daemon::RoomOutput do
         text: "Hello?",
         id: "$1",
         sent_at: Time.at(0),
-        reply_to: nil
+        reply_to: nil,
+        attachments: []
       )
     )
   end

@@ -175,6 +175,19 @@ describe Lyre::State do
       assert_empty(open_state { |state| state.sessions.read("a").first.lines })
     end
 
+    it "gives the waiting messages of version 9 no attachments" do
+      journals = FileUtils.mkdir_p(File.join(dir, "runtime/journals"), mode: 0o700).fetch(0)
+      File.write(File.join(dir, "version"), "9\n")
+      File.write(
+        File.join(journals, "matrix.jsonl"),
+        "{\"type\":\"received\",\"id\":\"$1\",\"channel\":\"matrix\",\"room\":\"!home\",\"sender\":\"@owner\"," \
+          "\"text\":\"Hi\",\"reply_to\":null,\"sent_at_ms\":0}\n"
+      )
+      File.chmod(0o700, dir)
+
+      assert_empty(open_state { |state| state.journal("matrix").entries.first.cause.attachments })
+    end
+
     it "can be opened again after the block raised" do
       begin
         open_state { raise IOError, "gone" }

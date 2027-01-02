@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/attachments"
 require "support/owner_prompt"
 require "support/scripted_provider"
 
@@ -63,6 +64,13 @@ describe Lyre::State::Transcript do
         {source: "owner", ref: "$1", said: "Hi"},
         origin(Riffer::Messages::User.new("[20:15] Hi"), prompt)
       )
+    end
+
+    it "names the file, the kind and the type of an attachment, but not where it came from" do
+      prompt = OwnerPrompt.build("Hi", attachments: [Attachments.photo(sha256: "abc")])
+      saved = Lyre::State::Transcript.with_origin(Riffer::Messages::User.new("Hi"), prompt)
+
+      assert_equal([{kind: "photo", media_type: "image/jpeg", sha256: "abc"}], saved.fetch(:attachments))
     end
 
     it "gives what a job asked to the job" do

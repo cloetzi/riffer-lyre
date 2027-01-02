@@ -14,7 +14,8 @@ module Lyre::CLI::Chat
 
   def talk(profile, state_dir, dev:, input:, output:, err:, env:, clock:)
     Lyre::State.open(state_dir, profile:) do |state|
-      Lyre::Agent.open(profile, env:, clock: Lyre::CLI::Ask::CLOCK, allow_writable: dev) do |agent|
+      sign_ins = state.sign_ins
+      Lyre::Agent.open(profile, env:, clock: Lyre::CLI::Ask::CLOCK, allow_writable: dev, sign_ins:) do |agent|
         err.puts("fingerprint #{agent.fingerprint}")
         conversations = state.conversations(settings: agent.episodes, fingerprint: agent.fingerprint, clock:)
         log = -> (line) { err.puts(line) }
@@ -31,7 +32,11 @@ module Lyre::CLI::Chat
           offers: conversations.offers(CONVERSATION),
           clock:
         )
-        converse(conversation, background, input, output, clock:, log:)
+        attachments = Lyre::Attachments.new(CONVERSATION, conversations) do |_reference, _stopped|
+          raise Lyre::Channel::AttachmentGone, "the terminal has no attachments"
+        end
+
+        converse(conversation, attachments, background, input, output, clock:, log:)
       end
     end
 
@@ -45,10 +50,10 @@ module Lyre::CLI::Chat
 
   private
 
-  def converse(conversation, background, input, output, clock:, log:)
+  def converse(conversation, attachments, background, input, output, clock:, log:)
     reader = Thread.current
     broken = -> (problem) { reader.raise Lyre::Invalid, [problem] }
-    actor = Lyre::Actor.new(conversation, background:, log:, broken:)
+    actor = Lyre::Actor.new(conversation, attachments:, background:, log:, broken:)
     begin
       background.start(broken:)
       ended = until_left(actor, output) { post_lines(actor, input, output, clock) }

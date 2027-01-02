@@ -63,7 +63,13 @@ describe "a sentence that somebody planted in a tool's result" do
     output = RecordedOutput.new
     served.open do |conversation|
       ignored = -> (_line) { }
-      actor = Lyre::Actor.new(conversation, background: served.background, log: ignored, broken: ignored)
+      actor = Lyre::Actor.new(
+        conversation,
+        attachments: served.attachments("room", served.conversations),
+        background: served.background,
+        log: ignored,
+        broken: ignored
+      )
       actor.post(OwnerPrompt.build("What is on my list?"), output)
       output.take(1)
       actor.post(OwnerPrompt.build("What? No!"), output)

@@ -1,0 +1,14 @@
+class Lyre::State::SignIns
+  @dir: String
+  @writes: Lyre::State::WriteLock
+
+  def initialize: (String dir, Lyre::State::WriteLock writes) -> void
+
+  def read: (String name) -> Lyre::Mcp::SignIn::entry
+
+  def change: (String name) { (Lyre::Mcp::SignIn::entry) -> Lyre::Mcp::SignIn::entry } -> void
+
+  private
+
+  def path_of: (String name) -> String
+end

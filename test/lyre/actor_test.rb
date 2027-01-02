@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/attachments"
 require "support/conversation_folder"
 require "support/forgetful_folder"
 require "support/mcp_test_server"
@@ -24,10 +25,13 @@ describe Lyre::Actor do
     folder.remove
   end
 
-  def with_actor(folder: self.folder(), **)
-    folder.open do |conversation|
+  def with_actor(folder: self.folder(), fetch: nil, **)
+    folder.open_agent do |agent|
+      conversations = folder.conversations(agent.episodes, agent.fingerprint)
+      conversation = folder.conversation(agent, episodes: conversations.episodes("room"))
       actor = Lyre::Actor.new(
         conversation,
+        attachments: folder.attachments("room", conversations, &fetch),
         background:,
         log: lambda { |line|
           log << line
@@ -432,7 +436,14 @@ describe Lyre::Actor do
     it "closes when idle and comes back with the next message" do
       provider = ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
       states = folder.open do |conversation|
-        actor = Lyre::Actor.new(conversation, background:, log:, broken: broken.method(:<<).to_proc, idle_seconds: 0.01)
+        actor = Lyre::Actor.new(
+          conversation,
+          attachments: folder.attachments,
+          background:,
+          log:,
+          broken: broken.method(:<<).to_proc,
+          idle_seconds: 0.01
+        )
         actor.post(prompt("First"), output)
         output.take(1)
         sleep(0.01) while conversation.open?
@@ -443,6 +454,164 @@ describe Lyre::Actor do
       end
 
       assert_equal(%w[First One. Second], states.last(3))
+    end
+  end
+
+  describe "#post with a photo" do
+    def photo(text, **) = prompt("#{text} [photo]", said: text, attachments: [Attachments.photo(text)], **)
+
+    def names
+      folder.entries.grep(Riffer::Rig::Stores::MessageEntry).filter_map { |entry|
+        entry.message[:attachments]&.map { |attachment| attachment.fetch(:sha256) }
+      }
+    end
+
+    def files = Dir.children(File.join(folder.dir, "runtime/media"))
+
+    def file_of(text) = Digest::SHA256.hexdigest("bytes of #{text}")
+
+    def slow_fetch
+      began = begun
+      continue = go_on
+      lambda do |reference, stopped|
+        began << true
+        sleep(0.001) until stopped.call || !continue.empty?
+        raise Lyre::Channel::NotFetched, "no answer" if stopped.call
+
+        "bytes of #{reference}"
+      end
+    end
+
+    def failing_once
+      failures = [Lyre::Channel::NotFetched.new("no answer")]
+      -> (reference, _stopped) { failures.empty? ? "bytes of #{reference}" : raise(failures.shift) }
+    end
+
+    it "keeps the photo, names it in the saved message, and says that Lyre can only read text" do
+      provider = ScriptedProvider.answer_with({content: "One."})
+      lines = with_actor { |actor|
+        actor.post(photo("Look"), output)
+        output.wait_until_finished
+        output.rest
+      }
+
+      assert_equal(
+        [
+          [[:notice, Lyre::Attachments::ONLY_TEXT], [:answer, "One."]],
+          [[file_of("Look")]],
+          [file_of("Look")],
+          "Look [photo]"
+        ],
+        [lines, names, files, provider.calls.last.fetch(:messages).last.fetch(:content)]
+      )
+    end
+
+    it "ends the wait for a photo on stop, and asks the model nothing" do
+      provider = ScriptedProvider.answer_with({content: "One."})
+      lines = with_actor(fetch: slow_fetch) { |actor|
+        actor.post(photo("Look"), output)
+        wait_until_begun
+        actor.post(prompt("stop"), output)
+        output.take(1)
+      }
+
+      assert_equal([[[:notice, "Stopped."]], [], []], [lines, provider.calls, files])
+    end
+
+    it "fetches it again on retry" do
+      ScriptedProvider.answer_with({content: "One."})
+      lines = with_actor(fetch: failing_once) { |actor|
+        actor.post(photo("Look"), output)
+        failure = output.take(1)
+        actor.post(prompt("retry"), output)
+        failure + output.take(2)
+      }
+
+      assert_equal(
+        [
+          [
+            [:notice, "The answer failed: no answer (send \"retry\" to try again)"],
+            [:notice, Lyre::Attachments::ONLY_TEXT],
+            [:answer, "One."]
+          ],
+          [[file_of("Look")]]
+        ],
+        [lines, names]
+      )
+    end
+
+    def join_a_photo(**)
+      answer_when_told_to_go_on("One.", "Two.", "Three.")
+      with_actor(**) do |actor|
+        actor.post(prompt("First"), output)
+        wait_until_begun
+        actor.post(prompt("Second"), output)
+        actor.post(photo("Look"), output)
+        go_on << true
+        wait_until_begun
+        yield(actor)
+      end
+    end
+
+    it "keeps a photo whose message joins a turn" do
+      join_a_photo do
+        go_on << true
+        3.times { output.wait_until_finished }
+      end
+
+      assert_equal(
+        [["First", "One.", "Second", "Look [photo]", "Two."], [[file_of("Look")]], [file_of("Look")]],
+        [folder.said, names, files]
+      )
+    end
+
+    it "answers a message on its own whose photo could not be fetched to join a turn" do
+      join_a_photo(fetch: failing_once) do
+        2.times { go_on << true }
+        3.times { output.wait_until_finished }
+      end
+
+      assert_equal(
+        [["First", "One.", "Second", "Two.", "Look [photo]", "Three."], [[file_of("Look")]]],
+        [folder.said, names]
+      )
+    end
+
+    it "drops a message on stop whose photo is being fetched to join a turn" do
+      join_a_photo(fetch: slow_fetch) do |actor|
+        actor.post(prompt("stop"), output)
+        4.times { output.wait_until_finished }
+      end
+
+      assert_equal(
+        [
+          [[:answer, "Let me see. One."], [:notice, "Stopped. 1 waiting message was dropped."]],
+          %w[First One. Second],
+          []
+        ],
+        [output.rest, folder.said, files]
+      )
+    end
+
+    it "drops it also when the photo arrives after the stop" do
+      began = begun
+      continue = go_on
+      fetch = lambda do |_reference, _stopped|
+        began << true
+        continue.pop
+        "late"
+      end
+
+      join_a_photo(fetch:) do |actor|
+        actor.post(prompt("stop"), output)
+        go_on << true
+        4.times { output.wait_until_finished }
+      end
+
+      assert_equal(
+        [[:notice, "Stopped. 1 waiting message was dropped."], %w[First One. Second], []],
+        [output.rest.last, folder.said, files]
+      )
     end
   end
 
