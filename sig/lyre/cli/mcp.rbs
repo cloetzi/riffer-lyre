@@ -1,0 +1,41 @@
+module Lyre::CLI::Mcp
+  extend ::Lyre::CLI::Mcp
+end
+
+module Lyre::CLI::Mcp
+  type server = [Lyre::Config::Server, Array[String], Lyre::Mcp::SignIn]
+
+  def list: (Lyre::Profile profile, String state_dir, out: IO, err: IO, env: Hash[String, String]) -> Integer
+
+  def login: (
+    Lyre::Profile profile,
+    String state_dir,
+    String name,
+    input: IO,
+    out: IO,
+    err: IO,
+    env: Hash[String, String]
+  ) -> Integer
+
+  def logout: (
+    Lyre::Profile profile,
+    String state_dir,
+    String name,
+    out: IO,
+    err: IO,
+    env: Hash[String, String]
+  ) -> Integer
+
+  private
+
+  def with_servers: (
+    Lyre::Profile profile,
+    String state_dir,
+    IO err,
+    Hash[String, String] env
+  ) { (Array[server] servers) -> void } -> Integer
+
+  def servers_with_sign_in: (Lyre::Config config, Lyre::State::SignIns sign_ins) -> Array[server]
+
+  def find: (Array[server] servers, String name) -> server
+end

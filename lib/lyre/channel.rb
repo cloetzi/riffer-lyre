@@ -15,4 +15,7 @@ module Lyre::Channel
 
   class AttachmentGone < StandardError
   end
+
+  class AttachmentTooLarge < StandardError
+  end
 end

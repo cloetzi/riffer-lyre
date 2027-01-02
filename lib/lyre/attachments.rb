@@ -87,6 +87,8 @@ class Lyre::Attachments
 
     bytes = @fetch.call(attachment.reference, stopped)
     bytes.bytesize > MAX_BYTES ? [nil, TOO_LARGE] : [bytes, nil]
+  rescue Lyre::Channel::AttachmentTooLarge
+    [nil, TOO_LARGE]
   rescue Lyre::Channel::AttachmentGone
     [nil, GONE]
   end

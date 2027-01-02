@@ -40,4 +40,14 @@ describe Lyre::State::Beside do
       assert_equal(%w[greet plan], beside.profile_skills)
     end
   end
+
+  describe "#sign_ins" do
+    it "has the sign-ins that another Lyre uses" do
+      Lyre::State.open(dir, profile: Lyre::Profile.new("/nowhere")) do |state|
+        Lyre::State::Beside.new(dir, Lyre::State::WriteLock.new(dir)).sign_ins.change("calendar") { {"url" => "a"} }
+
+        assert_equal({"url" => "a"}, state.sign_ins.read("calendar"))
+      end
+    end
+  end
 end

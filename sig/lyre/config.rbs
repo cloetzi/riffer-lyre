@@ -26,8 +26,9 @@ class Lyre::Config
   class OAuth < Data
     attr_reader client_id: String?
     attr_reader client_secret: String?
+    attr_reader scopes: Array[String]
 
-    def self.new: (client_id: String?, client_secret: String?) -> instance
+    def self.new: (client_id: String?, client_secret: String?, scopes: Array[String]) -> instance
   end
 
   class Channel < Data

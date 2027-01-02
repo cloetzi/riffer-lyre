@@ -1,7 +1,6 @@
 class Lyre::Agent
   REVIEW: String
 
-  NO_STATE: String
 
   @config: Lyre::Config
   @cwd: String
@@ -18,8 +17,6 @@ class Lyre::Agent
   def self.with_servers: [T] (Lyre::Config config, ^() -> Float clock, Lyre::State::SignIns? sign_ins) { (Array[Lyre::Mcp::Server]) -> T } -> T
 
   def self.connections: (Lyre::Config config, Lyre::State::SignIns? sign_ins) -> Hash[String, Lyre::Mcp::Connection]
-
-  def self.sign_in: (Lyre::Config::Server server, Lyre::State::SignIns? sign_ins) -> Lyre::Mcp::SignIn?
 
   def initialize: (
     config: Lyre::Config,

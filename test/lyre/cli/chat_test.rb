@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "io/console"
+require "pty"
 require "stringio"
 require "support/conversation_folder"
 require "support/mcp_test_server"
@@ -63,6 +65,44 @@ describe Lyre::CLI::Chat do
   ensure
     reader.close
     writer.close
+  end
+
+  def chat_on_a_screen(size: [24, 80], replaced: {}, env: {"LYRE_RICH" => "1"})
+    screen, terminal = PTY.open
+    terminal.winsize = size
+    shown = +""
+    watcher = Thread.new { loop { shown << screen.readpartial(4096) } }
+    watcher.report_on_exception = false
+    typist = Thread.new { yield(screen, shown, terminal) }
+    status = Lyre::CLI::Chat.call(
+      Lyre::Profile.new(profile.path),
+      state_dir,
+      dev: true,
+      input: terminal,
+      out: terminal,
+      err: terminal,
+      env: ScriptedProvider::ENVIRONMENT.merge(env),
+      **replaced
+    )
+    typist.join
+    [status, shown.dup.force_encoding(Encoding::UTF_8)]
+  ensure
+    watcher.kill.join
+    screen.close
+    terminal.close
+  end
+
+  def chat_richly(**)
+    chat_on_a_screen(**) do |keyboard, shown, terminal|
+      deadline = Time.now + RecordedOutput::WAIT_SECONDS
+      sleep(0.01) while terminal.echo? && Time.now < deadline
+      yield(keyboard, shown)
+    end
+  end
+
+  def wait_for(shown, text)
+    deadline = Time.now + RecordedOutput::WAIT_SECONDS
+    sleep(0.01) until shown.include?(text.b) || Time.now > deadline
   end
 
   describe ".call" do
@@ -171,6 +211,84 @@ describe Lyre::CLI::Chat do
       err.define_singleton_method(:puts) { |*| raise Interrupt }
 
       assert_equal(130, chat)
+    end
+
+    describe "with LYRE_RICH" do
+      let(:raw_keys) { "\e[?2004h" }
+
+      it "shows the lines and the answers in riffer-rig's terminal" do
+        ScriptedProvider.answer_with({content: "**One.**"})
+        status, shown = chat_richly do |keyboard, seen|
+          keyboard.write("First\r")
+          wait_for(seen, "One.")
+          keyboard.write("\x04")
+        end
+
+        assert_equal([0, true], [status, shown.match?(/fingerprint.*First.*\e\[1mOne\./m)])
+      end
+
+      it "stops the answer on Ctrl-C and leaves on the next one" do
+        answer_after_waiting_for_a_tool("Too late.")
+        status, shown = chat_richly do |keyboard, seen|
+          keyboard.write("First\r")
+          wait_until_begun
+          keyboard.write("\x03")
+          wait_for(seen, "Stopped.")
+          keyboard.write("\x03")
+        end
+
+        assert_equal([0, "Stopped."], [status, shown["Stopped."]])
+      end
+
+      it "stops the answer on Ctrl-C after Ctrl-D and leaves" do
+        answer_after_waiting_for_a_tool("Too late.")
+        status, shown = chat_richly do |keyboard, _seen|
+          keyboard.write("First\r\x04")
+          wait_until_begun
+          keyboard.write("\x03")
+        end
+
+        assert_equal([0, "Stopped."], [status, shown["Stopped."]])
+      end
+
+      it "shows why the chat can't start and returns 1" do
+        status, shown = Lyre::State.open(state_dir, profile: Lyre::Profile.new(profile.path)) do
+          chat_on_a_screen { |_keyboard, seen| wait_for(seen, "another Lyre") }
+        end
+
+        assert_equal([1, "another Lyre"], [status, shown["another Lyre"]])
+      end
+
+      it "shows no colours when NO_COLOR is set" do
+        ScriptedProvider.answer_with({content: "**One.**"})
+        _status, shown = chat_richly(env: {"LYRE_RICH" => "1", "NO_COLOR" => "1"}) do |keyboard, seen|
+          keyboard.write("First\r")
+          wait_for(seen, "One.")
+          keyboard.write("\x04")
+        end
+
+        refute_match(/\e\[1m|\e\[38/, shown)
+      end
+
+      it "stays plain when LYRE_RICH is not 1" do
+        _status, shown = chat_on_a_screen(env: {"LYRE_RICH" => "0"}) { |keyboard, _seen| keyboard.write("\x04") }
+
+        refute_includes(shown, raw_keys)
+      end
+
+      it "stays plain when the input or an output is not a terminal" do
+        screens = [{input: StringIO.new}, {out:}, {err:}].map do |replaced|
+          chat_on_a_screen(replaced:) { |keyboard, _seen| keyboard.write("\x04") }.last + out.string
+        end
+
+        refute_includes(screens.join, raw_keys)
+      end
+
+      it "stays plain when the terminal has no size" do
+        _status, shown = chat_on_a_screen(size: [0, 0]) { |keyboard, _seen| keyboard.write("\x04") }
+
+        refute_includes(shown, raw_keys)
+      end
     end
   end
 end

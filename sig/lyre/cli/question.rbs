@@ -1,0 +1,3 @@
+module Lyre::CLI::Question
+  def self.yes?: (String question, input: IO, out: IO) -> bool
+end

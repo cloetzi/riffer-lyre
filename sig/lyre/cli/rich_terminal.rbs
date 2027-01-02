@@ -1,0 +1,32 @@
+class Lyre::CLI::RichTerminal
+  THINKING: String
+
+  @frame: Riffer::Rig::Terminal::Frame
+  @renderer: Riffer::Rig::Terminal::Renderer
+  @theme: Riffer::Rig::Terminal::Theme
+  @text: String
+
+  def initialize: (
+    frame: Riffer::Rig::Terminal::Frame,
+    renderer: Riffer::Rig::Terminal::Renderer,
+    theme: Riffer::Rig::Terminal::Theme
+  ) -> void
+
+  def during_turn: (Array[Lyre::Prompt] prompts) { () -> Symbol? } -> Symbol?
+
+  def join: (Lyre::Prompt prompt) -> void
+
+  def text: (String piece) -> void
+
+  def end_text: () -> void
+
+  def end_answer: () -> void
+
+  def notice: (String line) ?{ () -> void } -> void
+
+  def last_notice: (String line) -> void
+
+  def done: () -> void
+
+  def puts: (String | Array[String] lines) -> void
+end

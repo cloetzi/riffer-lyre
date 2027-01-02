@@ -1,0 +1,26 @@
+class Lyre::CLI::Keyboard
+  @keys: Thread::Queue[Riffer::Rig::Terminal::Key]
+  @frame: Riffer::Rig::Terminal::Frame
+  @renderer: Riffer::Rig::Terminal::Renderer
+  @interrupt: ^() -> void
+  @editor: Riffer::Rig::Terminal::LineEditor
+  @lines: Thread::Queue[String]
+  @reader: Thread
+
+  def initialize: (
+    keys: Thread::Queue[Riffer::Rig::Terminal::Key],
+    frame: Riffer::Rig::Terminal::Frame,
+    renderer: Riffer::Rig::Terminal::Renderer,
+    interrupt: ^() -> void
+  ) -> void
+
+  def each: () { (String line) -> void } -> void
+
+  def close: () -> void
+
+  private
+
+  def read: () -> void
+
+  def press: (Riffer::Rig::Terminal::Key key) -> void
+end

@@ -4,14 +4,18 @@ use std::{
     time::Duration,
 };
 
-use lyre_matrix::{account, protocol::Event, serve::Inbox};
+use lyre_matrix::{
+    account,
+    protocol::{Attachment, Event},
+    serve::Inbox,
+};
 use matrix_sdk::{
     Client, Room,
     encryption::EncryptionSettings,
     ruma::{
         DeviceId, EventId, OwnedEventId, OwnedUserId, RoomId, UserId, device_id,
         events::{
-            AnySyncTimelineEvent,
+            AnySyncTimelineEvent, MessageLikeEventContent,
             key::verification::VerificationMethod,
             room::member::MembershipState,
             room::message::{KeyVerificationRequestEventContent, MessageType, RoomMessageEventContent},
@@ -157,7 +161,7 @@ impl World {
     pub async fn write(
         &self,
         from: &Client,
-        content: RoomMessageEventContent,
+        content: impl MessageLikeEventContent,
         id: &EventId,
     ) -> Raw<AnySyncTimelineEvent> {
         let room: Room = from.get_room(the_room()).unwrap();
@@ -202,6 +206,16 @@ impl World {
 
     pub fn messages(&mut self) -> Vec<String> {
         self.replies().into_iter().map(|(text, _)| text).collect()
+    }
+
+    pub fn attachments(&mut self) -> Vec<(String, Vec<Attachment>)> {
+        let mut found = Vec::new();
+        while let Ok(event) = self.events.try_recv() {
+            if let Event::Message { text, attachments, .. } = event {
+                found.push((text, attachments));
+            }
+        }
+        found
     }
 
     pub fn replies(&mut self) -> Vec<(String, Option<OwnedEventId>)> {

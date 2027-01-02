@@ -1,8 +1,17 @@
 class Lyre::Channel::Matrix
   type sent = String | Lyre::Channel::NotSent | Lyre::Channel::RoomGone
+  type fetched = String | Lyre::Channel::NotFetched | Lyre::Channel::AttachmentGone | Lyre::Channel::AttachmentTooLarge
 
   ENDED: String
   FAILED: String
+  STOPPED: String
+  STOP_CHECK_SECONDS: Float
+  REFUSALS: Hash[
+    String,
+    singleton(Lyre::Channel::NotFetched)
+      | singleton(Lyre::Channel::AttachmentGone)
+      | singleton(Lyre::Channel::AttachmentTooLarge)
+  ]
 
   @name: String
   @log: ^(String) -> void
@@ -10,7 +19,7 @@ class Lyre::Channel::Matrix
   @sidecar: Lyre::Channel::Matrix::Sidecar?
   @reader: Thread?
   @mutex: Thread::Mutex
-  @waiting: Hash[Integer, Thread::Queue[sent]]
+  @waiting: Hash[Integer, Thread::Queue[untyped]]
   @requests: Integer
   @receiving: bool
   @closing: bool
@@ -47,6 +56,13 @@ class Lyre::Channel::Matrix
 
   def send_part: (String room, String text, String transaction) -> String
 
+  def open_request: (
+    Thread::Queue[sent] | Thread::Queue[fetched] answer,
+    singleton(Lyre::Channel::NotSent) | singleton(Lyre::Channel::NotFetched) refusal
+  ) -> Integer
+
+  def wait_for_file: (Integer request, Thread::Queue[fetched] answer, ^() -> bool stopped) -> fetched
+
   def read: (
     Lyre::Channel::Matrix::Sidecar sidecar,
     Thread::Queue[String?] connected,
@@ -57,7 +73,11 @@ class Lyre::Channel::Matrix
 
   def receive: (Hash[String, untyped] event, ^(Lyre::Channel::Message) -> void on_message) -> void
 
-  def take_request: (Integer number) -> Thread::Queue[sent]
+  def read_attachment: (Hash[String, untyped] attachment) -> Lyre::Attachment
+
+  def answer: (Hash[String, untyped] event, sent | fetched result) -> Thread::Queue[untyped]?
+
+  def take_request: (Integer number) -> Thread::Queue[untyped]?
 
   def finish: (String reason, Thread::Queue[String?] connected, ^(String problem) -> void broken) -> void
 end
