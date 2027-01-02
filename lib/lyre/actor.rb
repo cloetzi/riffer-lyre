@@ -188,14 +188,12 @@ class Lyre::Actor
     settled = nil
     error = failure_of {
       stopped = -> { @stopped }
-      asked = asked?(message)
       output.during_turn(prompts) do
         settled = answer_question(message, again: !failed.nil?)
         if settled
           write_last(settled, output)
         else
-          prompts = prompts.map { |prompt| fetch_attachments(prompt, output) }
-          tell_lines([ONLY_WRITTEN], output) if asked && prompts.any? { |prompt| spoken_yes?(prompt) }
+          prompts = prompts.map { |prompt| fetch_attachments(prompt, message.question, output) }
           @background.settle(@conversation.id, stopped:)
           stop_reason = @conversation.turn(prompts, output, again: !failed.nil?, stopped:, joining:)
         end
@@ -212,15 +210,6 @@ class Lyre::Actor
     make_offer(output) if stop_reason == :completed && joinable
     failure_of { @attachments.release }
     outputs.each { |finished| finish_output(finished) } unless @cut
-  end
-
-  def asked?(message)
-    asked = message.question
-    !asked.nil? && asked.equal?(@conversation.question.current)
-  end
-
-  def spoken_yes?(prompt)
-    prompt.attachments.any? { |attachment| attachment.kind == "heard" } && prompt.said.to_s.match?(SPOKEN_YES)
   end
 
   def answer_question(message, again:)
@@ -258,7 +247,7 @@ class Lyre::Actor
     waiting.zip(fetched).filter_map do |message, attached|
       next unless attached
 
-      tell_lines(attached.lines, output)
+      tell_fetched(attached, message.question, output)
       message.with(prompt: attached.prompt)
     end
   end
@@ -274,10 +263,19 @@ class Lyre::Actor
     fetched
   end
 
-  def fetch_attachments(prompt, output)
+  def fetch_attachments(prompt, question, output)
     fetched = @attachments.fetch(prompt, stopped: -> { @stopped })
-    tell_lines(fetched.lines, output)
+    tell_fetched(fetched, question, output)
     fetched.prompt
+  end
+
+  def tell_fetched(fetched, question, output)
+    tell_lines(fetched.lines, output)
+    tell_lines([ONLY_WRITTEN], output) if question && spoken_yes?(fetched.prompt)
+  end
+
+  def spoken_yes?(prompt)
+    prompt.attachments.any? { |attachment| attachment.kind == "heard" } && prompt.said.to_s.match?(SPOKEN_YES)
   end
 
   def tell_lines(lines, output)

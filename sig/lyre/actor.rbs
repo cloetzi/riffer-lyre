@@ -123,10 +123,6 @@ class Lyre::Actor
 
   def answer: (Message message) -> void
 
-  def asked?: (Message message) -> bool
-
-  def spoken_yes?: (Lyre::Prompt prompt) -> bool
-
   def answer_question: (Message message, again: bool) -> String?
 
   def make_offer: (_Output output) -> void
@@ -137,7 +133,19 @@ class Lyre::Actor
 
   def fetch_until_failure: (Array[Message] messages) -> Array[Lyre::Attachments::Fetched]
 
-  def fetch_attachments: (Lyre::Prompt prompt, _Output output) -> Lyre::Prompt
+  def fetch_attachments: (
+    Lyre::Prompt prompt,
+    Lyre::OpenQuestion::Answers? question,
+    _Output output
+  ) -> Lyre::Prompt
+
+  def tell_fetched: (
+    Lyre::Attachments::Fetched fetched,
+    Lyre::OpenQuestion::Answers? question,
+    _Output output
+  ) -> void
+
+  def spoken_yes?: (Lyre::Prompt prompt) -> bool
 
   def tell_lines: (Array[String] lines, _Output output) -> void
 
