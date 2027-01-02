@@ -2,7 +2,6 @@
 
 class Lyre::Agent
   REVIEW = "review"
-  NO_STATE = "which this command can't use, because it has no state folder"
 
   def self.open(profile, env:, clock:, allow_writable: false, sign_ins: nil)
     writable = Lyre::Config::ReadOnly.first_writable(profile) unless allow_writable
@@ -32,35 +31,19 @@ class Lyre::Agent
     return {} unless config.extensions.key?("mcp")
 
     config.servers.to_h do |server|
+      oauth = server.oauth
       connection = Lyre::Mcp::Connection.new(
         url: server.url,
         timeout: server.timeout,
         headers: server.headers,
         secrets: server.secrets,
-        sign_in: sign_in(server, sign_ins)
+        sign_in: (Lyre::Mcp::SignIn.of(server, oauth, sign_ins) if oauth)
       )
       [server.name, connection]
     end
   end
 
   private_class_method :connections
-
-  def self.sign_in(server, sign_ins)
-    oauth = server.oauth
-    return unless oauth
-
-    needed = "MCP server \"#{server.name}\" needs a sign-in"
-    Lyre::Mcp::SignIn.new(
-      name: server.name,
-      url: server.url,
-      client_id: oauth.client_id,
-      client_secret: oauth.client_secret,
-      saved: sign_ins || Lyre::Mcp::NoSignIns,
-      problem: sign_ins ? "#{needed}: run \"lyre mcp login #{server.name}\"" : "#{needed}, #{NO_STATE}"
-    )
-  end
-
-  private_class_method :sign_in
 
   def initialize(config:, cwd:, servers:)
     @config = config

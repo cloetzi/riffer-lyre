@@ -5,7 +5,7 @@ require "json"
 
 class Lyre::Config
   Server = Data.define(:name, :url, :headers, :secrets, :oauth, :allow, :ask, :timeout, :max_result)
-  OAuth = Data.define(:client_id, :client_secret)
+  OAuth = Data.define(:client_id, :client_secret, :scopes)
   Channel = Data.define(:name, :homeserver, :user, :allowed, :store_key)
   Episodes = Data.define(:idle_hours, :carry_messages, :max_tokens)
   Provider = Data.define(:name, :url, :key, :options)
@@ -259,7 +259,8 @@ class Lyre::Config
 
     names = oauth["client_secret"]
     secret, problems = Lyre::Config::Secrets.resolve_key("server", name, names: names, env: env) if names
-    [OAuth.new(client_id: oauth["client_id"], client_secret: secret), problems || []]
+    resolved = OAuth.new(client_id: oauth["client_id"], client_secret: secret, scopes: oauth["scopes"] || [])
+    [resolved, problems || []]
   end
 
   private_class_method :resolve_oauth

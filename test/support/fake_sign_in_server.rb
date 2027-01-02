@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "digest"
 require "json"
 require "puma"
 require "puma/server"
@@ -10,13 +11,18 @@ class FakeSignInServer
 
   METADATA = "/.well-known/oauth-protected-resource"
 
-  attr_reader :access, :refresh, :renewals
-  attr_writer :answer, :scope
+  attr_reader :access, :refresh, :renewals, :registrations, :exchanges
+  attr_writer :answer, :scope, :offered_scopes, :challenged_scope, :registers, :pause
 
   def initialize
     @number = 0
     @awaited = 0
     @renewals = []
+    @registrations = []
+    @exchanges = []
+    @codes = {}
+    @registers = true
+    @pause = 0
     @mutex = Mutex.new
     issue
     @puma = Puma::Server.new(self, nil, log_writer: Puma::LogWriter.null)
@@ -39,7 +45,8 @@ class FakeSignInServer
       return json(
         200,
         resource: server_of(env),
-        authorization_servers: [issuer]
+        authorization_servers: [issuer],
+        scopes_supported: @offered_scopes
       )
     end
 
@@ -51,10 +58,23 @@ class FakeSignInServer
     refuse(env, 403, "insufficient_scope") if @scope && env["rack.input"].read.include?(@scope)
   end
 
+  def approve(address)
+    asked = URI.decode_www_form(URI(address).query).to_h
+    code = "code-hunter#{@codes.size + 1}"
+    @codes[code] = asked
+    "#{asked.fetch("redirect_uri")}?#{URI.encode_www_form(code:, state: asked.fetch("state"), iss: issuer)}"
+  end
+
   def call(env)
-    return json(200, metadata) unless env["PATH_INFO"] == "/token"
+    return register(JSON.parse(env["rack.input"].read)) if env["PATH_INFO"] == "/register"
+    unless env["PATH_INFO"] == "/token"
+      sleep(@pause)
+      return json(200, metadata)
+    end
 
     form = URI.decode_www_form(env["rack.input"].read).to_h
+    return exchange(form, env["HTTP_AUTHORIZATION"]) if form["grant_type"] == "authorization_code"
+
     @mutex.synchronize { @renewals << Request.new(form:, authorization: env["HTTP_AUTHORIZATION"]) }
     @answer&.call || renew(form)
   end
@@ -83,20 +103,47 @@ class FakeSignInServer
     end
   end
 
+  def register(client)
+    @registrations << client
+    json(
+      201,
+      client_id: "registered",
+      client_secret: "client-hunter2",
+      token_endpoint_auth_method: "client_secret_post"
+    )
+  end
+
+  def exchange(form, authorization)
+    @exchanges << Request.new(form:, authorization:)
+    asked = @codes.delete(form["code"])
+    proof = [Digest::SHA256.digest(form.fetch("code_verifier"))].pack("m0").tr("+/", "-_").delete("=")
+    same = asked &&
+      asked.values_at("code_challenge", "redirect_uri", "resource") == [
+        proof,
+        *form.values_at("redirect_uri", "resource")
+      ]
+    return json(400, error: "invalid_grant", error_description: "unknown code") unless same
+
+    issue
+    json(200, tokens)
+  end
+
   def metadata
     {
+      registration_endpoint: ("#{issuer}/register" if @registers),
       issuer:,
       authorization_endpoint: "#{issuer}/authorize",
       token_endpoint: "#{issuer}/token",
       code_challenge_methods_supported: ["S256"]
-    }
+    }.compact
   end
 
   def server_of(env) = "http://#{env["HTTP_HOST"]}/mcp"
 
   def refuse(env, status, error)
+    scope = ", scope=\"#{@challenged_scope}\"" if @challenged_scope
     place = "http://#{env["HTTP_HOST"]}#{METADATA}/mcp"
-    [status, {"www-authenticate" => "Bearer error=\"#{error}\", resource_metadata=\"#{place}\""}, []]
+    [status, {"www-authenticate" => "Bearer error=\"#{error}\", resource_metadata=\"#{place}\"#{scope}"}, []]
   end
 
   def json(status, content) = [status, {"content-type" => "application/json"}, [JSON.generate(content)]]

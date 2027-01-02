@@ -32,6 +32,15 @@ class Lyre::Mcp::Connection
     nil
   end
 
+  def sign_in_challenge
+    connect
+    {}
+  rescue MCP::Client::RequestHandlerError => e
+    raise unless e.error_type == :unauthorized
+
+    challenge(e)
+  end
+
   def reconnect
     fresh = Lyre::Mcp::Connection.new(
       url: @url,

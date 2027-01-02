@@ -25,7 +25,7 @@ class Learning::Owner
     @lines = lines
   end
 
-  def each_line(**)
+  def each
     wait_for_reviews
     @lines.each do |line|
       seen = calls.size

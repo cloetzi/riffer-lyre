@@ -198,10 +198,15 @@ describe "lyre serve, end to end" do
     after { [account, trips].each(&:stop) }
 
     def sign_in
-      client = {"client_id" => "lyre"}
-      entry = {"url" => trips.url, "client_id" => nil, "client" => client, "tokens" => account.tokens}
+      @screen = +""
+      lyre.talk("mcp", "login", "trips", "--state", lyre.state_dir, profile.path) do |input, output|
+        input.puts("y")
+        address = output.each_line.find { |line| (@screen << line) && line.include?("/authorize?") }
+        input.puts(account.approve(address.chomp))
+        @screen << output.read
+      end
+
       account.expire
-      File.write(file, JSON.generate(entry))
       listed = -> { trips.requests.any? { |request| request.body&.fetch("method") == "tools/list" } }
       Timeout.timeout(20) { sleep(0.05) until listed.call }
     end
@@ -236,9 +241,9 @@ describe "lyre serve, end to end" do
 
     it "saves the renewed token, and never prints one or gives it to the model" do
       talk_before_and_after_the_sign_in
-      elsewhere = [lyre.output, saved, JSON.generate(bodies)].join.scan("hunter")
+      elsewhere = [@screen, lyre.output, saved, JSON.generate(bodies)].join.scan("hunter")
 
-      assert_equal(["access-hunter2", []], [JSON.parse(File.read(file)).dig("tokens", "access_token"), elsewhere])
+      assert_equal(["access-hunter3", []], [JSON.parse(File.read(file)).dig("tokens", "access_token"), elsewhere])
     end
   end
 
