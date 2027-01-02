@@ -37,6 +37,7 @@ class Lyre::Actor
     @mutex = Mutex.new
     @arrived = ConditionVariable.new
     @waiting = []
+    @said_meanwhile = []
     @running = false
     @stopped = false
     @closing = false
@@ -208,7 +209,7 @@ class Lyre::Actor
       joined.map(&:prompt)
     end
 
-    unanswerable = -> { unanswerable(joinable) }
+    unanswerable = -> { unanswerable(joinable) || say_meanwhile }
     wrote = -> { wrote_meanwhile?(joinable) }
     # @type var stop_reason: Symbol?
     stop_reason = nil
@@ -236,6 +237,7 @@ class Lyre::Actor
       write_last("The answer is not complete: #{stop_reason}", output)
     end
 
+    save_said_meanwhile
     make_offer(output) if stop_reason == :completed && joinable
     failure_of { @attachments.release }
     outputs.each { |finished| finish_output(finished) } unless @cut
@@ -329,12 +331,36 @@ class Lyre::Actor
   end
 
   def say_now(entry)
-    text = entry.text
-    output = entry.output
     failure_of { @conversation.question.drop }
-    failure_of { output.last_notice(text) }
-    failure_of { @conversation.say(text, job: entry.job) }
+    deliver(entry)
+    save_said(entry)
+  end
+
+  def say_meanwhile
+    sayings = @mutex.synchronize do
+      found = @waiting.flat_map { |entry| entry.is_a?(Saying) ? [entry] : [] }
+      @waiting -= found
+      found
+    end
+
+    sayings.each { |entry| deliver(entry) }
+    @said_meanwhile += sayings
+    nil
+  end
+
+  def save_said_meanwhile
+    @said_meanwhile.each { |entry| save_said(entry) }
+    @said_meanwhile = []
+  end
+
+  def deliver(entry)
+    output = entry.output
+    failure_of { output.last_notice(entry.text) }
     finish_output(output)
+  end
+
+  def save_said(entry)
+    failure_of { @conversation.say(entry.text, job: entry.job) }
   end
 
   def recover_interrupted(entry)

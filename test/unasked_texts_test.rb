@@ -4,6 +4,7 @@ require "test_helper"
 require "fileutils"
 require "support/conversation_folder"
 require "support/fake_channel"
+require "support/mcp_test_server"
 require "tmpdir"
 
 describe "texts that nobody asked for" do
@@ -103,5 +104,62 @@ describe "texts that nobody asked for" do
     end
 
     assert_equal([[brief], channel.ids.last(1), []], [sent, restarted.ids, restarted.rest])
+  end
+
+  describe "while Lyre waits for a yes" do
+    let(:server) do
+      McpTestServer.legacy do |mcp|
+        mcp.define_tool(name: "delete", description: "Deletes", input_schema: {type: "object"}) do
+          MCP::Tool::Response.new([{type: "text", text: "Deleted"}])
+        end
+      end
+    end
+
+    let(:folder) { ConversationFolder.new(mcp_url: server.url, ask: ["*"]) }
+    let(:interrupted) { ["!home", Lyre::Actor::INTERRUPTED] }
+    let(:reminder) { ["!home", "Call the garage."] }
+
+    before { ScriptedProvider.answer_with({tool_calls: [{name: "server__delete", arguments: {}}]}) }
+
+    after { server.stop }
+
+    def remind_during_the_question(channel)
+      serve(channel) do |router|
+        channel.say("Delete it")
+        channel.take(1)
+        router.say("garage-1", "Call the garage.", job: "garage")
+        channel.take(1)
+      end
+    end
+
+    it "sends a reminder once, also when Lyre is restarted before the yes" do
+      sent = remind_during_the_question(FakeChannel.new)
+      restarted = FakeChannel.new
+      after = serve(restarted) do
+        restarted.move_to("s1")
+        restarted.take(1)
+      end
+
+      assert_equal([[reminder], [interrupted], []], [sent, after, restarted.rest])
+    end
+
+    it "sends a reminder again with the same id when a crash came before Lyre knew that it was sent" do
+      channel = FakeChannel.new
+      from = path
+      to = as_it_was_sent
+      channel.define_singleton_method(:send_text) do |room, text, id:|
+        FileUtils.cp(from, to) if text == "Call the garage."
+        super(room, text, id:)
+      end
+
+      remind_during_the_question(channel)
+      restarted = FakeChannel.new
+      sent = serve(restarted, journal_path: to) do
+        restarted.move_to("s1")
+        restarted.take(2)
+      end
+
+      assert_equal([[reminder, interrupted], channel.ids.last], [sent, restarted.ids.first])
+    end
   end
 end
