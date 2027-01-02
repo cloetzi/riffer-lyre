@@ -14,7 +14,7 @@ class RunningSandbox
     @workspaces = File.join(@folder, "workspaces")
     temporary = File.join(@folder, "temporary")
     FileUtils.mkdir([@workspaces, temporary])
-    @evaluator = Sandbox::Evaluator.new(temporary, env: ENV.to_h, memory: nil, run_seconds:)
+    @evaluator = Sandbox::Evaluator.new(temporary, env: ENV.to_h, run_seconds:)
     folders = Sandbox::Folders.new(@workspaces)
     server = Sandbox::Server.new(Sandbox::Workspaces.new(folders, @evaluator), **)
     @listener = TCPServer.new("127.0.0.1", 0)

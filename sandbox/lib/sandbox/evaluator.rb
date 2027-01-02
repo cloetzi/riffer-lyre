@@ -12,12 +12,12 @@ class Sandbox::Evaluator
   CHUNK = 64 * 1024
   MOST_LEFT_OUTPUT = 1024 * 1024
   LARGEST_REPORT = 1024 * 1024
-  ENDED = "The Ruby process ended: the code left it, crashed it or used too much memory."
+  ENDED = "The Ruby process ended: the code left it, crashed it, or used too much memory or too many processes."
 
-  def initialize(temporary, env:, memory:, run_seconds: RUN_SECONDS)
+  def initialize(temporary, env:, memory: nil, processes: nil, run_seconds: RUN_SECONDS)
     @temporary = temporary
     @env = env.slice(*ENVIRONMENT).merge("RUBY_BOX" => "1", "HOME" => temporary, "TMPDIR" => temporary)
-    @memory = memory
+    @limits = {rlimit_as: memory, rlimit_nproc: processes}.compact
     @run_seconds = run_seconds
     @workspaces = []
   end
@@ -87,9 +87,7 @@ class Sandbox::Evaluator
   def spawn_options(commands, reports, output)
     # @type var options: Hash[Symbol | Integer | Array[Symbol], String | Integer | bool | IO]
     options = {:in => File::NULL, %i[out err] => output, 3 => commands, 4 => reports}
-    options = options.merge(pgroup: true, unsetenv_others: true)
-    memory = @memory
-    memory ? options.merge(rlimit_as: memory) : options
+    options.merge(pgroup: true, unsetenv_others: true, **@limits)
   end
 
   def kill

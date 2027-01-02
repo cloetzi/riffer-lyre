@@ -696,7 +696,7 @@ docker compose run --rm -T lyre restore --state /state /profiles/example < lyre.
 
 ## Run in a container
 
-[`compose.yaml`](compose.yaml) is an example that runs `lyre serve` locked down. Lyre is a normal user there, without any capabilities, and can write only to the state volume and a small `/tmp`. The profiles are mounted read-only, no port is open, and memory and processes are limited. There is no published image yet, so Compose builds it from this checkout. The first build takes about ten minutes, because it compiles the Matrix program, which the image includes. The state is in a volume, which `docker compose down` keeps and `docker compose down --volumes` deletes.
+[`compose.yaml`](compose.yaml) is an example that runs `lyre serve` locked down, beside [a sandbox](#the-sandbox-beside-it). Lyre is a normal user there, without any capabilities, and can write only to the state volume and a small `/tmp`. The profiles are mounted read-only, no port is open, and memory and processes are limited. There is no published image yet, so Compose builds it from this checkout. The first build takes about ten minutes, because it compiles the Matrix program, which the image includes. The state is in a volume, which `docker compose down` keeps and `docker compose down --volumes` deletes.
 
 1. Put your profile in `profiles/`, next to `_shared`, and its name in `command` in `compose.yaml`.
 2. Write each key that the profile needs into a file of its own:
@@ -719,6 +719,22 @@ docker compose run --rm -T lyre restore --state /state /profiles/example < lyre.
    ```
 
 `docker compose logs` shows what Lyre reports. The other commands work in the container too, but only one Lyre can use the state volume at a time: run `docker compose stop` before `lyre login` or `lyre chat`. Only [`lyre backup`](#back-up), [`lyre learned`](#see-what-lyre-learned) and [`lyre mcp`](#sign-in-to-an-mcp-server) work beside a running Lyre.
+
+### The sandbox beside it
+
+The example also starts a second container, a sandbox for Ruby code. Lyre doesn't use it yet. It runs such code away from everything that the code must not touch:
+
+- It has Ruby and the sandbox's own program, and nothing of Lyre: no profile, no secret, no state and no shared folder.
+- It reaches neither the internet nor your network nor services on the Docker host, and can't look up names. Only Lyre is on a network with it.
+- It can write only to its workspaces and its `/tmp`. Both are in memory, limited in size, and empty after the container restarts.
+- Memory and processes are limited. Code that uses up all memory with several processes at once can end the container, which then starts again.
+
+All conversations share this one container. Each has a workspace of its own, but code that wants to can look into the workspaces of your other conversations.
+
+The example needs:
+
+- **Docker 28.0 or newer.** An older one doesn't know the option `gateway_mode_ipv4: isolated`, without which the sandbox reaches services on the Docker host.
+- **[gVisor](https://gvisor.dev/docs/user_guide/install/)**, set up in Docker as the runtime `runsc`. It puts a kernel of its own between the code and your machine's. Without it, remove the line `runtime: runsc`: the sandbox is then a normal container with all the limits above.
 
 ## Development
 
