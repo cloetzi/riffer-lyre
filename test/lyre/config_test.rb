@@ -196,6 +196,15 @@ describe Lyre::Config do
       )
     end
 
+    it "takes the model for one that sees no images unless the settings say so" do
+      seen = [{}, {"images" => false}, {"images" => true}].map do |images|
+        profile.write_settings("model" => "mock/model", **images)
+        Lyre::Config.load(Lyre::Profile.new(profile.path), env: {}).images?
+      end
+
+      assert_equal([false, false, true], seen)
+    end
+
     it "loads the reasoning from the shared file" do
       assert_equal("high", load_fixture("valid", env: {"CALENDAR_KEY" => "s"}).model("chat").reasoning)
     end

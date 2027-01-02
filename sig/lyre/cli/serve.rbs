@@ -42,6 +42,7 @@ module Lyre::CLI::Serve
     Lyre::State::Journal journal,
     Lyre::State::Conversations conversations,
     Lyre::Background background,
+    images: bool,
     log: ^(String) -> void
   ) { (String id) -> Lyre::Conversation } -> Lyre::Daemon::Router
 

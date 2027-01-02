@@ -468,7 +468,7 @@ describe Lyre::Actor do
 
     def files = Dir.children(File.join(folder.dir, "runtime/media"))
 
-    def file_of(text) = Digest::SHA256.hexdigest("bytes of #{text}")
+    def file_of(text) = Digest::SHA256.hexdigest("GIF89a of #{text}")
 
     def slow_fetch
       began = begun
@@ -478,16 +478,16 @@ describe Lyre::Actor do
         sleep(0.001) until stopped.call || !continue.empty?
         raise Lyre::Channel::NotFetched, "no answer" if stopped.call
 
-        "bytes of #{reference}"
+        "GIF89a of #{reference}".b
       end
     end
 
     def failing_once
       failures = [Lyre::Channel::NotFetched.new("no answer")]
-      -> (reference, _stopped) { failures.empty? ? "bytes of #{reference}" : raise(failures.shift) }
+      -> (reference, _stopped) { failures.empty? ? "GIF89a of #{reference}".b : raise(failures.shift) }
     end
 
-    it "keeps the photo, names it in the saved message, and says that Lyre can only read text" do
+    it "keeps the photo and names it in the saved message" do
       provider = ScriptedProvider.answer_with({content: "One."})
       lines = with_actor { |actor|
         actor.post(photo("Look"), output)
@@ -497,13 +497,25 @@ describe Lyre::Actor do
 
       assert_equal(
         [
-          [[:notice, Lyre::Attachments::ONLY_TEXT], [:answer, "One."]],
+          [[:answer, "One."]],
           [[file_of("Look")]],
           [file_of("Look")],
           "Look [photo]"
         ],
         [lines, names, files, provider.calls.last.fetch(:messages).last.fetch(:content)]
       )
+    end
+
+    it "says what it can't take of a message" do
+      ScriptedProvider.answer_with({content: "One."})
+      voice = prompt("[voice message]", said: "", attachments: [Attachments.photo(kind: "voice")])
+      lines = with_actor { |actor|
+        actor.post(voice, output)
+        output.wait_until_finished
+        output.rest
+      }
+
+      assert_equal([[:notice, Lyre::Attachments::UNREAD], [:answer, "One."]], lines)
     end
 
     it "ends the wait for a photo on stop, and asks the model nothing" do
@@ -524,14 +536,13 @@ describe Lyre::Actor do
         actor.post(photo("Look"), output)
         failure = output.take(1)
         actor.post(prompt("retry"), output)
-        failure + output.take(2)
+        failure + output.take(1)
       }
 
       assert_equal(
         [
           [
             [:notice, "The answer failed: no answer (send \"retry\" to try again)"],
-            [:notice, Lyre::Attachments::ONLY_TEXT],
             [:answer, "One."]
           ],
           [[file_of("Look")]]
@@ -599,7 +610,7 @@ describe Lyre::Actor do
       fetch = lambda do |_reference, _stopped|
         began << true
         continue.pop
-        "late"
+        "GIF89a".b
       end
 
       join_a_photo(fetch:) do |actor|

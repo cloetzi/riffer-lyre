@@ -187,6 +187,7 @@ module Lyre::Config::Schema
     children: {
       "model" => Leaf.new(check: MODEL_CHECK, required: true),
       "reasoning" => Leaf.new(check: REASONING_CHECK),
+      "images" => Leaf.new(check: BOOLEAN_CHECK),
       "models" => Branch.new(children: ROLES.to_h { |role| [role, ROLE] }.merge("speech" => SPEECH_ROLE)),
       "timezone" => Leaf.new(check: TIME_ZONE_CHECK),
       "max_steps" => Leaf.new(check: POSITIVE_INTEGER_CHECK),

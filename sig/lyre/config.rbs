@@ -142,6 +142,8 @@ class Lyre::Config
 
   def model: (String role) -> Model
 
+  def images?: () -> bool
+
   def speech: () -> Speech?
 
   def timezone: () -> String?

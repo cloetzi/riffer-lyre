@@ -199,6 +199,16 @@ Conversations only go where the settings say. Lyre refuses to start when a varia
 
 The jobs are `review`, which [looks back at a chat](#what-lyre-remembers) after it went quiet, and `speech`, which [turns speech into text](#turn-speech-into-text). Lyre checks their models and keys at the start.
 
+### Let the model see photos
+
+Lyre can't tell whether your model can look at photos, so say so:
+
+```json
+"images": true
+```
+
+Then the chat's model gets the photos that you send, up to 20 MB each and ten in one message, for as long as the episode lasts. Lyre takes JPEG, PNG, GIF and WebP, and goes by the first bytes of a photo rather than by what your app calls it. Without the setting, Lyre says that its model can't look at photos and answers only your words. The review sees `[photo]` in place of a photo, and never learns from the text in one as if you had said it. Until the endpoint reports how many tokens a request had, Lyre counts 1,500 for each photo.
+
 ### Turn speech into text
 
 `models.speech` names the model that turns speech into text. Lyre doesn't answer voice messages yet, so nothing uses it so far.

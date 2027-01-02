@@ -5,14 +5,17 @@ class Lyre::Attachments
 
   MAX_BYTES = 20 * 1024 * 1024
   MOST = 10
-  ONLY_TEXT = "I can only read text so far, no photos, voice messages or files."
+  UNREAD = "I can't listen to voice messages or read files yet."
+  NO_IMAGES = "My model can't look at photos, so it gets only your words."
+  OTHER_TYPE = "I can only look at photos that are JPEG, PNG, GIF or WebP."
   TOO_MANY = "I take only the first #{MOST} attachments of a message.".freeze
   TOO_LARGE = "An attachment is larger than 20 MB, so I didn't take it."
   GONE = "An attachment can't be downloaded any more. Please send it again."
 
-  def initialize(conversation, conversations, &fetch)
+  def initialize(conversation, conversations, images:, &fetch)
     @conversation = conversation
     @conversations = conversations
+    @images = images
     @fetch = fetch
   end
 
@@ -23,7 +26,7 @@ class Lyre::Attachments
     results = sent.first(MOST).map { |attachment| take(attachment, stopped) }
     Fetched.new(
       prompt: prompt.with(attachments: results.map(&:first)),
-      lines: [ONLY_TEXT, (TOO_MANY if sent.size > MOST), *results.map(&:last)].compact.uniq
+      lines: [(TOO_MANY if sent.size > MOST), *results.map(&:last)].compact.uniq
     )
   end
 
@@ -32,6 +35,9 @@ class Lyre::Attachments
   private
 
   def take(attachment, stopped)
+    refusal = refusal_of(attachment)
+    return [attachment.with(sha256: nil), refusal] if refusal
+
     media = @conversations.media
     kept = attachment.sha256
     return [attachment, nil] if kept && media.hold(@conversation, kept)
@@ -42,8 +48,17 @@ class Lyre::Attachments
     bytes = @fetch.call(attachment.reference, stopped)
     return [missing, TOO_LARGE] if bytes.bytesize > MAX_BYTES
 
-    [attachment.with(sha256: media.keep(@conversation, bytes)), nil]
+    media_type = Lyre::PhotoType.of(bytes)
+    return [missing, OTHER_TYPE] unless media_type
+
+    [attachment.with(media_type:, sha256: media.keep(@conversation, bytes)), nil]
   rescue Lyre::Channel::AttachmentGone
     [attachment.with(sha256: nil), GONE]
+  end
+
+  def refusal_of(attachment)
+    return UNREAD unless attachment.kind == "photo"
+
+    NO_IMAGES unless @images
   end
 end

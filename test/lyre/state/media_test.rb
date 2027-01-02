@@ -51,6 +51,16 @@ describe Lyre::State::Media do
     end
   end
 
+  describe "#read" do
+    it "gives nothing for a file that is gone" do
+      assert_nil(media.read("gone"))
+    end
+
+    it "gives the bytes of a file" do
+      assert_equal("\xFF\x00\n".b, media.read(media.keep("room", "\xFF\x00\n".b)))
+    end
+  end
+
   describe "#tidy" do
     it "asks for no names when there is no file" do
       asked = []

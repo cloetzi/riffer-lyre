@@ -31,6 +31,12 @@ class Lyre::State::Media
     end
   end
 
+  def read(name)
+    File.binread(File.join(@dir, name))
+  rescue Errno::ENOENT
+    nil
+  end
+
   def release(conversation) = @mutex.synchronize { @held.delete(conversation) }
 
   def tidy
