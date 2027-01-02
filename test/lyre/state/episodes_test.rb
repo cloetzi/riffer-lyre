@@ -145,6 +145,38 @@ describe Lyre::State::Episodes do
     end
   end
 
+  describe "#workspace" do
+    it "is nothing before the first episode" do
+      assert_equal([nil, nil], [episodes.workspace, episodes.live_workspace])
+    end
+
+    it "is a new one after every end but a full one, also after a restart" do
+      first = start
+      episodes.close("full")
+      waiting = [episodes, opened].map(&:live_workspace)
+      start
+      goes_on = [episodes, opened].map(&:live_workspace)
+      episodes.close("quiet")
+      over = [episodes, opened].map(&:live_workspace)
+      last = start
+
+      assert_equal(
+        [[first] * 2, [first] * 2, [nil] * 2, [last] * 2],
+        [waiting, goes_on, over, [episodes, opened].map(&:live_workspace)]
+      )
+    end
+
+    it "is a new one when the chat was quiet after a full episode" do
+      start
+      episodes.close("full")
+      later(5)
+      over = [episodes, opened].map(&:live_workspace)
+      last = start
+
+      assert_equal([[nil, nil], last], [over, episodes.workspace])
+    end
+  end
+
   describe "#close" do
     it "does nothing before the first episode" do
       episodes.close("quiet")

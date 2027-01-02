@@ -16,23 +16,24 @@ module Lyre::Extensions::RubyEval
   NO_FILES = "[It started in a new workspace, without variables, methods and files of earlier calls. " \
     "Only what the owner sent in this conversation is there.]"
 
-  def self.load(_profile, settings)
-    address = settings.dig("sandbox", "address")
+  NOT_TAKEN = "[The sandbox doesn't have these files of the owner: %s.]"
+
+  def self.load(_profile, _settings)
     loaded = Lyre::Extensions::Loaded.new({}) do |_mcp, episode|
-      chat = episode&.chat
-      call(Lyre::Sandbox.new(address), Lyre::Sandbox.workspace(chat.conversation), chat.files) if address && chat
+      run_ruby = episode&.run_ruby
+      call(run_ruby) if run_ruby
     end
 
     [loaded, []]
   end
 
-  def self.call(sandbox, workspace, files)
+  def self.call(run_ruby)
     Riffer::Rig.extension("ruby_eval") do |rig|
-      rig.tool(tool(sandbox, workspace, files))
+      rig.tool(tool(run_ruby))
     end
   end
 
-  def self.tool(sandbox, workspace, files)
+  def self.tool(run_ruby)
     tool = Class.new(Riffer::Tool)
     tool.identifier(TOOL_NAME)
     tool.description(DESCRIPTION)
@@ -49,7 +50,7 @@ module Lyre::Extensions::RubyEval
       cancel_flag = context[:cancel_flag]
       next Riffer::Tools::Response.error(CANCELLED, type: :cancelled) if cancel_flag.set?
 
-      Lyre::Extensions::RubyEval.response(sandbox.run(workspace, code, files) { cancel_flag.set? })
+      Lyre::Extensions::RubyEval.response(run_ruby.call(code, -> { cancel_flag.set? }))
     end
 
     tool
@@ -72,6 +73,7 @@ module Lyre::Extensions::RubyEval
   def self.text(ran)
     [
       (NO_FILES if ran.new_folder),
+      (format(NOT_TAKEN, ran.not_taken.join(", ")) if ran.not_taken.any?),
       (NO_VALUES if ran.new_values && !ran.new_folder),
       ran.output.empty? ? NOTHING_PRINTED : ran.output.chomp,
       ran.error || "=> #{ran.value}",

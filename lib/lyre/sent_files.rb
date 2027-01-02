@@ -22,12 +22,13 @@ class Lyre::SentFiles
     name
   end
 
-  def any? = @episodes.files.any?
+  def paths = kept.keys
 
-  def each
-    @episodes.files.each do |name, sha256|
-      bytes = @media.read(sha256) if sha256
-      yield(self.class.path(name), bytes) if bytes
-    end
+  def read(path) = @media.read(kept.fetch(path))
+
+  private
+
+  def kept
+    @episodes.files.to_h { |name, sha256| [self.class.path(name), sha256] }.compact
   end
 end

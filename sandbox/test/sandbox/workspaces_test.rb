@@ -41,9 +41,9 @@ describe Sandbox::Workspaces do
 
     it "runs nothing without the folder that the caller needs" do
       started = false
-      answer = workspaces.run("a", "1", connection.first, needs_folder: true) { started = true }
+      answer = workspaces.run("a", "1", connection.first, files: ["x"]) { started = true }
 
-      assert_equal([{"event" => "no_folder"}, false, []], [answer, started, Dir.children(root)])
+      assert_equal([{"event" => "missing", "paths" => ["x"]}, false, []], [answer, started, Dir.children(root)])
     end
 
     it "waits for its turn, and says when that has come" do
@@ -99,6 +99,22 @@ describe Sandbox::Workspaces do
     it "takes the values and files of one workspace" do
       %w[a b].each { |workspace| run_code(workspace, "x = 1") }
       workspaces.reset("a")
+
+      assert_equal([[true, true, false], [false, false, false]], [news("a", "1"), news("b", "1")])
+    end
+  end
+
+  describe "#keep" do
+    it "takes nothing for a caller who is gone, because the list may be old" do
+      run_code("a", "1")
+      connection.last.close
+
+      assert_equal([nil, ["a"]], [workspaces.keep([], connection.first), Dir.children(root)])
+    end
+
+    it "takes the values and files of all others" do
+      %w[a b].each { |workspace| run_code(workspace, "x = 1") }
+      workspaces.keep(["b"], connection.first)
 
       assert_equal([[true, true, false], [false, false, false]], [news("a", "1"), news("b", "1")])
     end

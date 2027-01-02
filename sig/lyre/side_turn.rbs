@@ -4,6 +4,7 @@ class Lyre::SideTurn
   @learned: Lyre::State::Learned
   @clock: ^() -> Time
   @on_turn: ^(Array[Riffer::Messages::Base], Symbol?, Float, Hash[Symbol, Array[String]]) -> void
+  @run_ruby: Lyre::Extensions::Episode::run_ruby?
   @carried: ^(String room) -> Array[Riffer::Rig::Stores::MessageEntry]
   @cancelled: bool
   @runtime: Riffer::Rig::Runtime?
@@ -18,7 +19,8 @@ class Lyre::SideTurn
       Symbol? stop_reason,
       Float seconds,
       Hash[Symbol, Array[String]] approvals
-    ) -> void
+    ) -> void,
+    run_ruby: Lyre::Extensions::Episode::run_ruby?
   ) { (String room) -> Array[Riffer::Rig::Stores::MessageEntry] } -> void
 
   def call: (String room, String text) -> [Symbol?, String?]

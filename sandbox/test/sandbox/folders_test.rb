@@ -106,6 +106,20 @@ describe Sandbox::Folders do
     end
   end
 
+  describe "#missing" do
+    it "has only names where a file can still go" do
+      before = folders.missing("a", ["received/x"])
+      folders.store("a", "received/x", "x")
+      Dir.mkdir(File.join(root, "a/folder"))
+      File.symlink("/nowhere", File.join(root, "a/link"))
+
+      assert_equal(
+        [["received/x"], ["received/y"]],
+        [before, folders.missing("a", %w[received/x received/y received/x/y folder link ../b])]
+      )
+    end
+  end
+
   describe "#remove" do
     it "does nothing when there is no workspace" do
       assert_nil(folders.remove("a"))
@@ -122,13 +136,13 @@ describe Sandbox::Folders do
     end
   end
 
-  describe "#clear" do
-    it "removes every workspace and whatever else the code left beside them" do
+  describe "#keep" do
+    it "removes the other workspaces and whatever else the code left beside them" do
       %w[a b].each { |name| folders.make(name) }
       File.write(File.join(root, ".hidden"), "x")
-      folders.clear
+      folders.keep(["b"])
 
-      assert_empty(Dir.children(root))
+      assert_equal(["b"], Dir.children(root))
     end
   end
 end

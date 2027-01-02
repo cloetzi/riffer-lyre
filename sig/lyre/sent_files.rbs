@@ -11,7 +11,11 @@ class Lyre::SentFiles
 
   def name: (String filename, String sha256) -> String
 
-  def any?: () -> bool
+  def paths: () -> Array[String]
 
-  def each: () { (String path, String bytes) -> void } -> void
+  def read: (String path) -> String?
+
+  private
+
+  def kept: () -> Hash[String, String]
 end

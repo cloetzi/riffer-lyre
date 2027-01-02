@@ -44,11 +44,12 @@ class Sandbox::Server
   def answer(connection, request)
     kind = request["request"]
     return write(connection, @workspaces.reset_all) if kind == "reset_all"
+    return keep(connection, request["workspaces"]) if kind == "keep"
 
     workspace, code, path = request.values_at("workspace", "code", "path").map { |text| text if text.is_a?(String) }
     return refuse(connection) unless workspace&.match?(Sandbox::Folders::NAME)
     return write(connection, @workspaces.reset(workspace)) if kind == "reset"
-    return run(connection, workspace, code, needs_folder: request["needs_folder"] == true) if kind == "run" && code
+    return run(connection, workspace, code, request.fetch("files", [])) if kind == "run" && code
     return refuse(connection) unless path
 
     case kind
@@ -62,11 +63,18 @@ class Sandbox::Server
     end
   end
 
-  def run(connection, workspace, code, needs_folder:)
-    finished = @workspaces.run(workspace, code, connection, needs_folder:) do
-      write(connection, {"event" => "started"})
-    end
+  def keep(connection, names)
+    known = names.is_a?(Array) && names.all? { |name| name.is_a?(String) && name.match?(Sandbox::Folders::NAME) }
+    return refuse(connection) unless known
 
+    kept = @workspaces.keep(names, connection)
+    write(connection, kept) if kept
+  end
+
+  def run(connection, workspace, code, files)
+    return refuse(connection) unless files.is_a?(Array) && files.all?(String)
+
+    finished = @workspaces.run(workspace, code, connection, files:) { write(connection, {"event" => "started"}) }
     write(connection, finished) if finished
   end
 

@@ -7,6 +7,7 @@ require "support/saved_messages"
 describe Lyre::SideTurn do
   let(:folder) { ConversationFolder.new }
   let(:reports) { [] }
+  let(:ran) { [] }
 
   after do
     ScriptedProvider.unregister
@@ -28,7 +29,8 @@ describe Lyre::SideTurn do
             clock: lambda {
               folder.now += 1
             },
-            on_turn:
+            on_turn:,
+            run_ruby: -> (code, _stopped) { ran << code }
           ) { |room|
             [SavedMessages.build("owner", "In #{room}")]
           }
@@ -46,6 +48,13 @@ describe Lyre::SideTurn do
         [[:completed, "Rain at noon."], "In !home\n\nWhat is on today?", []],
         [answer, seen, folder.sessions.list]
       )
+    end
+
+    it "runs Ruby with the function that it is given" do
+      ScriptedProvider.answer_with({tool_calls: [{name: "ruby_eval", arguments: {code: "1"}}]}, {content: "One."})
+      side_turn { |turn| turn.call("!home", "What is on today?") }
+
+      assert_equal(["1"], ran)
     end
 
     it "can't learn about the owner" do

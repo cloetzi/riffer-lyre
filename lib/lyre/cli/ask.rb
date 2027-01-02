@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "securerandom"
+
 module Lyre::CLI::Ask
   extend self
 
@@ -24,11 +26,30 @@ module Lyre::CLI::Ask
   private
 
   def answer(agent, question, out, err)
-    runtime = agent.build_runtime(host: Riffer::Rig::Hosts::Null.new, episode: nil)
+    with_ruby(agent.sandbox) do |ruby|
+      runtime = agent.build_runtime(host: Riffer::Rig::Hosts::Null.new, episode: nil, also: ruby)
+      begin
+        Lyre::CLI::Answer.call(runtime, question, out:, err:)
+      ensure
+        runtime.close
+      end
+    end
+  end
+
+  def with_ruby(sandbox)
+    return yield([]) unless sandbox
+
+    workspace = SecureRandom.uuid_v7
+    used = false
+    run_ruby = lambda do |code, stopped|
+      used = true
+      sandbox.run(workspace, code, &stopped)
+    end
+
     begin
-      Lyre::CLI::Answer.call(runtime, question, out:, err:)
+      yield([Lyre::Extensions::RubyEval.call(run_ruby)])
     ensure
-      runtime.close
+      sandbox.reset?(workspace) { false } if used
     end
   end
 end

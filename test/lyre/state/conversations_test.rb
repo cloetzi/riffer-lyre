@@ -97,6 +97,15 @@ describe Lyre::State::Conversations do
     end
   end
 
+  describe "#live_workspaces" do
+    it "has those of the conversations that go on" do
+      %w[a b].each { |id| start(id, "room #{id}") }
+      conversations.episodes("room a").close("quiet")
+
+      assert_equal(["b"], conversations.live_workspaces)
+    end
+  end
+
   describe "#mark_reviewed" do
     before do
       start("a", "room")

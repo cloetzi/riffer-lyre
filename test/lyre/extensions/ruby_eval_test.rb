@@ -15,7 +15,8 @@ describe Lyre::Extensions::RubyEval do
 
   def tool_of(workspace)
     client = Lyre::Sandbox.new("127.0.0.1:#{sandbox.port}")
-    Lyre::Extensions::RubyEval.call(client, workspace, []).trial({}).tools.fetch("ruby_eval")
+    run_ruby = -> (code, stopped) { client.run(workspace, code, &stopped) }
+    Lyre::Extensions::RubyEval.call(run_ruby).trial({}).tools.fetch("ruby_eval")
   end
 
   def run_code(code, tool: self.tool()) = tool.new.call_with_validation(context:, code:)
@@ -23,27 +24,16 @@ describe Lyre::Extensions::RubyEval do
   def answer(...) = run_code(...).then { |response| [response.error?, response.content] }
 
   describe ".load" do
-    def build(settings, chat: OfferedEpisode.chat)
+    it "has no tool where nobody can run Ruby" do
       folder = LearnedFolder.new
-      loaded, problems = Lyre::Extensions::RubyEval.load(nil, settings)
-      [loaded.build(nil, OfferedEpisode.build(folder, chat:)), problems]
-    ensure
-      folder.remove
-    end
-
-    it "has no tool without a sandbox, and none beside a chat" do
-      assert_equal([[nil, []]] * 2, [build({}), build({"sandbox" => {"address" => "sandbox:4000"}}, chat: nil)])
-    end
-
-    it "gives each conversation a workspace of its own" do
-      settings = {"sandbox" => {"address" => "127.0.0.1:#{sandbox.port}"}}
-      tools = %w[matrix:!a matrix:!b].map do |conversation|
-        build(settings, chat: OfferedEpisode.chat(conversation:)).first.trial({}).tools.fetch("ruby_eval")
+      loaded, problems = Lyre::Extensions::RubyEval.load(nil, {})
+      built = [nil, OfferedEpisode.build(folder), OfferedEpisode.build(folder, run_ruby: -> { })].map do |episode|
+        loaded.build(nil, episode).nil?
       end
 
-      tools.each { |tool| run_code("1", tool:) }
-
-      assert_equal(2, Dir.children(sandbox.workspaces).size)
+      assert_equal([[true, true, false], []], [built, problems])
+    ensure
+      folder.remove
     end
   end
 
@@ -96,6 +86,24 @@ describe Lyre::Extensions::RubyEval do
       assert_equal(
         [true, "a\nno (RuntimeError)\n  from ruby_eval:1:in '<compiled>'"],
         answer("puts 'a'; raise 'no'")
+      )
+    end
+
+    it "names the files of the owner that the sandbox doesn't have" do
+      ran = Lyre::Sandbox::Ran.new(
+        output: "",
+        value: "1",
+        error: nil,
+        lost: false,
+        new_folder: false,
+        new_values: false,
+        not_taken: %w[received/a received/b]
+      )
+      tool = Lyre::Extensions::RubyEval.call(-> (_code, _stopped) { ran }).trial({}).tools.fetch("ruby_eval")
+
+      assert_equal(
+        "[The sandbox doesn't have these files of the owner: received/a, received/b.]\n[It printed nothing.]\n=> 1",
+        run_code("1", tool:).content
       )
     end
 

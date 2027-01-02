@@ -26,8 +26,13 @@ describe Sandbox::Server do
         "[]",
         *[
           {"request" => "run", "workspace" => "../a", "code" => "1"},
+          {"request" => "keep", "workspaces" => "a"},
+          {"request" => "keep", "workspaces" => [1]},
+          {"request" => "keep", "workspaces" => ["../a"]},
           {"request" => "reset", "workspace" => 1},
           {"request" => "run", "workspace" => "a"},
+          {"request" => "run", "workspace" => "a", "code" => "1", "files" => "x"},
+          {"request" => "run", "workspace" => "a", "code" => "1", "files" => [1]},
           {"request" => "run", "workspace" => "a", "path" => "x"},
           {"request" => "put", "workspace" => "a", "path" => "x", "size" => "1"},
           {"request" => "put", "workspace" => "a", "path" => "x", "size" => -1}
@@ -52,7 +57,7 @@ describe Sandbox::Server do
     end
 
     it "answers each request of the protocol" do
-      run, put, get, reset, reset_all, run_with_files = requests
+      run, put, get, reset, reset_all, run_with_files, keep = requests
       found = [
         sandbox.ask(run),
         sandbox.ask(put, "a,b\n1\n"),
@@ -60,12 +65,13 @@ describe Sandbox::Server do
         sandbox.ask(reset),
         sandbox.ask(get),
         sandbox.ask(reset_all),
-        sandbox.ask(run_with_files)
+        sandbox.ask(run_with_files),
+        sandbox.ask(keep)
       ]
-      started, finished, stored, file, done, refused, no_folder = answers.map { |answer| "#{JSON.generate(answer)}\n" }
+      started, finished, stored, file, done, refused, missing = answers.map { |answer| "#{JSON.generate(answer)}\n" }
 
       assert_equal(
-        [[started, finished], [stored], [file, "a,b\n", "1\n"], [done], [refused], [done], [no_folder]],
+        [[started, finished], [stored], [file, "a,b\n", "1\n"], [done], [refused], [done], [missing], [done]],
         found
       )
     end
@@ -77,6 +83,16 @@ describe Sandbox::Server do
       connection.close
 
       assert_equal(["1", false], sandbox.run("a", "x").values_at("value", "lost"))
+    end
+
+    it "keeps what a caller who hung up while waiting wanted reset" do
+      sandbox.run("a", "x = 1")
+      first = sandbox.write(JSON.generate(requests.first.merge("code" => "sleep 0.5")))
+      first.gets
+      sandbox.write(JSON.generate(requests.last)).close
+      first.read
+
+      assert_equal("1", sandbox.run("a", "x").fetch("value"))
     end
 
     it "runs nothing for a caller who hung up while waiting" do

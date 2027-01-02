@@ -1,4 +1,9 @@
 class Lyre::Sandbox
+  type request = Hash[String, String | Integer | Array[String]]
+
+  class NotReset < StandardError
+  end
+
   class Ran < Data
     attr_reader output: String
     attr_reader value: String?
@@ -7,13 +12,36 @@ class Lyre::Sandbox
     attr_reader new_folder: bool
     attr_reader new_values: bool
 
-    def self.new: (output: String, value: String?, error: String?, lost: bool, new_folder: bool, new_values: bool) -> Ran
+    attr_reader not_taken: Array[String]
+
+    def self.new: (
+      output: String,
+      value: String?,
+      error: String?,
+      lost: bool,
+      new_folder: bool,
+      new_values: bool,
+      not_taken: Array[String]
+    ) -> Ran
   end
 
   class Failed < Data
     attr_reader reason: String
 
     def self.new: (reason: String) -> Failed
+  end
+
+  class Missing < Data
+    attr_reader paths: Array[untyped]
+
+    def self.new: (paths: Array[untyped]) -> Missing
+  end
+
+  class Added < Data
+    attr_reader new_folder: bool
+    attr_reader not_taken: Array[String]
+
+    def self.new: (new_folder: bool, not_taken: Array[String]) -> Added
   end
 
   ADDRESS: Regexp
@@ -30,9 +58,6 @@ class Lyre::Sandbox
   SILENT: String
   BROKEN_OFF: String
   NOT_UNDERSTOOD: String
-  NO_FOLDER: Failed
-  NOT_REACHED: String
-  NO_OWN_FILES: String
 
   @host: String
   @port: Integer
@@ -43,28 +68,35 @@ class Lyre::Sandbox
 
   def initialize: (String address, ?turn_seconds: Integer | Float, ?run_seconds: Integer | Float) -> void
 
-  def self.workspace: (String conversation) -> String
+  def run: (
+    String workspace,
+    String code,
+    ?Lyre::SentFiles? files
+  ) { () -> boolish } -> (Ran | Failed | nil)
 
-  def run: (String workspace, String code, Lyre::SentFiles files) { () -> boolish } -> (Ran | Failed | nil)
+  def reset?: (String workspace) { () -> boolish } -> bool
 
-  def store: (String workspace, String path, String bytes, Lyre::SentFiles files) { () -> boolish } -> String?
+  def keep?: (Array[String] workspaces) { () -> boolish } -> bool
+
+  def reset_all?: () { () -> boolish } -> bool
 
   private
 
-  def connected: [T] () { (Socket connection) -> T } -> (T | Failed)
+  def done?: (request request) { () -> boolish } -> bool
+
+  def add: (
+    String workspace,
+    Lyre::SentFiles files,
+    Array[String] paths
+  ) { () -> boolish } -> (Added | Failed | nil)
+
+  def start: (request request) { () -> boolish } -> (Ran | Missing | Failed | nil)
+
+  def ask: (request request, ?String bytes) { () -> boolish } -> (Hash[String, untyped] | Failed | nil)
+
+  def connected: [T] (request request, ?String bytes) { (Socket connection) -> T } -> (T | Failed)
 
   def connect: () -> Socket?
-
-  def store_all: (String workspace, Lyre::SentFiles files) { () -> boolish } -> String?
-
-  def put: (String workspace, String path, String bytes) { () -> boolish } -> (Hash[String, untyped] | String)
-
-  def write: (Socket connection, Hash[String, String | Integer | bool] request, ?String bytes) -> void
-
-  def ask: (
-    Socket connection,
-    Hash[String, String | Integer | bool] request
-  ) { () -> boolish } -> (Ran | Failed | nil)
 
   def read_line: (
     Socket connection,
@@ -74,6 +106,8 @@ class Lyre::Sandbox
   ) { () -> boolish } -> [Hash[String, untyped] | Failed | nil, String]
 
   def parse: (String line) -> (Hash[String, untyped] | Failed)
+
+  def missing: (Hash[String, untyped] answer) -> (Missing | Failed)
 
   def refusal: (Hash[String, untyped] answer) -> Failed
 

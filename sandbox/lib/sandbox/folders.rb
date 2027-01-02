@@ -54,13 +54,22 @@ class Sandbox::Folders
     [File.binread(path), nil]
   end
 
+  def missing(workspace, names)
+    names.select do |name|
+      next false unless inside?(workspace, name)
+
+      end_of_folders = steps(workspace, name).find { |path| !File.directory?(path) }
+      !end_of_folders.nil? && !File.exist?(end_of_folders)
+    end
+  end
+
   def remove(workspace)
     path = path(workspace)
     self.class.delete(path) if File.symlink?(path) || File.exist?(path)
   end
 
-  def clear
-    Dir.each_child(@root) { |name| self.class.delete(File.join(@root, name)) }
+  def keep(workspaces)
+    (Dir.children(@root) - workspaces).each { |name| self.class.delete(File.join(@root, name)) }
   end
 
   private
@@ -69,10 +78,11 @@ class Sandbox::Folders
     parts = name.split("/", -1)
     return false if name.include?("\0") || parts.empty? || parts.intersect?(["", ".", ".."])
 
-    parts
-      .each_index
-      .map { |index| File.join(path(workspace), *parts.take(index + 1)) }
-      .prepend(path(workspace))
-      .none? { |path| File.symlink?(path) }
+    steps(workspace, name).none? { |path| File.symlink?(path) }
+  end
+
+  def steps(workspace, name)
+    parts = name.split("/")
+    (0..parts.size).map { |size| File.join(path(workspace), *parts.take(size)) }
   end
 end
