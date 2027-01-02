@@ -100,7 +100,7 @@ profiles/
     skills/weekly-plan/SKILL.md    instructions the agent loads when a task calls for them
 ```
 
-`.riffer/settings.json` and `AGENTS.md` are required. A profile that needs no `AGENTS.md` says so with `"extensions": {"disabled": ["persona"]}`; `skills`, `learned_skills`, `mcp`, `memory`, `note`, `reminders`, `recall` and `forget` can be disabled the same way. A setting in the profile wins over the same one in `_shared`, and an MCP server or a provider that both name is taken whole from the profile.
+`.riffer/settings.json` and `AGENTS.md` are required. A profile that needs no `AGENTS.md` says so with `"extensions": {"disabled": ["persona"]}`; `skills`, `learned_skills`, `mcp`, `memory`, `note`, `reminders`, `recall`, `ruby_eval` and `forget` can be disabled the same way. A setting in the profile wins over the same one in `_shared`, and an MCP server or a provider that both name is taken whole from the profile.
 
 Each entry under `mcp.servers` is a server whose tools the agent may use. The agent only sees the tools that match a pattern under `tools.allow` or `tools.ask`. Settings never hold a secret: `auth` names the environment variable to read it from, and a `${name}` placeholder in `headers`, in the path of `url` or in the value of one of its parameters says where it goes:
 
@@ -276,6 +276,29 @@ Before the answer, Lyre says what it understood, as in `Heard: "Call Ann tomorro
 A spoken "yes" never answers a question of Lyre, because a wrong word could then delete something. It counts as a no, and Lyre says that it needs a written one. A spoken "stop" or "retry" is a normal message.
 
 The endpoint has to accept Ogg with Opus, which Matrix sends, and AAC in an M4A file, because Lyre doesn't convert audio: no media decoder runs beside your keys. whisper.cpp's server does this with `--convert`, which needs ffmpeg beside it, and `--inference-path /v1/audio/transcriptions`.
+
+### Let the model run Ruby
+
+`sandbox` gives the model the tool `ruby_eval`, with which it calculates and works through data in a program of its own, [the sandbox](#the-sandbox-beside-it):
+
+```json
+{
+  "sandbox": { "address": "sandbox:4000" }
+}
+```
+
+`address` is the host and the port of the sandbox. Without this setting, the model has no such tool. Lyre starts without the sandbox too: while it can't be reached, each call tells the model so.
+
+Each conversation has its own variables and files, which last from one call to the next. The variables are gone after half an hour without a call in any conversation. The files last until the sandbox restarts. The code of all conversations runs in one Ruby process, so code that crashes it costs every conversation its variables, but no files. The model is told when that happened.
+
+Lyre doesn't ask you before it runs code, because the code reaches nothing but the sandbox. A call may take 30 seconds, and one runs at a time. "stop" ends it. Jobs run Ruby in the chat's workspace, but quiet jobs and `lyre ask` have no `ruby_eval`.
+
+To try it without a container, start the sandbox from a checkout. The code can then do everything that your user can, so give it only to a model that you would trust with that:
+
+```sh
+mkdir -p /tmp/sandbox/work /tmp/sandbox/tmp
+ruby sandbox/server.rb 127.0.0.1 4000 /tmp/sandbox/work /tmp/sandbox/tmp
+```
 
 ### Set the time zone
 
@@ -726,7 +749,7 @@ docker compose run --rm -T lyre restore --state /state /profiles/example < lyre.
 
 ### The sandbox beside it
 
-The example also starts a second container, a sandbox for Ruby code. Lyre doesn't use it yet. It runs such code away from everything that the code must not touch:
+The example also starts a second container, which runs [the model's Ruby](#let-the-model-run-ruby) away from everything that the code must not touch. A profile uses it with `"sandbox": { "address": "sandbox:4000" }` in its settings.
 
 - It has Ruby and the sandbox's own program, and nothing of Lyre: no profile, no secret, no state and no shared folder.
 - It reaches neither the internet nor your network nor services on the Docker host, and can't look up names. Only Lyre is on a network with it.

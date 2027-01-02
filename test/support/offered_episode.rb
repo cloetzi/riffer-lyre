@@ -12,9 +12,16 @@ module OfferedEpisode
     )
   end
 
-  def self.chat(forgetting: nil, offers: nil, told: [], asked: {}, approve: Lyre::Mcp::AskingServer::NOBODY)
+  def self.chat(
+    conversation: "room",
+    forgetting: nil,
+    offers: nil,
+    told: [],
+    asked: {},
+    approve: Lyre::Mcp::AskingServer::NOBODY
+  )
     Lyre::Extensions::Chat.new(
-      conversation: "room",
+      conversation:,
       forgetting:,
       note: -> (_started) { },
       offers:,

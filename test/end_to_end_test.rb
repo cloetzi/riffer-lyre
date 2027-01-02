@@ -8,6 +8,7 @@ require "support/fake_sign_in_server"
 require "support/mcp_test_server"
 require "support/profile_folder"
 require "support/running_lyre"
+require "support/running_sandbox"
 require "support/speech_endpoint"
 require "support/time_stamps"
 require "tmpdir"
@@ -518,6 +519,40 @@ describe "lyre serve, end to end" do
           [offered(review).grep(/__/), said(review).last, homeserver.rest, called(calendar)]
         )
       end
+    end
+  end
+
+  describe "with a sandbox" do
+    let(:sandbox) { RunningSandbox.new }
+    let(:load) {
+      <<~RUBY
+        require "csv"
+        File.write("hikes.csv", "peak,km\\nSeymour,9\\nStrachan,10\\n")
+        hikes = CSV.read("hikes.csv", headers: true, converters: :integer)
+        hikes.size
+      RUBY
+    }
+
+    after { sandbox.close }
+
+    it "loads a table in one call and queries it in the next" do
+      model_answers(
+        ChatEndpoint.tool_call("ruby_eval", {code: load}),
+        ChatEndpoint.tool_call("ruby_eval", {code: "hikes.sum { |hike| hike['km'] }"}),
+        ChatEndpoint.text("19 km in all.")
+      )
+      write_settings("sandbox" => {"address" => "127.0.0.1:#{sandbox.port}"})
+      answers = []
+      lyre.serve(profile.path) { answers += ask("How far are my hikes?") }
+
+      assert_equal(
+        [[[room, "19 km in all."]], ["=> 2", "=> 19"], []],
+        [
+          answers,
+          said(bodies.last).compact.grep(/=>/).map { |result| result.lines.last },
+          lyre.output.scan(/hikes|seymour/i)
+        ]
+      )
     end
   end
 

@@ -1,0 +1,23 @@
+module Lyre::Extensions::RubyEval
+  TOOL_NAME: String
+  DESCRIPTION: String
+  CODE: String
+  CALL_SECONDS: Integer
+  CANCELLED: String
+  NOTHING_PRINTED: String
+  LOST: String
+  NO_VALUES: String
+  NO_FILES: String
+
+  def self.load: (Lyre::Profile _profile, Hash[String, untyped] settings) -> [Lyre::Extensions::Loaded, Array[String]]
+
+  def self.call: (Lyre::Sandbox sandbox, String workspace) -> Riffer::Rig::Extension
+
+  def self.workspace: (String conversation) -> String
+
+  def self.tool: (Lyre::Sandbox sandbox, String workspace) -> singleton(Riffer::Tool)
+
+  def self.response: (Lyre::Sandbox::Ran | Lyre::Sandbox::Failed | nil result) -> Riffer::Tools::Response
+
+  def self.text: (Lyre::Sandbox::Ran ran) -> String
+end

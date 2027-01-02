@@ -68,6 +68,7 @@ module Lyre::Config::Schema
   HOMESERVER_CHECK: ^(json) -> String?
   MATRIX_USER_CHECK: ^(json) -> String?
   MATRIX_USERS_CHECK: ^(json) -> String?
+  SANDBOX_ADDRESS_CHECK: ^(json) -> String?
   HTTP_CHECK: ^(Hash[String, json]) -> Array[[String, String]]
   SERVER_CHECK: ^(Hash[String, json]) -> Array[[String, String]]
   HOMESERVER_HTTP_CHECK: ^(Hash[String, json]) -> Array[[String, String]]

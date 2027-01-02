@@ -1,0 +1,67 @@
+class Lyre::Sandbox
+  class Ran < Data
+    attr_reader output: String
+    attr_reader value: String?
+    attr_reader error: String?
+    attr_reader lost: bool
+    attr_reader new_folder: bool
+    attr_reader new_values: bool
+
+    def self.new: (output: String, value: String?, error: String?, lost: bool, new_folder: bool, new_values: bool) -> Ran
+  end
+
+  class Failed < Data
+    attr_reader reason: String
+
+    def self.new: (reason: String) -> Failed
+  end
+
+  ADDRESS: Regexp
+  PORTS: Range[Integer]
+  CONNECT_SECONDS: Integer
+  TURN_SECONDS: Integer
+  RUN_SECONDS: Integer
+  CHECK_SECONDS: Float
+  CHUNK: Integer
+  LONGEST_ANSWER: Integer
+  LONGEST_TEXT: Integer
+  UNREACHABLE: String
+  BUSY: String
+  SILENT: String
+  BROKEN_OFF: String
+  NOT_UNDERSTOOD: String
+
+  @host: String
+  @port: Integer
+  @turn_seconds: Integer | Float
+  @run_seconds: Integer | Float
+
+  def self.address?: (String text) -> bool
+
+  def initialize: (String address, ?turn_seconds: Integer | Float, ?run_seconds: Integer | Float) -> void
+
+  def run: (String workspace, String code) { () -> boolish } -> (Ran | Failed | nil)
+
+  private
+
+  def connect: () -> Socket?
+
+  def ask: (Socket connection, String workspace, String code) { () -> boolish } -> (Ran | Failed | nil)
+
+  def read_line: (
+    Socket connection,
+    String read,
+    Integer | Float seconds,
+    String too_late
+  ) { () -> boolish } -> [Hash[String, untyped] | Failed | nil, String]
+
+  def parse: (String line) -> (Hash[String, untyped] | Failed)
+
+  def refusal: (Hash[String, untyped] answer) -> Failed
+
+  def ran: (Hash[String, untyped] answer) -> (Ran | Failed)
+
+  def text?: (untyped value) -> bool
+
+  def clock: () -> Float
+end

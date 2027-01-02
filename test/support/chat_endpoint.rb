@@ -9,8 +9,9 @@ class ChatEndpoint
 
   def self.text(content) = stream({content:}, "stop")
 
-  def self.tool_call(name)
-    stream({tool_calls: [{index: 0, id: "call_1", type: "function", function: {name:, arguments: "{}"}}]}, "tool_calls")
+  def self.tool_call(name, arguments = {})
+    function = {name:, arguments: JSON.generate(arguments)}
+    stream({tool_calls: [{index: 0, id: "call_1", type: "function", function:}]}, "tool_calls")
   end
 
   def self.failure(status, message)
