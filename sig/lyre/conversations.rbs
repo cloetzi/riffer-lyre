@@ -6,6 +6,7 @@ class Lyre::Conversations
   @sessions: Lyre::State::Sessions
   @approvals: Lyre::State::Approvals
   @eraser: Lyre::State::Eraser
+  @workspaces: Lyre::Workspaces?
 
   attr_reader learned: Lyre::State::Learned
 
@@ -17,6 +18,8 @@ class Lyre::Conversations
   ) -> void
 
   def carried: (String id) -> Array[Riffer::Rig::Stores::MessageEntry]
+
+  def run_ruby_beside_chats: () -> Lyre::Extensions::Episode::run_ruby?
 
   def background: (Array[Lyre::Background::_Source] sources) -> Lyre::Background
 
@@ -36,5 +39,10 @@ class Lyre::Conversations
 
   private
 
-  def reader: (String id) -> Lyre::Extensions::Sending::read?
+  def run_ruby_in: (
+    Lyre::State::Episodes episodes,
+    Lyre::SentFiles? files
+  ) -> Lyre::Extensions::Episode::run_ruby?
+
+  def read_file_in: (Lyre::State::Episodes episodes) -> Lyre::Extensions::Sending::read?
 end

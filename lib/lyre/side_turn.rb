@@ -3,12 +3,13 @@
 require "securerandom"
 
 class Lyre::SideTurn
-  def initialize(agent, sessions:, learned:, clock:, on_turn:, &carried)
+  def initialize(agent, sessions:, learned:, clock:, on_turn:, run_ruby:, &carried)
     @agent = agent
     @sessions = sessions
     @learned = learned
     @clock = clock
     @on_turn = on_turn
+    @run_ruby = run_ruby
     @carried = carried
     @cancelled = false
   end
@@ -57,6 +58,7 @@ class Lyre::SideTurn
       learned: @learned,
       source: -> { "job" },
       clock: @clock,
+      run_ruby: @run_ruby,
       chat: nil
     )
   end

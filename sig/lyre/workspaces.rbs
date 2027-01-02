@@ -1,0 +1,43 @@
+class Lyre::Workspaces
+  @sandbox: Lyre::Sandbox
+  @eraser: Lyre::State::Eraser
+  @live: ^() -> Array[String]
+  @mutex: Thread::Mutex
+  @used: Array[String]
+  @swept: bool
+
+  def initialize: (Lyre::Sandbox sandbox, Lyre::State::Eraser eraser) { () -> Array[String] } -> void
+
+  def run: (
+    String workspace,
+    String code,
+    ?Lyre::SentFiles? files
+  ) { () -> boolish } -> (Lyre::Sandbox::Ran | Lyre::Sandbox::Failed | nil)
+
+  def read: (
+    String workspace,
+    String path
+  ) { () -> boolish } -> (String | Lyre::Sandbox::Failed | nil)
+
+  def run_beside_chats: () -> Lyre::Extensions::Episode::run_ruby
+
+  def reset_all?: () { () -> boolish } -> bool
+
+  def due: (Time _now) -> Array[Tidying]
+
+  def next_at: () -> nil
+
+  def tidy: () { () -> boolish } -> void
+
+  private
+
+  def tidy?: () -> bool
+
+  def unused: () -> Array[String]
+
+  def forgotten?: () { () -> boolish } -> bool
+
+  def swept?: () { () -> boolish } -> bool
+
+  def reset?: (String workspace) { () -> boolish } -> bool
+end

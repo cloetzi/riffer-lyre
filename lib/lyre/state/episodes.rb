@@ -19,7 +19,7 @@ class Lyre::State::Episodes
       .filter_map { |entry| entry.reason if entry.is_a?(Lyre::State::Closing) }
       .first
     @open = !@latest.nil? && @reason.nil?
-    @used_at = @open ? Lyre::State::Transcript.last_at(saved) : clock.call
+    @used_at = @latest ? Lyre::State::Transcript.last_at(saved) : clock.call
   end
 
   def open? = @open
@@ -47,6 +47,14 @@ class Lyre::State::Episodes
 
   def quiet_at
     quiet_from if @open
+  end
+
+  def workspace
+    @workspace ||= @latest&.then { |latest| first_without_pause(latest).id }
+  end
+
+  def live_workspace
+    workspace if (@open || awaited) && @clock.call < quiet_from
   end
 
   def entries = @carried || read
@@ -105,6 +113,7 @@ class Lyre::State::Episodes
       recorded_at: now
     )
     @sessions.start(latest.id, [Lyre::State::Transcript.header(runtime, now), latest, *carried])
+    @workspace = awaited && @clock.call < quiet_from ? workspace : latest.id
     @latest = latest
     @reason = nil
     @open = true
@@ -142,6 +151,16 @@ class Lyre::State::Episodes
   private
 
   def quiet_from = @used_at + (@settings.idle_hours * SECONDS_PER_HOUR)
+
+  def first_without_pause(episode)
+    previous = episode.previous
+    return episode unless previous
+
+    before = @sessions.read(previous)
+    full = before.any? { |entry| entry.is_a?(Lyre::State::Closing) && entry.reason == "full" }
+    earlier = before.find { |entry| entry.is_a?(Lyre::State::Episode) }
+    full && earlier.is_a?(Lyre::State::Episode) ? first_without_pause(earlier) : episode
+  end
 
   def read
     latest = @latest

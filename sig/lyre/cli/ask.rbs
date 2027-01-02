@@ -18,4 +18,6 @@ module Lyre::CLI::Ask
   private
 
   def answer: (Lyre::Agent agent, String question, IO out, IO err) -> Integer
+
+  def with_ruby: (Lyre::Sandbox? sandbox) { (Array[Riffer::Rig::Extension] ruby) -> Integer } -> Integer
 end

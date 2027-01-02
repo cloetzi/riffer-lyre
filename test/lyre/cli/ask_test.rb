@@ -4,6 +4,7 @@ require "test_helper"
 require "stringio"
 require "support/chat_endpoint"
 require "support/profile_folder"
+require "support/running_sandbox"
 require "support/scripted_provider"
 
 describe Lyre::CLI::Ask do
@@ -36,6 +37,34 @@ describe Lyre::CLI::Ask do
   end
 
   def fingerprint = "fingerprint #{Lyre::Config.read(Lyre::Profile.new(profile.path)).fingerprint}\n"
+
+  describe ".call with a sandbox" do
+    let(:sandbox) { RunningSandbox.new }
+
+    after { sandbox.close }
+
+    it "runs Ruby in a workspace that is reset at the end" do
+      sandbox.run("other", "1")
+      provider = ScriptedProvider.answer_with(
+        {tool_calls: [{name: "ruby_eval", arguments: {code: "File.write('x', 'x')"}}]},
+        {content: "Done."}
+      )
+      profile.write_settings("model" => "scripted/model", "sandbox" => {"address" => "127.0.0.1:#{sandbox.port}"})
+      status, = ask
+      result = provider.calls.last.fetch(:messages).last.fetch(:content)
+
+      assert_equal(
+        [0, "=> 1", ["other"]],
+        [status, result.lines.last, Dir.children(sandbox.workspaces)]
+      )
+    end
+
+    it "asks the sandbox for nothing when no Ruby ran" do
+      profile.write_settings("model" => "scripted/model", "sandbox" => {"address" => "127.0.0.1:9"})
+
+      assert_equal(0, ask.first)
+    end
+  end
 
   describe ".call" do
     it "prints the fingerprint and the answer and returns 0" do

@@ -39,6 +39,8 @@ class Lyre::State::Conversations
 
   def next_quiet_at = all.filter_map(&:quiet_at).min
 
+  def live_workspaces = all.filter_map(&:live_workspace)
+
   def news(id)
     @mutex.synchronize { @news[id] ||= load_news(id) }
   end

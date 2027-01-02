@@ -62,8 +62,17 @@ class Lyre::State::Eraser
     return unless File.exist?(unfinished)
 
     @writes.alone do
-      Lyre::State::Lines.read(unfinished).each { |saved| run(saved.fetch(:quotes), {}) }
+      quotes = Lyre::State::Lines.read(unfinished).to_a.flat_map { |saved| saved.fetch(:quotes) }
+      run(quotes, {}) if quotes.any?
     end
+  end
+
+  def workspaces_left?
+    File.exist?(unfinished) && Lyre::State::Lines.read(unfinished).all? { |saved| saved.fetch(:quotes).empty? }
+  end
+
+  def workspaces_erased
+    @writes.alone { File.delete(unfinished) if workspaces_left? }
   end
 
   private
@@ -121,7 +130,7 @@ class Lyre::State::Eraser
     @last_runs.erase { |text| redaction.match?(text) }
     Dir.glob(LEFTOVERS, File::FNM_DOTMATCH, base: @path).each { |name| File.delete(File.join(@path, name)) }
     paths(UNSENT).each { |path| File.delete(path) }
-    File.delete(unfinished)
+    Lyre::State::Lines.replace(unfinished, [{quotes: []}])
     changed
   end
 

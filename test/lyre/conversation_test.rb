@@ -164,8 +164,6 @@ describe Lyre::Conversation do
           offers: folder.offers,
           approvals: folder.approvals,
           photos: folder.photos,
-          files: nil,
-          read_file: nil,
           clock: lambda {
             folder.now
           }
@@ -861,8 +859,6 @@ describe Lyre::Conversation do
             offers: folder.offers,
             approvals: folder.approvals,
             photos: folder.photos,
-            files: nil,
-            read_file: nil,
             clock:,
             on_turn:
           )
@@ -899,8 +895,6 @@ describe Lyre::Conversation do
           offers: served.offers,
           approvals: served.approvals,
           photos: served.photos,
-          files: nil,
-          read_file: nil,
           clock: -> { served.now },
           on_turn: -> (_messages, _reason, _seconds, approvals) { reports << approvals }
         )

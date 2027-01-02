@@ -10,6 +10,7 @@ class Lyre::State::Episodes
   @reason: String?
   @open: bool
   @used_at: Time
+  @workspace: String?
   @carried: Array[Lyre::State::Entries::entry]?
 
   attr_reader conversation: String
@@ -37,6 +38,10 @@ class Lyre::State::Episodes
   def over: () -> String?
 
   def quiet_at: () -> Time?
+
+  def workspace: () -> String?
+
+  def live_workspace: () -> String?
 
   def entries: () -> Array[Lyre::State::Entries::entry]
 
@@ -73,6 +78,8 @@ class Lyre::State::Episodes
   private
 
   def quiet_from: () -> Time
+
+  def first_without_pause: (Lyre::State::Episode episode) -> Lyre::State::Episode
 
   def read: () -> Array[Lyre::State::Entries::entry]
 

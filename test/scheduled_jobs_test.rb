@@ -40,7 +40,14 @@ describe "scheduled jobs" do
       quiet_times = Lyre::Schedule::Timetable.new(last_runs) { quiet + reminders.quiet_jobs }
       side_turn = lambda do |_channel|
         Lyre::SideTurn
-          .new(agent, sessions: folder.sessions, learned: folder.learned, clock:, on_turn: -> (*) { }) { |room|
+          .new(
+            agent,
+            sessions: folder.sessions,
+            learned: folder.learned,
+            clock:,
+            on_turn: -> (*) { },
+            run_ruby: nil
+          ) { |room|
             conversations.episodes(room).carried
           }
       end
@@ -65,8 +72,6 @@ describe "scheduled jobs" do
             offers: conversations.offers(room),
             approvals: folder.approvals,
             photos: folder.photos,
-            files: nil,
-            read_file: nil,
             clock:
           )
           attachments = folder.attachments(room, conversations)

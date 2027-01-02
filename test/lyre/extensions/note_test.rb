@@ -11,7 +11,7 @@ describe Lyre::Extensions::Note do
     end
 
     def episode(chat)
-      Lyre::Extensions::Episode.new(id: "a", sessions: nil, learned: nil, source: nil, clock: nil, chat:)
+      Lyre::Extensions::Episode.new(id: "a", sessions: nil, learned: nil, source: nil, clock: nil, run_ruby: nil, chat:)
     end
 
     it "builds nothing without an episode" do

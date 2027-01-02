@@ -15,11 +15,11 @@ class Lyre::Conversation
   @saved_approvals: Lyre::State::Approvals
   @offers: Lyre::Offers
   @photos: Lyre::Photos
-  @files: Lyre::SentFiles
   @read_file: Lyre::Extensions::Sending::read?
   @unshown: Lyre::Prompt?
   @output: NotedOutput
   @clock: ^() -> Time
+  @run_ruby: Lyre::Extensions::Episode::run_ruby?
   @on_turn: ^(Array[Riffer::Messages::Base], Symbol?, Float, Hash[Symbol, Array[String]]) -> void
   @approvals: Lyre::Approvals
   @refusal_told: bool
@@ -44,9 +44,9 @@ class Lyre::Conversation
     offers: Lyre::State::Offers,
     approvals: Lyre::State::Approvals,
     photos: Lyre::Photos,
-    files: Lyre::SentFiles,
-    read_file: Lyre::Extensions::Sending::read?,
     clock: ^() -> Time,
+    ?run_ruby: Lyre::Extensions::Episode::run_ruby?,
+    ?read_file: Lyre::Extensions::Sending::read?,
     ?on_turn: ^(
       Array[Riffer::Messages::Base] messages,
       Symbol? stop_reason,

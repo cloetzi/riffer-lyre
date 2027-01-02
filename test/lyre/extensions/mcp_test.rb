@@ -234,7 +234,15 @@ describe Lyre::Extensions::Mcp do
       end
 
       chat = OfferedEpisode.chat(approve:)
-      episode = Lyre::Extensions::Episode.new(id: "a", sessions: nil, learned: nil, source: nil, clock: nil, chat:)
+      episode = Lyre::Extensions::Episode.new(
+        id: "a",
+        sessions: nil,
+        learned: nil,
+        source: nil,
+        clock: nil,
+        run_ruby: nil,
+        chat:
+      )
       response = call_asking(offer, episode)
 
       assert_equal(

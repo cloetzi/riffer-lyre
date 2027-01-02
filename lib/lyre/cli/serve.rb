@@ -53,7 +53,8 @@ module Lyre::CLI::Serve
                 sessions: state.sessions,
                 learned:,
                 clock: CLOCK,
-                on_turn: turn_logs.fetch(name)
+                on_turn: turn_logs.fetch(name),
+                run_ruby: conversations.run_ruby_beside_chats
               ) do |room|
                 conversations.carried(conversation_id(name, room))
               end

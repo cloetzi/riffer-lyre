@@ -26,7 +26,7 @@ describe Lyre::State::Eraser do
 
   def inode(name) = File.stat(File.join(forgetful.folder.dir, name)).ino
 
-  def forgetting? = File.exist?(File.join(forgetful.folder.dir, ".forgetting"))
+  def forgetting? = forgetful.read(".forgetting").any? { |saved| saved.fetch(:quotes).any? }
 
   describe "#find" do
     it "finds nothing in an empty folder" do
@@ -230,6 +230,15 @@ describe Lyre::State::Eraser do
       eraser.finish
 
       assert_equal([session], forgetful.files_with(words))
+    end
+
+    it "keeps in mind that the sandbox still has to be reset" do
+      eraser.erase(found)
+      eraser.finish
+      left = eraser.workspaces_left?
+      2.times { eraser.workspaces_erased }
+
+      assert_equal([true, false], [left, eraser.workspaces_left?])
     end
 
     it "does the rest of a deletion that was cut off between two files" do

@@ -22,9 +22,9 @@ class Lyre::Conversation
     offers:,
     approvals:,
     photos:,
-    files:,
-    read_file:,
     clock:,
+    run_ruby: nil,
+    read_file: nil,
     on_turn: -> (_messages, _stop_reason, _seconds, _approvals) { }
   )
     @agent = agent
@@ -35,12 +35,12 @@ class Lyre::Conversation
     @saved_offers = offers
     @saved_approvals = approvals
     @photos = photos
-    @files = files
     @read_file = read_file
     @clock = clock
     @question = Lyre::OpenQuestion.new
     @offers = Lyre::Offers.new(offers, kinds, question)
     @offers.reopen
+    @run_ruby = run_ruby
     @on_turn = on_turn
     @messages = []
     @definitions = {}
@@ -339,6 +339,7 @@ class Lyre::Conversation
       learned: @learned,
       source:,
       clock: @clock,
+      run_ruby: @run_ruby,
       chat:
     )
   end
@@ -346,7 +347,6 @@ class Lyre::Conversation
   def chat
     Lyre::Extensions::Chat.new(
       conversation: id,
-      files: @files,
       sending:,
       forgetting: @forgetting,
       note: -> (started) { note_for(started) },

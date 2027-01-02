@@ -7,14 +7,15 @@ class Sandbox::Workspaces
     @turn = Mutex.new
   end
 
-  def run(workspace, code, connection, needs_folder: false)
+  def run(workspace, code, connection, files: [])
     take_turn do
       next if connection.wait_readable(0)
 
-      new_folder = !@folders.exist?(workspace)
-      next {"event" => "no_folder"} if new_folder && needs_folder
+      missing = @folders.missing(workspace, files)
+      next {"event" => "missing", "paths" => missing} if missing.any?
 
       yield
+      new_folder = !@folders.exist?(workspace)
       @folders.make(workspace) if new_folder
       new_values = !@evaluator.values?(workspace)
       result = @evaluator.run(workspace, @folders.path(workspace), code, connection)
@@ -49,10 +50,20 @@ class Sandbox::Workspaces
     end
   end
 
+  def keep(workspaces, connection)
+    take_turn do
+      next if connection.wait_readable(0)
+
+      @evaluator.keep(workspaces)
+      @folders.keep(workspaces)
+      {"event" => "reset"}
+    end
+  end
+
   def reset_all
     take_turn do
       @evaluator.clear
-      @folders.clear
+      @folders.keep([])
       {"event" => "reset"}
     end
   end

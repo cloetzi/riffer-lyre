@@ -43,8 +43,6 @@ class ConversationFolder
       offers: offers(id),
       approvals:,
       photos: photos(shown: agent.images?),
-      files: Lyre::SentFiles.new(episodes, media),
-      read_file: nil,
       clock: -> { @now }
     )
   end
@@ -62,7 +60,7 @@ class ConversationFolder
 
   def photos(shown: true) = Lyre::Photos.new(media, shown:)
 
-  def forgetting(conversations = self.conversations()) = Lyre::Forgetting.new(eraser, conversations)
+  def forgetting(conversations = self.conversations()) = Lyre::Forgetting.new(eraser, conversations, nil)
 
   def kept_conversations = @kept_conversations ||= conversations
 
@@ -72,10 +70,10 @@ class ConversationFolder
 
   def background = Lyre::Background.new(conversations, [], clock: -> { @now }, log: -> (_line) { })
 
-  def attachments(id = "room", conversations = kept_conversations, images: true, speech: nil, sandbox: nil, &fetch)
+  def attachments(id = "room", conversations = kept_conversations, images: true, speech: nil, sandbox: false, &fetch)
     fetch ||= -> (reference, _stopped) { "GIF89a of #{reference}".b }
-    files = Lyre::SentFiles.new(conversations.episodes(id), media)
-    Lyre::Attachments.new(id, conversations, images:, speech:, files:, sandbox:, &fetch)
+    files = Lyre::SentFiles.new(conversations.episodes(id), media) if sandbox
+    Lyre::Attachments.new(id, conversations, images:, speech:, files:, &fetch)
   end
 
   def write_instructions(text) = @profile.write("AGENTS.md", text)

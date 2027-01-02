@@ -4,7 +4,6 @@ require "test_helper"
 require "support/attachments"
 require "support/conversation_folder"
 require "support/owner_prompt"
-require "support/running_sandbox"
 require "support/speech_endpoint"
 
 describe Lyre::Attachments do
@@ -21,7 +20,7 @@ describe Lyre::Attachments do
 
   def digest(text) = Digest::SHA256.hexdigest(gif(text))
 
-  def fetch(*sent, images: true, speech: nil, sandbox: nil, said: "Look", &answer)
+  def fetch(*sent, images: true, speech: nil, sandbox: false, said: "Look", &answer)
     answer ||= -> (reference, _stopped) { gif(reference) }
     attachments = folder.attachments(images:, speech:, sandbox:) do |reference, stopped|
       fetched << reference
@@ -178,15 +177,10 @@ describe Lyre::Attachments do
   end
 
   describe "#fetch with a file" do
-    let(:sandbox) { RunningSandbox.new }
-    let(:client) { Lyre::Sandbox.new("127.0.0.1:#{sandbox.port}") }
+    def send_files(*sent, **, &) = fetch(*sent, sandbox: true, **, &)
 
-    after { sandbox.close }
-
-    def send_files(*sent, **, &) = fetch(*sent, sandbox: client, **, &)
-
-    def received
-      Dir[File.join(sandbox.workspaces, "*/received/*")].to_h { |path| [File.basename(path), File.binread(path)] }
+    def received(result)
+      result.prompt.attachments.to_h { |sent| [sent.filename, folder.media.read(sent.sha256)] }
     end
 
     it "goes on without one that is gone" do
@@ -198,16 +192,7 @@ describe Lyre::Attachments do
       )
     end
 
-    it "fails when the sandbox doesn't take it" do
-      sandbox.stop_listening
-
-      assert_raises_with_message(
-        Lyre::Attachments::NotStored,
-        "I couldn't put your file into the sandbox. The sandbox can't be reached, or is busy."
-      ) { send_files(Attachments.file) }
-    end
-
-    it "puts it into the workspace, and tells only the model where it is" do
+    it "keeps it, and tells only the model where it is" do
       result = send_files(Attachments.file("a.csv", reference: "a"))
 
       assert_equal(
@@ -218,26 +203,26 @@ describe Lyre::Attachments do
           [],
           {"a.csv" => gif("a")}
         ],
-        [result.prompt.text, result.prompt.said, result.prompt.attachments, result.lines, received]
+        [result.prompt.text, result.prompt.said, result.prompt.attachments, result.lines, received(result)]
       )
     end
 
     it "gives two files with one name two names" do
-      send_files(*%w[a b].map { |reference| Attachments.file("a.csv", reference:) })
+      result = send_files(*%w[a b].map { |reference| Attachments.file("a.csv", reference:) })
 
-      assert_equal({"a.csv" => gif("a"), "a-2.csv" => gif("b")}, received)
+      assert_equal({"a.csv" => gif("a"), "a-2.csv" => gif("b")}, received(result))
     end
 
     it "names a file without a name" do
-      send_files(Attachments.file(nil, reference: "a"))
+      result = send_files(Attachments.file(nil, reference: "a"))
 
-      assert_equal(["file"], received.keys)
+      assert_equal(["file"], received(result).keys)
     end
 
     it "fetches nothing again that it still has, and says once where it is" do
       first = send_files(Attachments.file).prompt
       again = folder
-        .attachments(sandbox: client)
+        .attachments(sandbox: true)
         .fetch(first, stopped: -> { false })
 
       assert_equal([1, first], [fetched.size, again.prompt])

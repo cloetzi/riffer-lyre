@@ -16,6 +16,7 @@ describe Lyre::Review::SkillTool do
       learned: draft,
       source: -> { "review" },
       clock: -> { Time.at(0) },
+      run_ruby: nil,
       chat: nil
     )
   end

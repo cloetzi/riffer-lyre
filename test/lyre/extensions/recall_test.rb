@@ -26,6 +26,7 @@ describe Lyre::Extensions::Recall do
         learned: nil,
         source: nil,
         clock: nil,
+        run_ruby: nil,
         chat: nil
       )
     end

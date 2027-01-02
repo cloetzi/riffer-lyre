@@ -2,7 +2,6 @@
 
 Lyre::Extensions::Chat = Data.define(
   :conversation,
-  :files,
   :sending,
   :forgetting,
   :note,

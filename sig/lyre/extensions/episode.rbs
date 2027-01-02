@@ -10,11 +10,14 @@ class Lyre::Extensions::Episode < Data
     ) -> (Lyre::State::Learned::Change | Lyre::State::Learned::Refused)
   end
 
+  type run_ruby = ^(String code, ^() -> boolish stopped) -> (Lyre::Sandbox::Ran | Lyre::Sandbox::Failed | nil)
+
   attr_reader id: String
   attr_reader sessions: Lyre::State::Sessions
   attr_reader learned: _Learned
   attr_reader source: ^() -> String
   attr_reader clock: ^() -> Time
+  attr_reader run_ruby: run_ruby?
   attr_reader chat: Lyre::Extensions::Chat?
 
   def self.new: (
@@ -23,6 +26,7 @@ class Lyre::Extensions::Episode < Data
     learned: _Learned,
     source: ^() -> String,
     clock: ^() -> Time,
+    run_ruby: run_ruby?,
     chat: Lyre::Extensions::Chat?
   ) -> instance
 end

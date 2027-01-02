@@ -16,17 +16,26 @@ class Lyre::Forgetting
   SHORTEST: Integer
   DAY: String
   OUT_OF_REACH: String
+  RUBY_RESET: String
+  RUBY_LATER: String
 
   @eraser: Lyre::State::Eraser
   @conversations: Lyre::State::Conversations
+  @workspaces: Lyre::Workspaces?
 
-  def initialize: (Lyre::State::Eraser eraser, Lyre::State::Conversations conversations) -> void
+  def initialize: (
+    Lyre::State::Eraser eraser,
+    Lyre::State::Conversations conversations,
+    Lyre::Workspaces? workspaces
+  ) -> void
 
   def propose: (Array[String] quotes) -> (Proposal | Refused)
 
   def delete: (Proposal proposal) -> String
 
   private
+
+  def reset_workspaces: () -> String?
 
   def things_in: (Lyre::State::Eraser::Found found) -> String
 

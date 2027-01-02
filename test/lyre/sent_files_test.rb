@@ -44,27 +44,22 @@ describe Lyre::SentFiles do
     end
   end
 
-  describe "#any?" do
-    it "tells whether the open episode has files" do
+  describe "#paths" do
+    it "has the files of the open episode that were kept, with their places" do
+      before = files.paths
       start
-      before = files.any?
-      save(Attachments.photo, Attachments.file)
+      save(Attachments.photo(sha256: "photo"), Attachments.file("a.csv", sha256: "one"), Attachments.file("b.csv"))
 
-      assert_equal([false, true], [before, files.any?])
+      assert_equal([[], ["received/a.csv"]], [before, files.paths])
     end
   end
 
-  describe "#each" do
-    it "gives the files that are still there, with their places" do
+  describe "#read" do
+    it "gives the bytes of a file that is still there" do
       start
-      save(
-        Attachments.photo(sha256: keep("photo")),
-        Attachments.file("a.csv", sha256: keep("one")),
-        Attachments.file("b.csv", sha256: "gone"),
-        Attachments.file("c.csv")
-      )
+      save(Attachments.file("a.csv", sha256: keep("one")), Attachments.file("b.csv", sha256: "gone"))
 
-      assert_equal([["received/a.csv", "one"]], files.to_enum(:each).to_a)
+      assert_equal(["one", nil], files.paths.map { |path| files.read(path) })
     end
   end
 end
