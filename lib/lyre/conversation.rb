@@ -19,6 +19,7 @@ class Lyre::Conversation
     news:,
     offers:,
     approvals:,
+    photos:,
     clock:,
     on_turn: -> (_messages, _stop_reason, _seconds, _approvals) { }
   )
@@ -29,6 +30,7 @@ class Lyre::Conversation
     @news = news
     @saved_offers = offers
     @saved_approvals = approvals
+    @photos = photos
     @clock = clock
     @question = Lyre::OpenQuestion.new
     @offers = Lyre::Offers.new(offers, kinds, question)
@@ -163,6 +165,7 @@ class Lyre::Conversation
   def attempt(prompts, output)
     @prompts = prompts.first(1)
     @rest = prompts.drop(1)
+    @unshown = @prompts.fetch(0)
     @agent.read_tools_again unless @episodes.open? && @episodes.id == @tools_read
     mcp = @agent.mcp
     runtime = runtime_with(mcp)
@@ -187,10 +190,19 @@ class Lyre::Conversation
     joined = prompts.map do |prompt|
       message = Riffer::Messages::User.new(prompt.text)
       keep(message, prompt)
-      message
+      @photos.add(message, prompt.attachments)
     end
 
-    messages + joined unless @stopped.call
+    show_photos(messages) + joined unless @stopped.call
+  end
+
+  def show_photos(messages)
+    unshown = @unshown
+    @unshown = nil
+    return messages unless unshown
+
+    asked = messages.rindex { |message| message.is_a?(Riffer::Messages::User) && message.content == unshown.text }
+    messages.map.with_index { |message, index| index == asked ? @photos.add(message, unshown.attachments) : message }
   end
 
   def keep(message, prompt)
@@ -253,7 +265,7 @@ class Lyre::Conversation
       mcp:,
       episode: offered(episode.to_s),
       also: @joins,
-      snapshot:
+      snapshot: {**snapshot, messages: snapshot.fetch(:messages).map { |message| @photos.add_saved(message) }}
     )
   end
 

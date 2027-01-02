@@ -4,10 +4,13 @@ end
 
 module Lyre::ContextSize
   CHARACTERS_PER_TOKEN: Integer
+  PHOTO_TOKENS: Integer
 
   def tokens: (Array[Riffer::Messages::Base] messages) -> Integer
 
   private
+
+  def estimate: (Array[Riffer::Messages::Base] messages) -> Integer
 
   def characters: (Riffer::Messages::Base message) -> Integer
 end

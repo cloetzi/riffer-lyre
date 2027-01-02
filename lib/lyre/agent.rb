@@ -56,6 +56,10 @@ class Lyre::Agent
 
   def model(role) = @config.model(role)
 
+  def images? = @config.images?
+
+  def speech = @config.speech
+
   def channels = @config.channels
 
   def episodes = @config.episodes

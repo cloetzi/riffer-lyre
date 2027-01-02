@@ -12,6 +12,8 @@ class Lyre::Actor
   IDLE_SECONDS = 30 * 60
   CLOSE_SECONDS = 5
   CANCEL_SECONDS = 5
+  SPOKEN_YES = /\A[^[:alnum:]]*yes\b/i
+  ONLY_WRITTEN = "I only count a written \"yes\", so I took that as a no. Ask me again if you want it."
   INTERRUPTED = "I was interrupted before this answer was finished, and tools may have done part of the work. " \
     "Send \"retry\" to run it again."
 
@@ -211,7 +213,7 @@ class Lyre::Actor
         if settled
           write_last(settled, output)
         else
-          prompts = prompts.map { |prompt| fetch_attachments(prompt, output) }
+          prompts = prompts.map { |prompt| fetch_attachments(prompt, message.question, output) }
           @background.settle(@conversation.id, stopped:)
           stop_reason = @conversation.turn(prompts, output, again: !failed.nil?, stopped:, joining:, unanswerable:)
         end
@@ -265,7 +267,7 @@ class Lyre::Actor
     waiting.zip(fetched).filter_map do |message, attached|
       next unless attached
 
-      tell_lines(attached.lines, output)
+      tell_fetched(attached, message.question, output)
       message.with(prompt: attached.prompt)
     end
   end
@@ -281,10 +283,19 @@ class Lyre::Actor
     fetched
   end
 
-  def fetch_attachments(prompt, output)
+  def fetch_attachments(prompt, question, output)
     fetched = @attachments.fetch(prompt, stopped: -> { @stopped })
-    tell_lines(fetched.lines, output)
+    tell_fetched(fetched, question, output)
     fetched.prompt
+  end
+
+  def tell_fetched(fetched, question, output)
+    tell_lines(fetched.lines, output)
+    tell_lines([ONLY_WRITTEN], output) if question && spoken_yes?(fetched.prompt)
+  end
+
+  def spoken_yes?(prompt)
+    prompt.attachments.any? { |attachment| attachment.kind == "heard" } && prompt.said.to_s.match?(SPOKEN_YES)
   end
 
   def tell_lines(lines, output)

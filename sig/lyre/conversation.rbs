@@ -14,6 +14,8 @@ class Lyre::Conversation
   @saved_approvals: Lyre::State::Approvals
   @allowed: Array[Lyre::Mcp::AskedTool]
   @offers: Lyre::Offers
+  @photos: Lyre::Photos
+  @unshown: Lyre::Prompt?
   @output: NotedOutput
   @clock: ^() -> Time
   @on_turn: ^(Array[Riffer::Messages::Base], Symbol?, Float, Hash[Symbol, Array[String]]) -> void
@@ -40,6 +42,7 @@ class Lyre::Conversation
     news: Lyre::State::News,
     offers: Lyre::State::Offers,
     approvals: Lyre::State::Approvals,
+    photos: Lyre::Photos,
     clock: ^() -> Time,
     ?on_turn: ^(
       Array[Riffer::Messages::Base] messages,
@@ -95,6 +98,8 @@ class Lyre::Conversation
   def attempt: (Array[Lyre::Prompt] prompts, Lyre::Turn::_Output output) -> Symbol?
 
   def join: (Array[Riffer::Messages::Base] messages) -> Array[Riffer::Messages::Base]?
+
+  def show_photos: (Array[Riffer::Messages::Base] messages) -> Array[Riffer::Messages::Base]
 
   def keep: (Riffer::Messages::Base message, Lyre::Prompt prompt) -> void
 

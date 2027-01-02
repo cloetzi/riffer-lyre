@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "base64"
+require "support/attachments"
 require "support/chat_endpoint"
 require "support/conversation_folder"
 require "support/mcp_test_server"
@@ -160,6 +162,7 @@ describe Lyre::Conversation do
           news: folder.news,
           offers: folder.offers,
           approvals: folder.approvals,
+          photos: folder.photos,
           clock: lambda {
             folder.now
           }
@@ -429,6 +432,87 @@ describe Lyre::Conversation do
     end
   end
 
+  describe "#turn with a photo" do
+    let(:endpoint) { ChatEndpoint.new(*Array.new(3) { |number| ChatEndpoint.text("Answer #{number}.") }) }
+    let(:seeing) { seeing_folder(images: true) }
+    let(:url) { "data:image/gif;base64,#{Base64.strict_encode64("GIF89a")}" }
+
+    after do
+      seeing.remove
+      endpoint.stop
+    end
+
+    def seeing_folder(images:)
+      provider = {"url" => endpoint.url, "insecure_http" => true}
+      ConversationFolder.new({"model" => "local/model", "images" => images, "providers" => {"local" => provider}})
+    end
+
+    def photo(folder = seeing)
+      sha256 = folder.media.keep("room", "GIF89a".b)
+      OwnerPrompt.build("Look [photo]", said: "Look", attachments: [Attachments.photo(sha256:)])
+    end
+
+    def look(conversation, prompt = photo, **)
+      conversation.turn([prompt], output, stopped: -> { false }, **)
+    end
+
+    def shown
+      endpoint.requests.map do |request|
+        parts = request.body.fetch("messages").flat_map { |message| Array(message.fetch("content")) }
+        parts.grep(Hash).filter_map { |part| part.dig("image_url", "url") }
+      end
+    end
+
+    it "shows the model the photo in this request and the later ones of the episode" do
+      seeing.open do |conversation|
+        look(conversation)
+        turn(conversation, "What else?")
+      end
+
+      assert_equal([[url], [url]], shown)
+    end
+
+    it "shows the photo of a message that joins the turn" do
+      seeing.open { |conversation| look(conversation, OwnerPrompt.build("First"), joining: -> { [photo] }) }
+
+      assert_equal([[url]], shown)
+    end
+
+    it "shows the photo again after a restart" do
+      seeing.open { |conversation| look(conversation) }
+      seeing.open { |conversation| turn(conversation, "What else?") }
+
+      assert_equal([[url], [url]], shown)
+    end
+
+    it "goes on with the words alone after a restart when the photo is gone" do
+      seeing.open { |conversation| look(conversation) }
+      FileUtils.rm(Dir[File.join(seeing.dir, "runtime/media/*")])
+      seeing.open { |conversation| turn(conversation, "What else?") }
+
+      assert_equal([[[url], []], ["Look [photo]", "Answer 0.", "What else?", "Answer 1."]], [shown, seeing.said])
+    end
+
+    it "saves the name of the photo and the owner's words, and no bytes" do
+      seeing.open { |conversation| look(conversation) }
+      saved = seeing.episodes.last.find { |message| message[:source] == "owner" }
+
+      assert_equal(
+        ["Look", [Digest::SHA256.hexdigest("GIF89a")], false],
+        [saved.fetch(:said), saved.fetch(:attachments).map { |sent| sent.fetch(:sha256) }, saved.key?(:files)]
+      )
+    end
+
+    it "shows nothing to a model that is not said to see images" do
+      blind = seeing_folder(images: false)
+      blind.open { |conversation| look(conversation, photo(blind)) }
+
+      assert_equal([[]], shown)
+    ensure
+      blind.remove
+    end
+  end
+
   describe "#turn with messages that join it" do
     def joining(*batches) = -> { batches.shift.to_a.map { |text| OwnerPrompt.build(text) } }
 
@@ -528,6 +612,7 @@ describe Lyre::Conversation do
             news: folder.news,
             offers: folder.offers,
             approvals: folder.approvals,
+            photos: folder.photos,
             clock:,
             on_turn:
           )
@@ -563,6 +648,7 @@ describe Lyre::Conversation do
           news: served.news,
           offers: served.offers,
           approvals: served.approvals,
+          photos: served.photos,
           clock: -> { served.now },
           on_turn: -> (_messages, _reason, _seconds, approvals) { reports << approvals }
         )

@@ -1,0 +1,14 @@
+class Lyre::Photos
+  @media: Lyre::State::Media
+  @shown: bool
+
+  def initialize: (Lyre::State::Media media, shown: bool) -> void
+
+  def add: (Riffer::Messages::Base message, Array[Lyre::Attachment] attachments) -> Riffer::Messages::Base
+
+  def add_saved: (Hash[Symbol, untyped] saved) -> Hash[Symbol, untyped]
+
+  private
+
+  def files_of: (Array[Hash[Symbol, untyped]] attachments) -> Array[Riffer::Messages::User::FilePart]
+end

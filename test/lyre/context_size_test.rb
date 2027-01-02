@@ -21,5 +21,12 @@ describe Lyre::ContextSize do
 
       assert_equal(111, Lyre::ContextSize.tokens(messages))
     end
+
+    it "counts the same guess for every photo without a report" do
+      files = Array.new(2) { Riffer::Messages::User::FilePart.new(media_type: "image/gif", bytes: "GIF89a") }
+      messages = [Riffer::Messages::User.new("b" * 40, files:)]
+
+      assert_equal(10 + (2 * Lyre::ContextSize::PHOTO_TOKENS), Lyre::ContextSize.tokens(messages))
+    end
   end
 end

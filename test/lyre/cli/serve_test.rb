@@ -31,7 +31,7 @@ describe Lyre::CLI::Serve do
   end
 
   def write_settings(channels)
-    profile.write_settings("model" => "scripted/model", "channels" => channels)
+    profile.write_settings("model" => "scripted/model", "images" => true, "channels" => channels)
   end
 
   def call(channel: self.channel(), dev: true, env: {})
@@ -182,12 +182,12 @@ describe Lyre::CLI::Serve do
     it "fetches a photo from its channel and keeps it for the open episode" do
       serve do
         channel.say("", id: "$1", attachments: [Attachments.photo("a")])
-        channel.take(2)
+        channel.take(1)
       end
 
       files = Dir.children(File.join(state_dir, "runtime/media"))
 
-      assert_equal([Digest::SHA256.hexdigest("bytes of a")], files)
+      assert_equal([Digest::SHA256.hexdigest("GIF89a of a")], files)
     end
 
     it "does not answer someone who is not allowed" do

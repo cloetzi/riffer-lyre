@@ -28,6 +28,10 @@ class Lyre::Agent
 
   def model: (String role) -> Lyre::Config::Model
 
+  def images?: () -> bool
+
+  def speech: () -> Lyre::Config::Speech?
+
   def channels: () -> Array[Lyre::Config::Channel]
 
   def episodes: () -> Lyre::Config::Episodes

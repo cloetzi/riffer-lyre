@@ -64,6 +64,7 @@ describe "scheduled jobs" do
             news: conversations.news(room),
             offers: conversations.offers(room),
             approvals: folder.approvals,
+            photos: folder.photos,
             clock:
           )
           attachments = folder.attachments(room, conversations)

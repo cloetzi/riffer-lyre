@@ -47,7 +47,7 @@ class FakeChannel
   def fetch_attachment(reference, stopped:)
     raise Lyre::Channel::NotFetched, "stopped" if stopped.call
 
-    "bytes of #{reference}"
+    "GIF89a of #{reference}".b
   end
 
   def move_to(position) = @moved.call(position)
