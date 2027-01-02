@@ -222,6 +222,26 @@ describe Lyre::Config do
       )
     end
 
+    it "has no speech without the role" do
+      profile.write_settings("model" => "mock/model")
+
+      assert_nil(Lyre::Config.load(Lyre::Profile.new(profile.path), env: {}).speech)
+    end
+
+    it "gives speech the url and key of its provider, and waits 120 seconds unless told otherwise" do
+      providers = {"local" => {"url" => "https://a.example/v1", "key" => ["SPEECH_KEY"]}}
+      speeches = [{}, {"timeout" => 7}].map do |own|
+        speech = {"model" => "local/org/whisper", **own}
+        profile.write_settings("model" => "mock/model", "providers" => providers, "models" => {"speech" => speech})
+        Lyre::Config.load(Lyre::Profile.new(profile.path), env: {"SPEECH_KEY" => "hunter2"}).speech
+      end
+
+      assert_equal(
+        [120, 7].map { |timeout| ["https://a.example/v1", "hunter2", "org/whisper", timeout] },
+        speeches.map { |speech| [speech.url, speech.key, speech.model, speech.timeout] }
+      )
+    end
+
     it "refuses a time zone that the machine doesn't have" do
       profile.write_settings("model" => "mock/model", "timezone" => "Mars/Olympus")
 

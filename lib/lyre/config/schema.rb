@@ -42,6 +42,7 @@ module Lyre::Config::Schema
   REASONING_LEVELS = %w[off low medium high xhigh max].freeze
 
   ROLES = %w[review].freeze
+  SPEECH_MODEL = "models.speech.model"
   RESERVED_OPTIONS = %w[model messages tools stream stream_options].freeze
 
   STRING_ARRAY_CHECK = lambda do |value|
@@ -144,6 +145,8 @@ module Lyre::Config::Schema
 
       provider = model.split("/").fetch(0)
       next if providers.is_a?(Hash) && providers.key?(provider)
+
+      next [key, "must name a provider under \"providers\", because only those have a \"url\""] if key == SPEECH_MODEL
       next if Riffer::Providers::Repository.find(provider)
 
       [key, "names an unknown provider \"#{provider}\""]
@@ -172,12 +175,19 @@ module Lyre::Config::Schema
     children: {"model" => Leaf.new(check: MODEL_CHECK), "reasoning" => Leaf.new(check: REASONING_CHECK)}
   )
 
+  SPEECH_ROLE = Branch.new(
+    children: {
+      "model" => Leaf.new(check: MODEL_CHECK, required: true),
+      "timeout" => Leaf.new(check: POSITIVE_NUMBER_CHECK)
+    }
+  )
+
   SCHEMA = Branch.new(
     cross_check: MODEL_PROVIDER_CHECK,
     children: {
       "model" => Leaf.new(check: MODEL_CHECK, required: true),
       "reasoning" => Leaf.new(check: REASONING_CHECK),
-      "models" => Branch.new(children: ROLES.to_h { |role| [role, ROLE] }),
+      "models" => Branch.new(children: ROLES.to_h { |role| [role, ROLE] }.merge("speech" => SPEECH_ROLE)),
       "timezone" => Leaf.new(check: TIME_ZONE_CHECK),
       "max_steps" => Leaf.new(check: POSITIVE_INTEGER_CHECK),
       "episodes" => Branch.new(

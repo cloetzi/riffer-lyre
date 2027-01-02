@@ -37,6 +37,7 @@ module Lyre::Config::Schema
   MATRIX_USER: Regexp
   REASONING_LEVELS: Array[String]
 
+  SPEECH_MODEL: String
   ROLES: Array[String]
   RESERVED_OPTIONS: Array[String]
 
@@ -72,6 +73,7 @@ module Lyre::Config::Schema
   HOMESERVER_HTTP_CHECK: ^(Hash[String, json]) -> Array[[String, String]]
 
   ROLE: Branch
+  SPEECH_ROLE: Branch
   SCHEMA: Branch
 
   def check: (Hash[String, json] settings, Hash[String, String] sources) -> Array[String]

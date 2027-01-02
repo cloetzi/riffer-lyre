@@ -10,6 +10,7 @@ class Lyre::Config
   Episodes = Data.define(:idle_hours, :carry_messages, :max_tokens)
   Provider = Data.define(:name, :url, :key, :options)
   Model = Data.define(:role, :name, :reasoning)
+  Speech = Data.define(:url, :key, :model, :timeout)
   Written = Data.define(:settings, :sources, :extensions, :jobs, :fingerprint)
   CheckResult = Data.define(:problems, :variables, :notes)
 
@@ -24,6 +25,7 @@ class Lyre::Config
   DEFAULT_MAX_TOKENS = 24_000
   DEFAULT_TIMEOUT = 60
   DEFAULT_MAX_RESULT = 16_000
+  DEFAULT_SPEECH_TIMEOUT = 120
 
   def self.load(profile, env:)
     written = read(profile)
@@ -89,6 +91,20 @@ class Lyre::Config
       role: role,
       name: own.fetch("model") { settings.fetch("model") },
       reasoning: own.fetch("reasoning") { settings["reasoning"] }
+    )
+  end
+
+  def speech
+    own = @written.settings.dig("models", "speech")
+    return unless own
+
+    name, model = own.fetch("model").split("/", 2)
+    provider = providers.to_h { |each| [each.name, each] }.fetch(name.to_s)
+    Speech.new(
+      url: provider.url,
+      key: provider.key,
+      model: model.to_s,
+      timeout: own.fetch("timeout", DEFAULT_SPEECH_TIMEOUT)
     )
   end
 

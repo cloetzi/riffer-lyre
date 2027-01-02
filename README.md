@@ -159,7 +159,7 @@ The part of `model` before the first `/` is the name of the provider, which you 
 | `url`           | The address that `/chat/completions` is added to, usually ending in `/v1`                                                                |
 | `insecure_http` | Must be `true` for an `http://` address, because the conversation and the key are then sent unencrypted                                  |
 | `key`           | Optional. The environment variables that can hold the key; the first one that is set is used. Lyre refuses to start when none of them is |
-| `options`       | Optional. Fields that Lyre adds to every request to this endpoint, for what only this endpoint or model understands                      |
+| `options`       | Optional. Fields that Lyre adds to every chat request to this endpoint, for what only this endpoint or model understands                 |
 
 `reasoning` is sent as `reasoning_effort`, and `off` as `none`. Leave it out if the endpoint refuses it. An endpoint can also ignore it: llama.cpp lets Qwen3 think even with `off`. This entry in the provider turns its thinking off:
 
@@ -197,7 +197,19 @@ Conversations only go where the settings say. Lyre refuses to start when a varia
 "models": { "review": { "model": "local/qwen3:30b", "reasoning": "high" } }
 ```
 
-The only job is `review`, which [looks back at a chat](#what-lyre-remembers) after it went quiet. Lyre checks its model and key at the start.
+The jobs are `review`, which [looks back at a chat](#what-lyre-remembers) after it went quiet, and `speech`, which [turns speech into text](#turn-speech-into-text). Lyre checks their models and keys at the start.
+
+### Turn speech into text
+
+`models.speech` names the model that turns speech into text. Lyre doesn't answer voice messages yet, so nothing uses it so far.
+
+```json
+"models": { "speech": { "model": "local/whisper-1" } }
+```
+
+Its provider must be one under `providers`. Lyre sends the audio to `/audio/transcriptions` at that provider's `url`, with the provider's `key` and without its `options`. `timeout` is how many seconds Lyre waits for the text: 120 unless you set it. There is no `reasoning`, and without `models.speech` nothing is transcribed.
+
+The endpoint has to accept Ogg with Opus, which Matrix sends, and AAC in an M4A file, because Lyre doesn't convert audio: no media decoder runs beside your keys. whisper.cpp's server does this with `--convert`, which needs ffmpeg beside it, and `--inference-path /v1/audio/transcriptions`.
 
 ### Set the time zone
 

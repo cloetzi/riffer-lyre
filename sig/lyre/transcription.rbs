@@ -1,0 +1,47 @@
+module Lyre::Transcription
+  class Heard < Data
+    attr_reader text: String
+
+    def self.new: (text: String) -> instance
+  end
+
+  class Unheard < Data
+    attr_reader reason: String
+
+    def self.new: (reason: String) -> instance
+  end
+
+  class Cut < StandardError
+  end
+
+  FILE_NAMES: Hash[String, String]
+  MAX_ANSWER_BYTES: Integer
+
+  def call: (Lyre::Config::Speech speech, String audio, content_type: String) -> (Heard | Unheard)
+end
+
+module Lyre::Transcription
+  extend Lyre::Transcription
+end
+
+module Lyre::Transcription
+  private
+
+  def post: (Lyre::Config::Speech speech, String audio, String name, String content_type) -> [Integer, String]
+
+  def connection: (Lyre::Config::Speech speech) -> Faraday::Connection
+
+  def form: (String boundary, String model, String audio, String name, String content_type) -> String
+
+  def part: (String boundary, String disposition, String value) -> String
+
+  def heard: (String answer) -> (Heard | Unheard)
+
+  def refusal: (Integer status, String answer) -> String
+
+  def parse: (String answer) -> untyped
+
+  def too_slow: () -> String
+
+  def now: () -> Float
+end
