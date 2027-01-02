@@ -502,7 +502,7 @@ When that folder is lost, run `lyre login` again. It finds that the account has 
 - It stays only in encrypted rooms where everyone is in `allowed`. It leaves every other room and says why, because others could read the answers.
 - It reads a message only when it came from a device that its verified owner has signed. It ignores everything else, and says so once in the room. If you wrote such a message yourself, verify that device in your app.
 - It shows that it is typing while it works on an answer, and splits a long answer into several messages.
-- It reads text. When you reply to a message, the model also gets the start of that message, if it is one of the last few hundred. To a photo, a voice message or a file it answers that it can't read them yet. It ignores edits and reactions.
+- It reads text. When you reply to a message, the model also gets the start of that message, if it is one of the last few hundred. It gets photos, voice messages and files of up to 20 MB, but the model only learns that there was one, and Lyre says so. To stickers, videos and locations it answers that it can't read them. It ignores edits and reactions.
 
 ## Run as a daemon
 

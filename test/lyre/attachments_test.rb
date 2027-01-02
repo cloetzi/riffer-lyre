@@ -13,6 +13,8 @@ describe Lyre::Attachments do
 
   def photo(...) = Attachments.photo(...)
 
+  def voice(reference, **) = Attachments.photo(reference, kind: "voice", **)
+
   def fetch(*sent, &answer)
     answer ||= -> (reference, _stopped) { reference }
     attachments = folder.attachments do |reference, stopped|
@@ -36,12 +38,18 @@ describe Lyre::Attachments do
     end
 
     it "keeps what it fetched and names it in the prompt" do
-      result = fetch(photo("a"))
+      result = fetch(voice("a"))
 
       assert_equal(
-        [[photo("a", sha256: Digest::SHA256.hexdigest("a"))], names(result), [Lyre::Attachments::ONLY_TEXT]],
+        [[voice("a", sha256: Digest::SHA256.hexdigest("a"))], names(result), [Lyre::Attachments::ONLY_TEXT]],
         [result.prompt.attachments, files, result.lines]
       )
+    end
+
+    it "takes the type of a photo from its first bytes, whatever it says it is" do
+      result = fetch(photo("a")) { "GIF89a".b }
+
+      assert_equal("image/gif", result.prompt.attachments.first.media_type)
     end
 
     it "fetches nothing again that it still has" do
@@ -87,6 +95,12 @@ describe Lyre::Attachments do
       end
 
       assert_equal([nil, *files, Lyre::Attachments::GONE], [*names(result), result.lines.last])
+    end
+
+    it "goes on without one that the channel stopped reading because of its size" do
+      result = fetch(photo) { raise Lyre::Channel::AttachmentTooLarge }
+
+      assert_equal([[nil], Lyre::Attachments::TOO_LARGE], [names(result), result.lines.last])
     end
   end
 

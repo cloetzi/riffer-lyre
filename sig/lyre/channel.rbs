@@ -10,7 +10,8 @@ module Lyre::Channel
     # Called from the threads of the rooms, several at a time, and never from
     # the thread that calls the block of `start`. Raises NotFetched when it may
     # work later, and soon after `stopped` returns true, or AttachmentGone when
-    # it never can.
+    # it never can, or AttachmentTooLarge when it has more bytes than
+    # Lyre::Attachments::MAX_BYTES.
     def fetch_attachment: (String reference, stopped: ^() -> bool) -> String
 
     def show_typing: (String room, bool active) -> void
@@ -57,5 +58,8 @@ module Lyre::Channel
   end
 
   class AttachmentGone < StandardError
+  end
+
+  class AttachmentTooLarge < StandardError
   end
 end

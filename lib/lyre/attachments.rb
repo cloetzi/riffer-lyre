@@ -42,8 +42,14 @@ class Lyre::Attachments
     bytes = @fetch.call(attachment.reference, stopped)
     return [missing, TOO_LARGE] if bytes.bytesize > MAX_BYTES
 
-    [attachment.with(sha256: media.keep(@conversation, bytes)), nil]
+    [attachment.with(media_type: type_of(attachment, bytes), sha256: media.keep(@conversation, bytes)), nil]
   rescue Lyre::Channel::AttachmentGone
     [attachment.with(sha256: nil), GONE]
+  rescue Lyre::Channel::AttachmentTooLarge
+    [attachment.with(sha256: nil), TOO_LARGE]
+  end
+
+  def type_of(attachment, bytes)
+    attachment.kind == "photo" ? Lyre::PhotoType.of(bytes) : attachment.media_type
   end
 end
