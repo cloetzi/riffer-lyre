@@ -28,6 +28,8 @@ class Lyre::Daemon::RoomOutput
 
   def notice: (String line) ?{ () -> void } -> void
 
+  def file: (String bytes, String filename, String caption) -> void
+
   def last_notice: (String line) -> void
 
   def done: () -> void

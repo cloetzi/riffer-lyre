@@ -556,6 +556,42 @@ describe "lyre serve, end to end" do
     end
   end
 
+  describe "with a file for the owner" do
+    let(:sandbox) { RunningSandbox.new }
+    let(:chart) { "File.write(\"my hikes.csv\", \"peak,km\\nSeymour,9\\n\")" }
+
+    after { sandbox.close }
+
+    it "sends it in its place among the texts, and keeps nothing of it in the log or beside the journal" do
+      model_answers(
+        ChatEndpoint.tool_call("ruby_eval", {code: chart}),
+        ChatEndpoint.tool_call("send_file", {path: "my hikes.csv", text: "All of them"}),
+        ChatEndpoint.text("That is the list.")
+      )
+      write_settings("sandbox" => {"address" => "127.0.0.1:#{sandbox.port}"})
+      arrived = []
+      lyre.serve(profile.path) do
+        homeserver.say("Send me my hikes", room:, sender: owner)
+        arrived = homeserver.take(2)
+      end
+
+      assert_equal(
+        [
+          [[room, ["my_hikes.csv", "peak,km\nSeymour,9\n", "All of them"]], [room, "That is the list."]],
+          "The owner gets the file as \"my_hikes.csv\", 18 bytes.",
+          [],
+          []
+        ],
+        [
+          arrived,
+          said(bodies.last).last,
+          Dir[File.join(lyre.state_dir, "runtime/journals/*.files/*")],
+          lyre.output.scan(/hikes|seymour/i)
+        ]
+      )
+    end
+  end
+
   describe "with a file from the chat" do
     let(:sandbox) { RunningSandbox.new }
     let(:load) {

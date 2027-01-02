@@ -61,6 +61,14 @@ class FakeChannel
     [Lyre::Channel::Shown.new(id: "$shown-#{@ids.size}", text:)]
   end
 
+  def send_file(room, path, filename:, caption:, id:)
+    raise Lyre::Channel::NotSent, "unreachable" if refused?
+
+    @ids << id
+    @sent << [room, filename, File.binread(path), caption]
+    [Lyre::Channel::Shown.new(id: "$shown-#{@ids.size}", text: filename)]
+  end
+
   def refuse(count) = @refused = count
 
   def show_typing(_room, active) = @events << (active ? :typing : :typed)

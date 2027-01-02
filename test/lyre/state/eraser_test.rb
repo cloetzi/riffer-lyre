@@ -109,6 +109,19 @@ describe Lyre::State::Eraser do
       )
     end
 
+    it "deletes every file that has not arrived yet, because nobody can look into all of them" do
+      journal = Lyre::State::Journal.new(
+        File.join(forgetful.folder.dir, "runtime/journals/matrix.jsonl").tap { |path|
+          FileUtils.mkdir_p(File.dirname(path))
+        },
+        Lyre::State::WriteLock.new(forgetful.folder.dir)
+      )
+      file = journal.write_file("$1", "!home", "x", filename: "#{words}.csv", caption: words)
+      eraser.erase(found)
+
+      assert_equal([nil, []], [journal.file_of(file.id), forgetful.files_with(words)])
+    end
+
     it "closes an open episode, and tells which ones it changed" do
       chat(session, line(words))
       chat("runtime/sessions/b.jsonl", line("Something else"))

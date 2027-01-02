@@ -33,7 +33,7 @@ class Lyre::Conversations
     Lyre::Background.new(@saved, [*sources, reviews, @workspaces].compact, clock: @clock, log: @log)
   end
 
-  def start(id, background:, on_turn:, broken:, close_seconds:, &fetch)
+  def start(id, background:, on_turn:, broken:, close_seconds:, sends_files:, &fetch)
     images = @agent.images?
     episodes = @saved.episodes(id)
     files = Lyre::SentFiles.new(episodes, @saved.media) if @workspaces
@@ -48,6 +48,7 @@ class Lyre::Conversations
       photos: Lyre::Photos.new(@saved.media, shown: images),
       clock: @clock,
       run_ruby: run_ruby_in(episodes, files),
+      read_file: (read_file_in(episodes) if sends_files),
       on_turn:
     )
     attachments = Lyre::Attachments.new(
@@ -68,5 +69,10 @@ class Lyre::Conversations
     return unless workspaces
 
     -> (code, stopped) { workspaces.run(episodes.workspace.to_s, code, files, &stopped) }
+  end
+
+  def read_file_in(episodes)
+    workspaces = @workspaces
+    -> (path, stopped) { workspaces.read(episodes.workspace.to_s, path, &stopped) } if workspaces
   end
 end

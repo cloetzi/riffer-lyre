@@ -11,6 +11,7 @@ module Lyre::Extensions
     "reminders" => Reminders,
     "recall" => Recall,
     "ruby_eval" => RubyEval,
+    "send_file" => SendFile,
     "forget" => Forget
   }.freeze
 

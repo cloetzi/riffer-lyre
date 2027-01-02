@@ -58,6 +58,8 @@ class Lyre::Sandbox
   SILENT: String
   BROKEN_OFF: String
   NOT_UNDERSTOOD: String
+  NOT_GIVEN: String
+  SIZES: Range[Integer]
 
   @host: String
   @port: Integer
@@ -80,6 +82,8 @@ class Lyre::Sandbox
 
   def reset_all?: () { () -> boolish } -> bool
 
+  def read: (String workspace, String path) { () -> boolish } -> (String | Failed | nil)
+
   private
 
   def done?: (request request) { () -> boolish } -> bool
@@ -94,7 +98,12 @@ class Lyre::Sandbox
 
   def ask: (request request, ?String bytes) { () -> boolish } -> (Hash[String, untyped] | Failed | nil)
 
-  def connected: [T] (request request, ?String bytes) { (Socket connection) -> T } -> (T | Failed)
+  def connected: [T] (
+    request request,
+    ?String bytes,
+    ?unreachable: String,
+    ?broken_off: String
+  ) { (Socket connection) -> T } -> (T | Failed)
 
   def connect: () -> Socket?
 
@@ -104,6 +113,10 @@ class Lyre::Sandbox
     Integer | Float seconds,
     String too_late
   ) { () -> boolish } -> [Hash[String, untyped] | Failed | nil, String]
+
+  def read_bytes: (Socket connection, String read, Integer size) { () -> boolish } -> (String | Failed | nil)
+
+  def not_given: (Hash[String, untyped] | Failed answer) -> Failed
 
   def parse: (String line) -> (Hash[String, untyped] | Failed)
 

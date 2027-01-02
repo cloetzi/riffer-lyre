@@ -20,5 +20,7 @@ class Lyre::SideTurn::LastText
     @answer = @text.strip
   end
 
+  def file(_bytes, _filename, _caption) = nil
+
   def notice(_line) = nil
 end

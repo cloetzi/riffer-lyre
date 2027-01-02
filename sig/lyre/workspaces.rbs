@@ -14,6 +14,11 @@ class Lyre::Workspaces
     ?Lyre::SentFiles? files
   ) { () -> boolish } -> (Lyre::Sandbox::Ran | Lyre::Sandbox::Failed | nil)
 
+  def read: (
+    String workspace,
+    String path
+  ) { () -> boolish } -> (String | Lyre::Sandbox::Failed | nil)
+
   def run_beside_chats: () -> Lyre::Extensions::Episode::run_ruby
 
   def reset_all?: () { () -> boolish } -> bool

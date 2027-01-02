@@ -1,5 +1,6 @@
 class Lyre::Extensions::Chat < Data
   attr_reader conversation: String
+  attr_reader sending: Lyre::Extensions::Sending?
   attr_reader forgetting: Lyre::Forgetting
   attr_reader note: ^(String? started) -> String?
   attr_reader offers: Lyre::State::Offers
@@ -10,6 +11,7 @@ class Lyre::Extensions::Chat < Data
 
   def self.new: (
     conversation: String,
+    sending: Lyre::Extensions::Sending?,
     forgetting: Lyre::Forgetting,
     note: ^(String? started) -> String?,
     offers: Lyre::State::Offers,

@@ -5,6 +5,11 @@ class Lyre::Channel::Matrix
   FAILED = "reading from the Matrix program failed"
   STOPPED = "the attachment was not waited for"
   STOP_CHECK_SECONDS = 0.1
+  SEND_REFUSALS = {
+    "later" => Lyre::Channel::NotSent,
+    "gone" => Lyre::Channel::RoomGone,
+    "too_large" => Lyre::Channel::AttachmentTooLarge
+  }.freeze
   REFUSALS = {
     "later" => Lyre::Channel::NotFetched,
     "gone" => Lyre::Channel::AttachmentGone,
@@ -45,6 +50,12 @@ class Lyre::Channel::Matrix
     }
   end
 
+  def send_file(room, path, filename:, caption:, id:)
+    file = {"path" => path, "filename" => filename, "caption" => (caption unless caption.empty?)}
+    shown = send_to(room, {"command" => "send_file", "file" => file, "transaction" => "#{id}-0"})
+    [Lyre::Channel::Shown.new(id: shown, text: Lyre::Placeholder.add_file(caption, filename))]
+  end
+
   def fetch_attachment(reference, stopped:)
     answer = Thread::Queue.new
     request = open_request(answer, Lyre::Channel::NotFetched)
@@ -81,9 +92,13 @@ class Lyre::Channel::Matrix
   def write(command) = @sidecar&.write(command)
 
   def send_part(room, text, transaction)
+    send_to(room, {"command" => "send", "text" => text, "transaction" => transaction})
+  end
+
+  def send_to(room, command)
     answer = Thread::Queue.new
     request = open_request(answer, Lyre::Channel::NotSent)
-    write({"command" => "send", "request" => request, "room" => room, "text" => text, "transaction" => transaction})
+    write({**command, "request" => request, "room" => room})
     sent = answer.pop || Lyre::Channel::NotSent.new(@ended)
     sent.is_a?(String) ? sent : raise(sent)
   end
@@ -121,7 +136,7 @@ class Lyre::Channel::Matrix
       when "sent"
         answer(event, event.fetch("id"))
       when "not_sent"
-        refusal = event.fetch("room_gone") ? Lyre::Channel::RoomGone : Lyre::Channel::NotSent
+        refusal = SEND_REFUSALS.fetch(event.fetch("reason"))
         answer(event, refusal.new(event.fetch("problem")))
       when "fetched"
         file = event.fetch("file")

@@ -19,9 +19,10 @@ use crate::{
     account,
     media::{self, Downloads, Refused},
     message::{self, Reading},
-    protocol::{Command, Commands, Event, Events, Settings},
+    protocol::{Command, Commands, Event, Events, Refusal, Settings, Upload},
     room,
     sync::Sync,
+    upload::{self, Uploaded},
 };
 
 const CONNECT: Duration = Duration::from_secs(20);
@@ -85,14 +86,10 @@ async fn obey(
     while let Some(command) = commands.recv().await {
         match command {
             Command::Send { request, room, text, transaction } => {
-                let (client, allowed, events) = (client.clone(), allowed.clone(), events.clone());
-                tokio::spawn(async move {
-                    let _ = events.send(match answer(&client, &allowed, &room, &text, transaction).await {
-                        Ok(Outcome::Sent(id)) => Event::Sent { request, id },
-                        Ok(Outcome::RoomGone(problem)) => Event::NotSent { request, problem, room_gone: true },
-                        Err(error) => Event::NotSent { request, problem: format!("{error:#}"), room_gone: false },
-                    });
-                });
+                send(client, allowed, events, request, room, Content::Text(text), transaction);
+            }
+            Command::SendFile { request, room, file, transaction } => {
+                send(client, allowed, events, request, room, Content::File(file), transaction);
             }
             Command::Fetch { request, reference, max_bytes } => {
                 let (client, events, file) = (client.clone(), events.clone(), downloads.path(request));
@@ -112,34 +109,81 @@ async fn obey(
     std::future::pending().await
 }
 
+fn send(
+    client: &Client,
+    allowed: &BTreeSet<OwnedUserId>,
+    events: &Events,
+    request: u64,
+    room: OwnedRoomId,
+    content: Content,
+    transaction: OwnedTransactionId,
+) {
+    let (client, allowed, events) = (client.clone(), allowed.clone(), events.clone());
+    tokio::spawn(async move {
+        let _ = events.send(match answer(&client, &allowed, &room, content, transaction).await {
+            Ok(Outcome::Sent(id)) => Event::Sent { request, id },
+            Ok(Outcome::RoomGone(problem)) => Event::NotSent { request, problem, reason: Refusal::Gone },
+            Ok(Outcome::TooLarge(problem)) => Event::NotSent { request, problem, reason: Refusal::TooLarge },
+            Err(error) => Event::NotSent { request, problem: format!("{error:#}"), reason: Refusal::Later },
+        });
+    });
+}
+
+pub enum Content {
+    Text(String),
+    File(Upload),
+}
+
 #[derive(Debug, PartialEq)]
 pub enum Outcome {
     Sent(OwnedEventId),
     RoomGone(String),
+    TooLarge(String),
 }
 
 pub async fn answer(
     client: &Client,
     allowed: &BTreeSet<OwnedUserId>,
     room: &RoomId,
-    text: &str,
+    content: Content,
     transaction: OwnedTransactionId,
 ) -> Result<Outcome> {
+    if let Some(problem) = gone(client, allowed, room).await? {
+        return Ok(Outcome::RoomGone(problem));
+    }
+    let content = match content {
+        Content::Text(text) => room::text(&text),
+        Content::File(file) => {
+            let content = match upload::upload(client, file).await? {
+                Uploaded::Content(content) => *content,
+                Uploaded::TooLarge(problem) => return Ok(Outcome::TooLarge(problem)),
+            };
+            if let Some(problem) = gone(client, allowed, room).await? {
+                return Ok(Outcome::RoomGone(problem));
+            }
+            content
+        }
+    };
+    let room = client.get_room(room).context("Lyre is not in the room")?;
+    Ok(Outcome::Sent(room::send(&room, content, transaction).await?))
+}
+
+async fn gone(client: &Client, allowed: &BTreeSet<OwnedUserId>, room: &RoomId) -> Result<Option<String>> {
     let Some(room) = client.get_room(room) else {
-        return Ok(Outcome::RoomGone("Lyre is not in the room".into()));
+        return Ok(Some("Lyre is not in the room".into()));
     };
     match room.state() {
         RoomState::Joined => {}
         RoomState::Invited => bail!("Lyre has not joined the room yet"),
         RoomState::Left | RoomState::Banned | RoomState::Knocked => {
-            return Ok(Outcome::RoomGone("Lyre is not in the room".into()));
+            return Ok(Some("Lyre is not in the room".into()));
         }
     }
-    if let Some(trouble) = room::trouble(&room, allowed).await? {
-        room::leave(&room, &trouble).await?;
-        return Ok(Outcome::RoomGone(format!("Lyre left the room, because {}", trouble.reason())));
-    }
-    Ok(Outcome::Sent(room::send(&room, text, transaction).await?))
+    let Some(trouble) = room::trouble(&room, allowed).await? else {
+        return Ok(None);
+    };
+    room::leave(&room, &trouble).await?;
+    Ok(Some(format!("Lyre left the room, because {}", trouble.reason())))
 }
 
 #[derive(Default)]
@@ -297,7 +341,7 @@ impl Inbox {
         let transaction = OwnedTransactionId::from(format!("lyre-notice-{id}"));
         let (room, events) = (room.clone(), self.events.clone());
         tokio::spawn(async move {
-            if let Err(error) = room::send(&room, text, transaction).await {
+            if let Err(error) = room::send(&room, room::text(text), transaction).await {
                 let _ = events.send(Event::Note { text: format!("a notice was not sent: {error:#}") });
             }
         });

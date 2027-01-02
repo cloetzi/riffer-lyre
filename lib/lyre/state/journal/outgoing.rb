@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class Lyre::State::Journal::Outgoing
-  Text = Data.define(:id, :cause, :room, :text, :last)
+  Text = Data.define(:id, :cause, :room, :text, :last, :filename)
 
   def self.line_of(text) = {type: "text", **text.to_h}
 
@@ -35,7 +35,8 @@ class Lyre::State::Journal::Outgoing
       cause: line.fetch(:cause),
       room: line.fetch(:room),
       text: line.fetch(:text),
-      last: line.fetch(:last)
+      last: line.fetch(:last),
+      filename: line[:filename]
     )
   end
 end

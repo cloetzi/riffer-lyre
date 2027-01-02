@@ -15,6 +15,7 @@ class Lyre::Conversation
   @saved_approvals: Lyre::State::Approvals
   @offers: Lyre::Offers
   @photos: Lyre::Photos
+  @read_file: Lyre::Extensions::Sending::read?
   @unshown: Lyre::Prompt?
   @output: NotedOutput
   @clock: ^() -> Time
@@ -45,6 +46,7 @@ class Lyre::Conversation
     photos: Lyre::Photos,
     clock: ^() -> Time,
     ?run_ruby: Lyre::Extensions::Episode::run_ruby?,
+    ?read_file: Lyre::Extensions::Sending::read?,
     ?on_turn: ^(
       Array[Riffer::Messages::Base] messages,
       Symbol? stop_reason,
@@ -134,6 +136,8 @@ class Lyre::Conversation
   def offered: (String id) -> Lyre::Extensions::Episode
 
   def chat: () -> Lyre::Extensions::Chat
+
+  def sending: () -> Lyre::Extensions::Sending?
 
   def ask_owner: (String text, ^() -> String? yes) -> void
 

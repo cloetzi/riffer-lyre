@@ -1,0 +1,12 @@
+module Lyre::Extensions::SendFile
+  TOOL_NAME: String
+  DESCRIPTION: String
+  PATH: String
+  TEXT: String
+
+  def self.load: (Lyre::Profile _profile, Hash[String, untyped] _settings) -> [Lyre::Extensions::Loaded, Array[String]]
+
+  def self.call: (Lyre::Extensions::Sending sending) -> Riffer::Rig::Extension
+
+  def self.tool: (Lyre::Extensions::Sending sending) -> singleton(Riffer::Tool)
+end

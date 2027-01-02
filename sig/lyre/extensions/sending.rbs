@@ -1,0 +1,8 @@
+class Lyre::Extensions::Sending < Data
+  type read = ^(String path, ^() -> boolish stopped) -> (String | Lyre::Sandbox::Failed | nil)
+
+  attr_reader read: read
+  attr_reader deliver: ^(String bytes, String filename, String caption) -> void
+
+  def self.new: (read: read, deliver: ^(String bytes, String filename, String caption) -> void) -> instance
+end

@@ -139,6 +139,60 @@ describe Lyre::Daemon::Outbox do
     end
   end
 
+  describe "#send_file" do
+    def send_file(outbox = self.outbox()) = outbox.send_file("$1", "a,b", filename: "a.csv", caption: "Here")
+
+    def unsent = Dir.children(File.join(dir, "matrix.files"))
+
+    it "sends it in its place among the texts, and keeps it only until then" do
+      channel.refuse(2)
+      outbox.send_text("$1", "One", last: false)
+      send_file
+      kept = unsent.size
+      outbox.send_text("$1", "Two", last: true)
+      sent = channel.take(3)
+      outbox.close
+
+      assert_equal([1, [%w[!home One], ["!home", "a.csv", "a,b", "Here"], %w[!home Two]], []], [kept, sent, unsent])
+    end
+
+    it "sends it after a restart, with the same id" do
+      unreachable = FakeChannel.new.tap { |channel| channel.refuse(100) }
+      open_outbox(channel: unreachable, first_pause: 60).tap { |before| send_file(before) }.close
+      waiting = journal.texts.map(&:id)
+      outbox
+
+      assert_equal([[["!home", "a.csv", "a,b", "Here"]], waiting], [channel.take(1), channel.ids])
+    end
+
+    it "sends nothing in the place of a file that was deleted, and goes on" do
+      unreachable = FakeChannel.new.tap { |channel| channel.refuse(100) }
+      open_outbox(channel: unreachable, first_pause: 60).tap { |before| send_file(before) }.close
+      FileUtils.rm(Dir[File.join(dir, "matrix.files/*")])
+      outbox.send_text("$1", "Two", last: true)
+
+      assert_equal(
+        [[%w[!home Two]], ["a file was dropped, because the owner had something deleted before it arrived"]],
+        [channel.take(1), log.last(1)]
+      )
+    end
+
+    it "says so when the chat app never takes a file of this size" do
+      channel.define_singleton_method(:send_file) { |*, **| raise Lyre::Channel::AttachmentTooLarge }
+      send_file
+
+      assert_equal([["!home", format(Lyre::Daemon::Outbox::TOO_LARGE, "a.csv")]], channel.take(1))
+    end
+
+    it "drops it when its room is gone" do
+      channel.define_singleton_method(:send_file) { |*, **| raise Lyre::Channel::RoomGone, "gone" }
+      send_file
+      outbox.close
+
+      assert_equal([[], []], [unsent, journal.texts])
+    end
+  end
+
   describe "#finish" do
     it "keeps a message until its texts have arrived" do
       channel.refuse(1)

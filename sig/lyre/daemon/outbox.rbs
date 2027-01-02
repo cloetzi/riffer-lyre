@@ -15,6 +15,7 @@ class Lyre::Daemon::Outbox
   FIRST_PAUSE: Integer
   LONGEST_PAUSE: Integer
   CLOSE_SECONDS: Integer
+  TOO_LARGE: String
 
   @channel: Lyre::Channel::_Channel
   @journal: Lyre::State::Journal
@@ -36,6 +37,8 @@ class Lyre::Daemon::Outbox
 
   def send_text: (String cause, String text, last: bool) ?{ () -> void } -> void
 
+  def send_file: (String cause, String bytes, filename: String, caption: String) -> void
+
   def finish: (String cause) -> void
 
   def close: (?seconds: Integer | Float) -> void
@@ -47,4 +50,6 @@ class Lyre::Daemon::Outbox
   def settled?: (Sending sending) -> bool
 
   def settle: (Sending sending) -> bool
+
+  def deliver: (Lyre::State::Journal::Outgoing::Text text) -> Array[Lyre::Channel::Shown]
 end

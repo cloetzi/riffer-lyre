@@ -38,6 +38,23 @@ describe Lyre::Workspaces do
     end
   end
 
+  describe "#read" do
+    def read = workspaces.read("a", "out.csv") { false }
+
+    it "gives nothing that the owner had deleted while the sandbox was down" do
+      erase
+      sandbox.down = true
+      failed = read
+      sandbox.down = false
+      bytes = read
+
+      assert_equal(
+        [Lyre::Sandbox::NOT_GIVEN, "bytes", [[:reset_all], [:reset_all], [:read, "a", "out.csv"]]],
+        [failed.reason, bytes, sandbox.calls]
+      )
+    end
+  end
+
   describe "#run_beside_chats" do
     it "has a workspace of its own, which is reset afterwards" do
       tidy

@@ -69,7 +69,15 @@ module Lyre::CLI::Serve
           allowed = settings.allowed
           routers[name] = Lyre::Daemon::Router.new(channel, journal, allowed:, clock: CLOCK, log:) do |room, broken|
             id = conversation_id(name, room)
-            conversations.start(id, background:, on_turn:, broken:, close_seconds: CLOSE_SECONDS, &fetch)
+            conversations.start(
+              id,
+              background:,
+              on_turn:,
+              broken:,
+              close_seconds: CLOSE_SECONDS,
+              sends_files: true,
+              &fetch
+            )
           end
         end
 

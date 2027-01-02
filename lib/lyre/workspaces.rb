@@ -19,6 +19,12 @@ class Lyre::Workspaces
     @sandbox.run(workspace, code, files, &)
   end
 
+  def read(workspace, path, &)
+    return Lyre::Sandbox::Failed.new(reason: Lyre::Sandbox::NOT_GIVEN) unless forgotten?(&)
+
+    @sandbox.read(workspace, path, &)
+  end
+
   def run_beside_chats
     workspace = SecureRandom.uuid_v7
     -> (code, stopped) { run(workspace, code, &stopped) }

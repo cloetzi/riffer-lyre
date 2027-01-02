@@ -1,7 +1,7 @@
 use lyre_matrix::{
     message::{self, Reading},
     room,
-    serve::{self, Outcome},
+    serve::{self, Content, Outcome},
 };
 use matrix_sdk::ruma::{
     EventId, event_id,
@@ -213,7 +213,8 @@ async fn sends_an_answer_encrypted() {
     world.room().await;
     let (sent, mock) = world.server.mock_room_send().ok_with_capture(event_id!("$1"), lyre_id());
     mock.mount().await;
-    let outcome = serve::answer(&world.lyre, &allowed(), the_room(), "**hi**", "t1".into()).await.unwrap();
+    let outcome =
+        serve::answer(&world.lyre, &allowed(), the_room(), Content::Text("**hi**".into()), "t1".into()).await.unwrap();
     assert_eq!(outcome, Outcome::Sent(owned_event_id!("$1")));
     let sent = sent.await.unwrap().json().get().to_owned();
     assert_eq!(world.requests("/send/m.room.encrypted/t1").await, 1);
@@ -225,7 +226,8 @@ async fn does_not_answer_once_a_third_person_came_in() {
     let world = World::new().await;
     world.members(&world.lyre, &[owner_id(), lyre_id(), stranger_id()], true).await;
     world.server.mock_room_leave().expect_any_access_token().ok(the_room()).mount().await;
-    let outcome = serve::answer(&world.lyre, &allowed(), the_room(), "secret", "t1".into()).await.unwrap();
+    let outcome =
+        serve::answer(&world.lyre, &allowed(), the_room(), Content::Text("secret".into()), "t1".into()).await.unwrap();
     assert_eq!(outcome, Outcome::RoomGone("Lyre left the room, because someone in it is not allowed".into()));
     assert_eq!(world.requests("/leave").await, 1);
 }
@@ -236,7 +238,8 @@ async fn knows_that_a_text_can_never_arrive_in_a_room_that_it_has_left() {
     world.room().await;
     world.server.mock_room_leave().expect_any_access_token().ok(the_room()).mount().await;
     world.lyre.get_room(the_room()).unwrap().leave().await.unwrap();
-    let outcome = serve::answer(&world.lyre, &allowed(), the_room(), "hi", "t1".into()).await.unwrap();
+    let outcome =
+        serve::answer(&world.lyre, &allowed(), the_room(), Content::Text("hi".into()), "t1".into()).await.unwrap();
     assert_eq!(outcome, Outcome::RoomGone("Lyre is not in the room".into()));
 }
 
@@ -244,7 +247,8 @@ async fn knows_that_a_text_can_never_arrive_in_a_room_that_it_has_left() {
 async fn keeps_a_text_for_a_room_that_it_is_about_to_join() {
     let mut world = World::new().await;
     world.receive_invitation(owner_id()).await;
-    let refused = serve::answer(&world.lyre, &allowed(), the_room(), "hi", "t1".into()).await.unwrap_err();
+    let refused =
+        serve::answer(&world.lyre, &allowed(), the_room(), Content::Text("hi".into()), "t1".into()).await.unwrap_err();
     assert_eq!(refused.to_string(), "Lyre has not joined the room yet");
 }
 
@@ -252,7 +256,8 @@ async fn keeps_a_text_for_a_room_that_it_is_about_to_join() {
 async fn sends_nothing_in_an_unencrypted_room() {
     let world = World::new().await;
     world.members(&world.lyre, &[owner_id(), lyre_id()], false).await;
-    let refused = room::send(&world.lyre.get_room(the_room()).unwrap(), "secret", "t1".into()).await.unwrap_err();
+    let refused =
+        room::send(&world.lyre.get_room(the_room()).unwrap(), room::text("secret"), "t1".into()).await.unwrap_err();
     assert_eq!(refused.to_string(), "the room is not encrypted");
     assert_eq!(world.answers().await, 0);
 }

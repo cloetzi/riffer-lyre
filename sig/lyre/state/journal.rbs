@@ -23,6 +23,7 @@ class Lyre::State::Journal
   LONGEST: Integer
 
   @path: String
+  @files: String
   @writes: Lyre::State::WriteLock
   @longest: Integer
   @mutex: Thread::Mutex
@@ -49,6 +50,17 @@ class Lyre::State::Journal
 
   def write: (String cause, String room, String text, last: bool) -> Lyre::State::Journal::Outgoing::Text
 
+  def write_file: (
+    String cause,
+    String room,
+    String bytes,
+    filename: String,
+    caption: String
+  ) -> Lyre::State::Journal::Outgoing::Text
+
+  # The path of a file that has not arrived yet, unless its words were deleted.
+  def file_of: (String id) -> String?
+
   def texts: () -> Array[Lyre::State::Journal::Outgoing::Text]
 
   def arrive: (String id, Array[Lyre::Channel::Shown] shown) -> void
@@ -62,6 +74,10 @@ class Lyre::State::Journal
   def move_to: (String position) -> void
 
   private
+
+  def new_id: () -> String
+
+  def delete_arrived: () -> void
 
   def read_again: () -> Lyre::State::Journal::Recent
 

@@ -24,6 +24,7 @@ class Lyre::Conversation
     photos:,
     clock:,
     run_ruby: nil,
+    read_file: nil,
     on_turn: -> (_messages, _stop_reason, _seconds, _approvals) { }
   )
     @agent = agent
@@ -34,6 +35,7 @@ class Lyre::Conversation
     @saved_offers = offers
     @saved_approvals = approvals
     @photos = photos
+    @read_file = read_file
     @clock = clock
     @question = Lyre::OpenQuestion.new
     @offers = Lyre::Offers.new(offers, kinds, question)
@@ -345,6 +347,7 @@ class Lyre::Conversation
   def chat
     Lyre::Extensions::Chat.new(
       conversation: id,
+      sending:,
       forgetting: @forgetting,
       note: -> (started) { note_for(started) },
       offers: @saved_offers,
@@ -353,6 +356,14 @@ class Lyre::Conversation
       approve: -> (text, tool, seconds) { @approvals.ask(text, tool, seconds) },
       show: -> (message) { keep_images(message) }
     )
+  end
+
+  def sending
+    read = @read_file
+    return unless read
+
+    deliver = -> (bytes, filename, caption) { @output.file(bytes, filename, caption) }
+    Lyre::Extensions::Sending.new(read:, deliver:)
   end
 
   def ask_owner(text, yes)

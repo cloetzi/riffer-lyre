@@ -7,3 +7,4 @@ pub mod protocol;
 pub mod room;
 pub mod serve;
 pub mod sync;
+pub mod upload;

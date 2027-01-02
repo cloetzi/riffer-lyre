@@ -26,6 +26,8 @@ class RecordedOutput
 
   def end_answer = add_text(:answer)
 
+  def file(bytes, filename, caption) = @lines << [:file, filename, bytes, caption]
+
   def notice(line)
     yield if block_given?
     @lines << [:notice, line]

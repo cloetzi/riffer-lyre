@@ -146,4 +146,15 @@ describe Lyre::State::Journal do
 
     assert_equal(%i[share share], shared)
   end
+
+  it "deletes a file with the last trace of its message, and what a crash has left" do
+    journal.receive(received("$1"))
+    file = journal.write_file("$1", "!home", "a,b", filename: "a.csv", caption: "")
+    waiting = reopened.file_of(file.id)
+    journal.finish("$1")
+    File.write(File.join(dir, "matrix.files/left.new"), "a")
+    reopened
+
+    assert_equal([file.id, []], [File.basename(waiting), Dir.children(File.join(dir, "matrix.files"))])
+  end
 end

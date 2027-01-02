@@ -11,6 +11,8 @@ module Lyre::Placeholder
 
   def self.add(text, attachments) = add_saved(text, {attachments: attachments.map(&:to_h)})
 
+  def self.add_file(text, filename) = add_saved(text, {attachments: [{kind: "file", filename:}]})
+
   def self.add_saved(text, message)
     words = message.fetch(:attachments, []).map do |attachment|
       filename = attachment[:filename]

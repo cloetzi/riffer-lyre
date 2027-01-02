@@ -186,6 +186,19 @@ impl World {
         self.inbox.take(&response).await.unwrap();
     }
 
+    pub async fn read_as_owner(&self, event: Raw<AnySyncTimelineEvent>) -> RoomMessageEventContent {
+        self.server.sync_back_pending_to_device_messages(Arc::clone(&self.keys), &self.owner).await;
+        let room = JoinedRoomBuilder::new(the_room()).add_timeline_event(event);
+        let sync = self.server.mock_sync();
+        let response = sync
+            .ok_and_run_with_response(&self.owner, |sync| {
+                sync.add_joined_room(room);
+            })
+            .await;
+        let event = &response.rooms.joined[the_room()].timeline.events[0];
+        event.raw().get_field("content").unwrap().unwrap()
+    }
+
     pub async fn receive_nothing(&mut self) {
         let response = self.server.mock_sync().ok_and_run_with_response(&self.lyre, |_| {}).await;
         self.inbox.take(&response).await.unwrap();

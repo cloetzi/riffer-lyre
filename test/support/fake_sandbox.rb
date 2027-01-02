@@ -11,6 +11,8 @@ class FakeSandbox
 
   def run(workspace, code, _files) = [done?([:run, workspace, code]), :ran].last
 
+  def read(workspace, path) = [done?([:read, workspace, path]), "bytes"].last
+
   def reset?(workspace) = done?([:reset, workspace])
 
   def keep?(workspaces) = done?([:keep, workspaces])

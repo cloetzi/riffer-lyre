@@ -10,5 +10,7 @@ class Lyre::Conversation::NotedOutput
 
   def end_answer: () -> void
 
+  def file: (String bytes, String filename, String caption) -> void
+
   def notice: (String line) ?{ () -> void } -> void
 end

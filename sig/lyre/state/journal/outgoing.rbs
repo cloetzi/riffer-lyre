@@ -5,8 +5,16 @@ class Lyre::State::Journal::Outgoing
     attr_reader room: String
     attr_reader text: String
     attr_reader last: bool
+    attr_reader filename: String?
 
-    def self.new: (id: String, cause: String, room: String, text: String, last: bool) -> instance
+    def self.new: (
+      id: String,
+      cause: String,
+      room: String,
+      text: String,
+      last: bool,
+      filename: String?
+    ) -> instance
   end
 
   @texts: Hash[String, Text]

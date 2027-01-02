@@ -5,6 +5,7 @@ class Lyre::State::Eraser
   CHATS = "runtime/sessions/*.jsonl"
   OTHERS = ["runtime/journals/*.jsonl", "learned/*.jsonl", "before-*/**/*.jsonl"].freeze
   LEFTOVERS = ["runtime/{,sessions/,journals/}*.new", "learned/**/*.new", "before-*/**/*.new"].freeze
+  UNSENT = "runtime/journals/*.files/*"
   SAID_BY = %w[owner model job].freeze
 
   Found = Data.define(:quotes, :messages, :facts, :notes, :skills, :reminders, :offers, :days, :untouched)
@@ -128,6 +129,7 @@ class Lyre::State::Eraser
     @learned.erase { |file, text| noted?(redaction, file, text) }
     @last_runs.erase { |text| redaction.match?(text) }
     Dir.glob(LEFTOVERS, File::FNM_DOTMATCH, base: @path).each { |name| File.delete(File.join(@path, name)) }
+    paths(UNSENT).each { |path| File.delete(path) }
     Lyre::State::Lines.replace(unfinished, [{quotes: []}])
     changed
   end

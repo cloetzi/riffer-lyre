@@ -22,6 +22,8 @@ class Lyre::CLI::Terminal
     @line_open = false
   end
 
+  def file(_bytes, _filename, _caption) = nil
+
   def notice(line)
     @err.puts(line)
     yield if block_given?

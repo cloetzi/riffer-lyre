@@ -24,12 +24,21 @@ pub struct Settings {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Upload {
+    pub path: PathBuf,
+    pub filename: String,
+    pub caption: Option<String>,
+}
+
+#[derive(Deserialize)]
 #[serde(tag = "command", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
     Password { password: String },
     NewIdentity { wanted: bool },
     Compared { same: bool },
     Send { request: u64, room: OwnedRoomId, text: String, transaction: OwnedTransactionId },
+    SendFile { request: u64, room: OwnedRoomId, file: Upload, transaction: OwnedTransactionId },
     Typing { room: OwnedRoomId, active: bool },
     Fetch { request: u64, reference: String, max_bytes: usize },
 }
@@ -115,7 +124,7 @@ pub enum Event {
     NotSent {
         request: u64,
         problem: String,
-        room_gone: bool,
+        reason: Refusal,
     },
     Fetched {
         request: u64,

@@ -21,14 +21,14 @@ describe Lyre::Channel::Matrix do
     end
   end
 
-  def answer_sends(problem = nil, room_gone: false)
+  def answer_sends(problem = nil, reason: "later")
     sidecar.on_write do |command|
-      next unless command["command"] == "send"
+      next unless %w[send send_file].include?(command["command"])
 
       answer = problem ? {
         "event" => "not_sent",
         "problem" => problem,
-        "room_gone" => room_gone
+        "reason" => reason
       } : {"event" => "sent", "id" => "$sent"}
       sidecar.report({**answer, "request" => command.fetch("request")})
     end
@@ -190,7 +190,7 @@ describe Lyre::Channel::Matrix do
 
     it "says when the text can never arrive" do
       start
-      answer_sends("Lyre is not in the room", room_gone: true)
+      answer_sends("Lyre is not in the room", reason: "gone")
 
       assert_raises_with_message(Lyre::Channel::RoomGone, "Lyre is not in the room") {
         channel.send_text("!home", "Hello", id: "$1-0")
@@ -210,6 +210,34 @@ describe Lyre::Channel::Matrix do
           text.lines.map { |part| Lyre::Channel::Shown.new(id: "$sent", text: part) }
         ],
         [sent.map { |command| command.values_at("request", "room", "text", "transaction") }, shown]
+      )
+    end
+  end
+
+  describe "#send_file" do
+    def send_file(caption) = channel.send_file("!home", "/files/1", filename: "a.csv", caption:, id: "$1-0")
+
+    it "says when the homeserver never takes the file" do
+      start
+      answer_sends("too large", reason: "too_large")
+
+      assert_raises_with_message(Lyre::Channel::AttachmentTooLarge, "too large") { send_file("") }
+    end
+
+    it "sends the file with its caption, and says what the owner sees" do
+      start
+      answer_sends
+      shown = [send_file("Here"), send_file("")].flatten
+      sent = Array.new(2) { sidecar.written.pop.values_at("room", "transaction", "file") }
+      file = {"path" => "/files/1", "filename" => "a.csv", "caption" => "Here"}
+
+      assert_equal(
+        [
+          [["!home", "$1-0-0", file], ["!home", "$1-0-0", {**file, "caption" => nil}]],
+          ["Here [file a.csv]", "[file a.csv]"],
+          %w[$sent $sent]
+        ],
+        [sent, shown.map(&:text), shown.map(&:id)]
       )
     end
   end

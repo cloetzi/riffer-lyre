@@ -33,7 +33,8 @@ class Lyre::Conversations
       Hash[Symbol, Array[String]] approvals
     ) -> void,
     broken: ^(String problem) -> void,
-    close_seconds: Integer | Float
+    close_seconds: Integer | Float,
+    sends_files: bool
   ) { (String reference, ^() -> bool stopped) -> String } -> Lyre::Actor
 
   private
@@ -42,4 +43,6 @@ class Lyre::Conversations
     Lyre::State::Episodes episodes,
     Lyre::SentFiles? files
   ) -> Lyre::Extensions::Episode::run_ruby?
+
+  def read_file_in: (Lyre::State::Episodes episodes) -> Lyre::Extensions::Sending::read?
 end
