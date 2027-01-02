@@ -85,6 +85,85 @@ describe Lyre::OpenQuestion do
     end
   end
 
+  describe "#wait" do
+    def wait(seconds: RecordedOutput::WAIT_SECONDS, ended: nil)
+      question.wait("Sure?", output, seconds:) do
+        yield if block_given?
+        ended
+      end
+    end
+
+    it "asks nothing when the text can't be written" do
+      output.define_singleton_method(:notice) { |_line| raise IOError, "gone" }
+
+      assert_equal(["gone", false], [failure_of { wait }, question.open?])
+    end
+
+    it "is over at once when no answer can come" do
+      assert_equal([:unattended, false], [wait(ended: :unattended), question.open?])
+    end
+
+    it "is over when nobody answers in time" do
+      assert_equal([:timed_out, false], [wait(seconds: 0), question.open?])
+    end
+
+    it "takes an answer that came as the time ran out" do
+      assert_equal(:allowed, wait(seconds: 0) { question.allow(question.delivered, "yes") })
+    end
+
+    it "takes no answer for a question that was stopped" do
+      assert_equal(:stopped, wait(ended: :stopped) { question.allow(question.delivered, "yes") })
+    end
+
+    it "goes on with the answer of another thread" do
+      waiting = Thread.new { wait }
+      output.take(1)
+
+      assert_equal([true, :allowed], [question.allow(question.delivered, "Yes!"), waiting.value])
+    end
+  end
+
+  describe "#allow" do
+    it "is no answer when nobody waits for the question" do
+      ask
+
+      assert_equal([false, true], [question.allow(question.delivered, "yes"), question.open?])
+    end
+
+    it "takes only a yes" do
+      allowed = nil
+      question.wait("Sure?", output, seconds: 0) do
+        allowed = question.allow(question.delivered, "yes, but later")
+        nil
+      end
+
+      refute(allowed)
+    end
+
+    it "takes no yes that came before the text, or after the wait" do
+      allowed = []
+      delivered = nil
+      question.wait("Sure?", output, seconds: 0) do
+        delivered = question.delivered
+        allowed << question.allow(nil, "yes")
+        nil
+      end
+
+      assert_equal([false, false], [*allowed, question.allow(delivered, "yes")])
+    end
+  end
+
+  describe "#refuse" do
+    it "ends the wait" do
+      outcome = question.wait("Sure?", output, seconds: 0) do
+        question.refuse(question.delivered)
+        nil
+      end
+
+      assert_equal(:refused, outcome)
+    end
+  end
+
   describe "#reopen" do
     it "takes the text for delivered" do
       question.reopen(answers)

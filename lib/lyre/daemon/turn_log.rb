@@ -11,7 +11,7 @@ class Lyre::Daemon::TurnLog
     @model = model
   end
 
-  def write(messages, stop_reason, seconds)
+  def write(messages, stop_reason, seconds, approvals)
     line = JSON.generate(
       profile: @profile,
       fingerprint: @fingerprint,
@@ -20,6 +20,7 @@ class Lyre::Daemon::TurnLog
       model: @model.name,
       steps: messages.count { |message| message.is_a?(Riffer::Messages::Assistant) },
       tools: known_tools(messages),
+      approvals:,
       tokens: tokens(messages),
       seconds: seconds.round(3),
       stop_reason: stop_reason

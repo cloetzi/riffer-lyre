@@ -70,6 +70,7 @@ class Lyre::Actor
   @running: bool
   @stopped: bool
   @closing: bool
+  @leaving: bool
   @cut: bool
   @failed: Array[Lyre::Prompt]?
   @worker: Thread
@@ -100,6 +101,8 @@ class Lyre::Actor
 
   private
 
+  def receive: (Lyre::Prompt prompt, _Output output) -> void
+
   def add: (entry entry) -> void
 
   def stoppable?: () -> bool
@@ -107,6 +110,10 @@ class Lyre::Actor
   def drop_all: (_Output output) -> void
 
   def cancel_turn: () -> void
+
+  def cut_turn: () -> void
+
+  def unanswerable: (bool from_owner) -> (:unattended | :stopped)?
 
   def work: () -> void
 

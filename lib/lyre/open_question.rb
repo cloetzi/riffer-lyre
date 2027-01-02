@@ -5,8 +5,12 @@ class Lyre::OpenQuestion
 
   YES = /\A[^[:alnum:]]*yes[^[:alnum:]]*\z/i
 
+  WAITED_FOR = Answers.new(yes: -> { }, no: -> { }, dropped: -> { })
+  CHECK_SECONDS = 0.05
+
   def initialize
     @mutex = Mutex.new
+    @replied = ConditionVariable.new
   end
 
   def current = @mutex.synchronize { @open }
@@ -28,6 +32,30 @@ class Lyre::OpenQuestion
       close(answers) unless written
     end
   end
+
+  def wait(text, output, seconds:)
+    deadline = now + seconds
+    answers = WAITED_FOR.dup
+    @mutex.synchronize do
+      @reply = nil
+      @awaited = answers
+    end
+
+    begin
+      ask(text, answers, output)
+      loop do
+        outcome = outcome_or_wait(yield || (now >= deadline ? :timed_out : nil))
+        return outcome if outcome
+      end
+
+    ensure
+      close(answers)
+    end
+  end
+
+  def allow(answers, words) = words.match?(YES) && reply(answers, :allowed)
+
+  def refuse(answers) = reply(answers, :refused)
 
   def reopen(answers)
     @mutex.synchronize { @open = @delivered = answers }
@@ -53,6 +81,32 @@ class Lyre::OpenQuestion
   def drop = take&.dropped&.call
 
   private
+
+  def reply(answers, reply)
+    @mutex.synchronize do
+      next false unless @awaited && [answers, @open].all? { |other| @awaited.equal?(other) }
+
+      @open = nil
+      @reply = reply
+      @replied.signal
+      true
+    end
+  end
+
+  def outcome_or_wait(ended)
+    @mutex.synchronize do
+      outcome = ended == :stopped ? ended : @reply || ended
+      if outcome
+        @open = nil
+      else
+        @replied.wait(@mutex, CHECK_SECONDS)
+      end
+
+      outcome
+    end
+  end
+
+  def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
   def take
     @mutex.synchronize do

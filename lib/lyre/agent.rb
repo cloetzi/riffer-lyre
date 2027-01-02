@@ -70,7 +70,9 @@ class Lyre::Agent
 
   def env = @config.env
 
-  def mcp = Lyre::Extensions::Mcp.call(@servers, @config.servers)
+  def mcp
+    Lyre::Extensions::Mcp.call(@servers, @config.servers, approval_seconds: @config.approval_seconds)
+  end
 
   def read_tools_again
     @servers.map { |server| Thread.new { server.read_tools_again } }.each(&:join)

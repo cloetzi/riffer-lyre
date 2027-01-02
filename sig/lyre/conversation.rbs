@@ -14,7 +14,10 @@ class Lyre::Conversation
   @offers: Lyre::Offers
   @output: NotedOutput
   @clock: ^() -> Time
-  @on_turn: ^(Array[Riffer::Messages::Base], Symbol?, Float) -> void
+  @on_turn: ^(Array[Riffer::Messages::Base], Symbol?, Float, Hash[Symbol, Array[String]]) -> void
+  @approvals: Hash[Symbol, Array[String]]
+  @silent: bool
+  @unanswerable: ^() -> (:unattended | :stopped)?
   @messages: Array[Riffer::Messages::Base]
   @stopped: ^() -> bool
   @runtime: Riffer::Rig::Runtime?
@@ -35,7 +38,12 @@ class Lyre::Conversation
     news: Lyre::State::News,
     offers: Lyre::State::Offers,
     clock: ^() -> Time,
-    ?on_turn: ^(Array[Riffer::Messages::Base] messages, Symbol? stop_reason, Float seconds) -> void
+    ?on_turn: ^(
+      Array[Riffer::Messages::Base] messages,
+      Symbol? stop_reason,
+      Float seconds,
+      Hash[Symbol, Array[String]] approvals
+    ) -> void
   ) -> void
 
   def id: () -> String
@@ -45,7 +53,8 @@ class Lyre::Conversation
     Lyre::Turn::_Output output,
     stopped: ^() -> bool,
     ?again: bool,
-    ?joining: ^() -> Array[Lyre::Prompt]
+    ?joining: ^() -> Array[Lyre::Prompt],
+    ?unanswerable: ^() -> (:unattended | :stopped)?
   ) -> Symbol?
 
   def make_offer: (Lyre::Turn::_Output output) -> void
@@ -105,6 +114,10 @@ class Lyre::Conversation
   def offered: (String id) -> Lyre::Extensions::Episode
 
   def ask_owner: (String text, ^() -> String? yes) -> void
+
+  def approve: (String text, String tool, Integer | Float seconds) -> Lyre::Mcp::AskingServer::outcome
+
+  def outcome_of: (String text, Integer | Float seconds) -> Lyre::Mcp::AskingServer::outcome
 
   def note_for: (String? started) -> String?
 end

@@ -86,7 +86,7 @@ describe Lyre::Conversation do
   end
 
   def offer(definitions: {}, down: {}, left_out: [])
-    extension = Riffer::Rig.extension("mcp") { nil }
+    extension = -> (_episode) { Riffer::Rig.extension("mcp") { nil } }
     Lyre::Extensions::Mcp::Offer.new(extension:, definitions:, down:, left_out:)
   end
 
@@ -489,7 +489,7 @@ describe Lyre::Conversation do
       end
 
       reports = []
-      on_turn = lambda do |messages, reason, seconds|
+      on_turn = lambda do |messages, reason, seconds, _approvals|
         said = messages.grep_v(Riffer::Messages::System).map { |message| message.content.strip }
         reports << [said, reason, seconds]
       end
@@ -522,6 +522,45 @@ describe Lyre::Conversation do
       end
 
       assert_equal([[["Hello?"], :failed, 2.5]], reports)
+    end
+
+    it "reports which tools the owner allowed, refused and didn't answer for, in each turn" do
+      served = ConversationFolder.new({"approvals" => {"timeout" => 0.1}}, mcp_url: run_server("greet").url, ask: ["*"])
+      asking = {tool_calls: [greeting]}
+      ScriptedProvider.answer_with(*[asking, {content: "Done."}] * 3, {content: "Bye."})
+      reports = []
+      replies = ["yes", "no", nil]
+      served.open_agent do |agent|
+        conversation = Lyre::Conversation.new(
+          agent:,
+          episodes: served.episodes_for(agent),
+          learned: served.learned,
+          forgetting: served.forgetting,
+          news: served.news,
+          offers: served.offers,
+          clock: -> { served.now },
+          on_turn: -> (_messages, _reason, _seconds, approvals) { reports << approvals }
+        )
+        question = conversation.question
+        replies.each do |reply|
+          unanswerable = lambda do
+            delivered = question.delivered
+            question.refuse(delivered) if delivered && reply == "no"
+            question.allow(delivered, reply.to_s)
+            nil
+          end
+
+          turn(conversation, "Greet", unanswerable:)
+        end
+
+        turn(conversation, "Bye")
+      end
+
+      tools = ["server__greet"]
+
+      assert_equal([{allowed: tools}, {refused: tools}, {timed_out: tools}, {}], reports)
+    ensure
+      served&.remove
     end
 
     it "reports the messages, the stop reason and the seconds of each turn" do

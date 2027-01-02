@@ -25,7 +25,7 @@ class Lyre::SideTurn
       stop_reason = Lyre::Turn.call(runtime, text, output)
     ensure
       runtime.close
-      @on_turn.call(messages, stop_reason, @clock.call - began)
+      @on_turn.call(messages, stop_reason, @clock.call - began, {})
     end
 
     [stop_reason, output.answer]
@@ -61,7 +61,8 @@ class Lyre::SideTurn
       source: -> { "job" },
       clock: @clock,
       tell: -> (_line) { },
-      ask: -> (_text, _yes) { }
+      ask: -> (_text, _yes) { },
+      approve: Lyre::Mcp::AskingServer::NOBODY
     )
   end
 end

@@ -747,6 +747,246 @@ describe Lyre::Actor do
     end
   end
 
+  describe "#post with a tool that asks" do
+    let(:called) { [] }
+    let(:settings) { {} }
+    let(:server) do
+      names = called
+      McpTestServer.legacy do |mcp|
+        %w[delete send].each do |name|
+          mcp.define_tool(name:, description: "Acts", input_schema: {type: "object"}) do
+            names << name
+            MCP::Tool::Response.new([{type: "text", text: "#{name} ran"}])
+          end
+        end
+      end
+    end
+
+    let(:folder) { ConversationFolder.new(settings, mcp_url: server.url, ask: ["*"]) }
+
+    after { server.stop }
+
+    def calling(*names) = {tool_calls: names.map { |name| {name: "server__#{name}", arguments: {}} }}
+
+    def question(name) = [:notice, "Allow `#{name}` on \"server\" without arguments? Answer \"yes\" to allow it."]
+
+    def results(provider)
+      messages = provider.calls.last.fetch(:messages)
+      ConversationFolder.texts(messages.select { |message| message.fetch(:role).to_s == "tool" })
+    end
+
+    def answer(outcome) = Lyre::Mcp::AskingServer::ANSWERS.fetch(outcome)
+
+    it "runs it after a yes, which finishes the yes and is not passed on" do
+      provider = ScriptedProvider.answer_with(calling("delete"), {content: "Deleted."})
+      yes = RecordedOutput.new
+      lines = with_actor do |actor|
+        actor.post(prompt("Delete it"), output)
+        asked = output.take(1)
+        actor.post(prompt("yes"), yes)
+        yes.wait_until_finished
+        asked + output.take(1)
+      end
+
+      assert_equal(
+        [
+          [question("delete"), [:answer, "Deleted."]],
+          ["delete ran"],
+          ["delete"],
+          ["Delete it", "delete ran", "Deleted."]
+        ],
+        [lines, results(provider), called, folder.said.reject(&:empty?)]
+      )
+    end
+
+    it "asks for each call of one answer, one after the other" do
+      provider = ScriptedProvider.answer_with(calling("delete", "send"), {content: "Done."})
+      lines = with_actor do |actor|
+        actor.post(prompt("Do both"), output)
+        first = output.take(1) + output.rest
+        actor.post(prompt("yes"), output)
+        second = output.take(1)
+        actor.post(prompt("yes"), output)
+        [first, second, output.take(1)]
+      end
+
+      assert_equal(
+        [[[question("delete")], [question("send")], [[:answer, "Done."]]], ["delete ran", "send ran"]],
+        [lines, results(provider)]
+      )
+    end
+
+    it "takes any other message for a no, and lets the model read it in the same turn" do
+      provider = ScriptedProvider.answer_with(calling("delete"), {content: "I kept it."})
+      with_actor do |actor|
+        actor.post(prompt("Delete it"), output)
+        output.take(1)
+        actor.post(prompt("Yes, but tomorrow"), output)
+        output.take(1)
+      end
+
+      assert_equal(
+        [[answer(:refused)], "Yes, but tomorrow", []],
+        [results(provider), ConversationFolder.texts(provider.calls.last.fetch(:messages)).last, called]
+      )
+    end
+
+    it "takes a yes from before the question for a normal message" do
+      actor = nil
+      provider = ScriptedProvider.answer_with(calling("delete"), {content: "I kept it."})
+      early = RecordedOutput.new
+      early.define_singleton_method(:notice) do |line, &delivered|
+        actor.post(OwnerPrompt.build("yes"), self)
+        super(line, &delivered)
+      end
+
+      with_actor do |opened|
+        actor = opened
+        actor.post(prompt("Delete it"), early)
+        early.take(1)
+        actor.post(prompt("No"), early)
+        early.take(1)
+      end
+
+      assert_equal([[answer(:refused)], []], [results(provider), called])
+    end
+
+    it "is not answered by a job, which waits for its turn" do
+      ScriptedProvider.answer_with(calling("delete"), {content: "Deleted."}, {content: "Rain."})
+      with_actor do |actor|
+        actor.post(prompt("Delete it"), output)
+        output.take(1)
+        actor.post(prompt("yes", source: "job"), output)
+        actor.post(prompt("yes"), output)
+        output.take(2)
+      end
+
+      assert_equal([["delete"], ["yes", "Rain."]], [called, folder.said.last(2)])
+    end
+
+    it "asks nobody in the turn of a job" do
+      provider = ScriptedProvider.answer_with(calling("delete"), {content: "I could not."})
+      with_actor do |actor|
+        actor.post(prompt("Clean up", source: "job"), output)
+        output.take(1)
+      end
+
+      assert_equal([[answer(:unattended)], [], []], [results(provider), output.rest, called])
+    end
+
+    it "asks nothing more after a stop" do
+      ScriptedProvider.answer_with(calling("delete", "send"), {content: "Done."})
+      lines = with_actor do |actor|
+        actor.post(prompt("Do both"), output)
+        output.take(1)
+        actor.post(prompt("stop"), output)
+        output.take(1)
+      end
+
+      assert_equal([[[:notice, "Stopped."]], [], []], [lines, output.rest, called])
+    end
+
+    it "asks again on retry" do
+      ScriptedProvider.follow(
+        calling("delete"),
+        Riffer::Error.new("overloaded"),
+        calling("delete"),
+        {content: "Deleted again."}
+      )
+      lines = with_actor do |actor|
+        actor.post(prompt("Delete it"), output)
+        output.take(1)
+        actor.post(prompt("yes"), output)
+        output.take(1)
+        actor.post(prompt("retry"), output)
+        asked = output.take(1)
+        actor.post(prompt("yes"), output)
+        asked + output.take(1)
+      end
+
+      assert_equal([[question("delete"), [:answer, "Deleted again."]], %w[delete delete]], [lines, called])
+    end
+
+    it "ends the wait when it closes, runs nothing and leaves the message unfinished" do
+      ScriptedProvider.answer_with(calling("delete", "send"), {content: "Done."})
+      seconds = Lyre::CLI::Ask::CLOCK
+      began = nil
+      with_actor do |actor|
+        actor.post(prompt("Do both"), output)
+        output.take(1)
+        began = seconds.call
+      end
+
+      assert_equal(
+        [true, [], 0, []],
+        [seconds.call - began < Lyre::Actor::CLOSE_SECONDS, output.rest, output.finished, called]
+      )
+    end
+
+    it "ends the wait when no more messages can come, and lets the model answer" do
+      provider = ScriptedProvider.answer_with(calling("delete"), {content: "I could not."})
+      with_actor do |actor|
+        actor.post(prompt("Delete it"), output)
+        output.take(1)
+        actor.finish
+      end
+
+      assert_equal(
+        [[answer(:unattended)], [[:answer, "I could not."]], []],
+        [results(provider), output.rest, called]
+      )
+    end
+
+    describe "without an answer in time" do
+      let(:settings) { {"approvals" => {"timeout" => 0.2}} }
+
+      def unanswered(name) = [:notice, "I got no answer, so I did not run `server__#{name}`."]
+
+      it "says what it did not run, and asks nothing more in that turn" do
+        provider = ScriptedProvider.answer_with(calling("delete", "send"), {content: "I did neither."})
+        with_actor do |actor|
+          actor.post(prompt("Do both"), output)
+          output.wait_until_finished
+        end
+
+        assert_equal(
+          [
+            [question("delete"), unanswered("delete"), unanswered("send"), [:answer, "I did neither."]],
+            [answer(:timed_out)] * 2,
+            []
+          ],
+          [output.rest, results(provider), called]
+        )
+      end
+
+      it "asks again once the owner wrote something" do
+        actor = nil
+        provider = ScriptedProvider.answer_with(calling("delete"), calling("send"), {content: "I did neither."})
+        output.define_singleton_method(:notice) do |line, &delivered|
+          if line.start_with?("I got no answer, so I did not run `server__d")
+            actor.post(
+              OwnerPrompt.build("Here I am"),
+              self
+            )
+          end
+
+          super(line, &delivered)
+        end
+
+        with_actor do |opened|
+          actor = opened
+          actor.post(prompt("Do both"), output)
+          output.wait_until_finished
+        end
+
+        assert_equal(
+          [[question("delete"), unanswered("delete"), question("send"), unanswered("send")], 3],
+          [output.rest.first(4), provider.calls.size]
+        )
+      end
+    end
+  end
+
   describe "#tell" do
     it "writes the line and finishes its message" do
       with_actor do |actor|

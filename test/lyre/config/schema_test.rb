@@ -222,6 +222,13 @@ describe Lyre::Config::Schema do
       )
     end
 
+    it "reports an approvals.timeout that is not a positive number" do
+      assert_equal(
+        ["#{path}: \"approvals.timeout\" must be a positive number"],
+        check({"model" => "mock/model", "approvals" => {"timeout" => 0}}, sources_for("model", "approvals.timeout"))
+      )
+    end
+
     it "reports a provider without a url" do
       assert_equal(["missing key \"providers.local.url\""], check_provider({"key" => ["LOCAL_KEY"]}, "key"))
     end
@@ -537,6 +544,7 @@ describe Lyre::Config::Schema do
         "timezone" => "America/New_York",
         "max_steps" => 20,
         "episodes" => {"idle_hours" => 0.5, "carry_messages" => 0, "max_tokens" => 9000},
+        "approvals" => {"timeout" => 600},
         "learning" => {"memory" => "off", "skills" => "auto"},
         "memory" => {"max_chars" => 2000},
         "schedule" => {"chat_jobs" => false, "offers" => false},
@@ -568,6 +576,7 @@ describe Lyre::Config::Schema do
         "episodes.idle_hours",
         "episodes.carry_messages",
         "episodes.max_tokens",
+        "approvals.timeout",
         "learning.memory",
         "learning.skills",
         "memory.max_chars",
