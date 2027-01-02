@@ -36,7 +36,8 @@ class Lyre::State
         lines.map { |line| line.fetch(:type) == "review" ? {**line, lines: no_lines} : line }
       }
     },
-    only_new_entries
+    only_new_entries,
+    {"runtime/journals/*.jsonl" => -> (lines) { Lyre::State::NoAttachments.add(lines) }}
   ].freeze
 
   def self.version = Upgrade::FIRST + MIGRATIONS.size
@@ -128,13 +129,14 @@ class Lyre::State
     @eraser = eraser
     @runtime = Lyre::State::Folder.create(File.join(path, "runtime"))
     @sessions = Lyre::State::Sessions.new(runtime_folder("sessions"), writes)
+    @media = Lyre::State::Media.new(runtime_folder("media"), writes)
     freeze
   end
 
   def channel_folder(name) = runtime_folder(name)
 
   def conversations(settings:, fingerprint:, clock:)
-    Lyre::State::Conversations.new(@sessions, settings:, fingerprint:, clock:)
+    Lyre::State::Conversations.new(@sessions, media: @media, settings:, fingerprint:, clock:)
   end
 
   def last_runs = Lyre::State::LastRuns.new(File.join(@path, Lyre::State::LastRuns::FILE), @writes)
@@ -146,6 +148,8 @@ class Lyre::State
   def journal(channel)
     Lyre::State::Journal.new(File.join(runtime_folder("journals"), "#{channel}.jsonl"), @writes)
   end
+
+  def sign_ins = Lyre::State::SignIns.new(runtime_folder("mcp-tokens"), @writes)
 
   def learned(clock:) = Lyre::State::Learned.new(File.join(@path, "learned"), @writes, clock:)
 

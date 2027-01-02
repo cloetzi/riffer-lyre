@@ -27,7 +27,15 @@ describe Lyre::Reminders::Offers do
     let(:known) { "the owner has a reminder or an offer for that already" }
     let(:yesterday) { now - 86_400 }
 
-    def problem(*added) = in_utc { offers.problem(interview, added, episode: "a") }
+    def problem(*added, reminder: interview) = in_utc { offers.problem(reminder, added, episode: "a") }
+
+    it "is there for a time at night, which a model means for the afternoon" do
+      problems = ["05:59", "06:00"].map { |clock|
+        problem(reminder: interview.with(at: Time.new("2027-01-07 #{clock}:00Z")))
+      }
+
+      assert_equal([true, nil], [problems.first&.start_with?("05:59 is at night."), problems.last])
+    end
 
     it "is there for the time of a reminder" do
       reminders.add(Reminders.build(at:, text: "Buy flowers"), episode: "a")
@@ -52,6 +60,10 @@ describe Lyre::Reminders::Offers do
 
     it "is not there for the same thing in another episode on another day" do
       assert_nil(problem(offer(interview, episode: "b", offered_at: yesterday)))
+    end
+
+    it "is not there for a habit" do
+      assert_nil(problem(reminder: Reminders.build(cron: "0 19 * * *", text: "Did you run?", about: "I want to run")))
     end
 
     it "is not there next to other reminders" do

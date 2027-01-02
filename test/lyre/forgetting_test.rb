@@ -22,18 +22,6 @@ describe Lyre::Forgetting do
 
   def left = forgetful.files_with(words)
 
-  def answer(text, again: false, **) = forgetting.answer(OwnerPrompt.build(text, **), again:)
-
-  describe "#drop" do
-    it "drops the question" do
-      write("02")
-      forgetting.propose([words])
-      forgetting.drop
-
-      assert_equal([false, nil, 1], [forgetting.asked?, answer("yes"), left.size])
-    end
-  end
-
   describe "#propose" do
     def refusal(*quotes) = forgetting.propose(quotes).reason
 
@@ -92,57 +80,13 @@ describe Lyre::Forgetting do
     end
   end
 
-  describe "#answer" do
-    before { write("02") }
+  describe "#delete" do
+    it "deletes what was proposed, and says what it can't reach" do
+      write("02")
+      proposal = forgetting.propose([words])
+      before = left.size
 
-    it "does nothing when nothing was asked" do
-      assert_equal([nil, 1], [answer("Yes"), left.size])
-    end
-
-    it "takes no message as the answer that was written before the question and is sent again" do
-      forgetting.propose([words])
-
-      assert_equal([nil, nil, 1], [answer("yes", again: true), answer("yes"), left.size])
-    end
-
-    it "drops the question when a job runs, because the next yes can be about what the job says" do
-      forgetting.propose([words])
-
-      assert_equal([nil, nil, 1], [answer("yes", source: "job"), answer("yes"), left.size])
-    end
-
-    ["no", "yes, but not all", "What is the weather?"].each do |text|
-      it "drops the question after #{text.inspect}" do
-        forgetting.propose([words])
-
-        assert_equal([nil, nil, 1], [answer(text), answer("yes"), left.size])
-      end
-    end
-
-    it "deletes after a yes, and says what it can't reach" do
-      forgetting.propose([words])
-
-      assert_equal(["Deleted 1 message. #{out_of_reach}", []], [answer(" *Yes!* "), left])
-    end
-
-    it "reads the owner's own words when the text for the model holds more" do
-      forgetting.propose([words])
-
-      assert_equal("Deleted 1 message. #{out_of_reach}", answer("[context] yes", said: "yes"))
-    end
-
-    it "deletes when the yes is sent again because the deletion failed" do
-      forgetting.propose([words])
-      blocker = FileUtils.mkdir(File.join(forgetful.folder.dir, "runtime/sessions/a.jsonl.new")).first
-      failed = begin
-        answer("yes")
-      rescue Errno::EISDIR
-        :failed
-      end
-
-      FileUtils.rmdir(blocker)
-
-      assert_equal([:failed, "Deleted 1 message. #{out_of_reach}", []], [failed, answer("yes", again: true), left])
+      assert_equal([1, "Deleted 1 message. #{out_of_reach}", []], [before, forgetting.delete(proposal), left])
     end
   end
 end

@@ -88,7 +88,8 @@ sees a failed send.
 
 A channel implements `Lyre::Channel::_Channel`: `start` receives messages and
 position updates from one thread, `send_text` sends (called from many room
-threads at once), `stop`/`close` end it. The Matrix channel talks to the Rust
+threads at once), `fetch_attachment` gets a photo or recording whose reference
+came with a message, `stop`/`close` end it. The Matrix channel talks to the Rust
 sidecar in `sidecar/` over JSON lines (`sidecar/src/protocol.rs`); everything
 that decides whom to trust (message checks, room safety, login emoji) lives in
 the Rust program.
@@ -111,6 +112,12 @@ go through `Lyre::State::Learned`, the only writer of `learned/`: every edit
 names the text it replaces (a stale edit is refused, not an error), and
 unfinished changes are completed after a crash. `Lyre::Offers` asks the owner
 before something is kept; a "yes" as the next message accepts.
+
+### Questions (`Lyre::OpenQuestion`)
+
+Each conversation has at most one open question, from an offer or from the
+`forget` tool. Only a message of the owner that arrives after the question was
+delivered can answer it, so a "yes" can only mean the question they have seen.
 
 ### Forgetting (`Lyre::Forgetting`, `Lyre::State::Eraser`)
 

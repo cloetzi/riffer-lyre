@@ -12,6 +12,11 @@ module Lyre::Review::Text
   SHORTEST_PART = 500
   TIME_FORMAT = "%Y-%m-%d %H:%M"
   SPEAKERS = {"owner" => "Owner", "model" => "Lyre", "job" => "Scheduled job"}.freeze
+  OWN_TOOLS = [
+    Lyre::Forgetting::Tool::NAME,
+    Lyre::Reminders::Tool::NAME,
+    Lyre::Extensions::Recall::TOOL_NAME
+  ].freeze
   STOPPED = %i[cancelled interrupted].freeze
   REFUSED = %i[validation_error unknown_tool tool_not_loaded].freeze
 
@@ -27,6 +32,10 @@ module Lyre::Review::Text
       .select { |message| message.fetch(:source) == "tool" }
       .to_h { |message| [message.fetch(:tool_call_id), message] }
     messages.flat_map { |message| lines(message, results) }.join("\n")
+  end
+
+  def tools_used?(messages)
+    messages.any? { |message| calls_in(message).any? { |call| !OWN_TOOLS.include?(call.name) } }
   end
 
   def halves(text)
@@ -46,15 +55,16 @@ module Lyre::Review::Text
 
     at = Time.new(message.fetch(:at)).localtime.strftime(TIME_FORMAT)
     said = Riffer::Messages::Base.from_hash(message.except(:at))
-    used = calls_of(said).map { |call| "[#{at}] #{call_line(call, results[call.call_id])}" }
-    text = (message[:said] || said.content).strip
+    used = calls_in(message).map { |call| "[#{at}] #{call_line(call, results[call.call_id])}" }
+    text = Lyre::Placeholder.add_saved(message[:said] || said.content, message).strip
     [("[#{at}] #{SPEAKERS.fetch(source)}: #{text}" unless text.empty?), *used].compact
   end
 
-  def calls_of(message)
-    return [] unless message.is_a?(Riffer::Messages::Assistant)
+  def calls_in(message)
+    said = Riffer::Messages::Base.from_hash(message.except(:at))
+    return [] unless said.is_a?(Riffer::Messages::Assistant)
 
-    message.tool_calls.reject { |call| call.name == Lyre::Memory::Tool::NAME }
+    said.tool_calls.reject { |call| call.name == Lyre::Memory::Tool::NAME }
   end
 
   def call_line(call, result)

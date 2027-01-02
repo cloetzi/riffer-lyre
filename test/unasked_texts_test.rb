@@ -34,7 +34,13 @@ describe "texts that nobody asked for" do
           clock:,
           log:
         ) { |room, broken|
-          Lyre::Actor.new(folder.conversation(agent, id: room), background: folder.background, log:, broken:)
+          Lyre::Actor.new(
+            folder.conversation(agent, id: room),
+            attachments: folder.attachments(room),
+            background: folder.background,
+            log:,
+            broken:
+          )
         }
       router.start(broken: -> (_problem) { })
       yield(router)

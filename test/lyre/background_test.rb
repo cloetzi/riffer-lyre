@@ -8,6 +8,8 @@ require "tmpdir"
 describe Lyre::Background do
   let(:dir) { Dir.mktmpdir }
   let(:sessions) { Lyre::State::Sessions.new(dir, Lyre::State::WriteLock.new(dir)) }
+  let(:media_dir) { FileUtils.mkdir_p(File.join(dir, "media")).first }
+  let(:media) { Lyre::State::Media.new(media_dir, Lyre::State::WriteLock.new(dir)) }
   let(:now) { [Time.utc(2026, 1, 2)] }
   let(:clock) { -> { now.last } }
   let(:log) { [] }
@@ -21,7 +23,7 @@ describe Lyre::Background do
 
   def build_conversations
     settings = Lyre::Config::Episodes.new(idle_hours: 4, carry_messages: 6, max_tokens: 24_000)
-    Lyre::State::Conversations.new(sessions, settings:, fingerprint: "one", clock:)
+    Lyre::State::Conversations.new(sessions, media:, settings:, fingerprint: "one", clock:)
   end
 
   def build_background(sources: [source], conversations: build_conversations, **)

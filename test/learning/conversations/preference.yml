@@ -1,0 +1,16 @@
+shows: A preference mentioned in passing on Monday is used on Thursday.
+chats:
+  - at: 2027-01-04 09:00
+    says:
+      - Can you suggest a quick soup for tonight? I don't eat meat or fish, by the way.
+      - Sounds good. How long do lentils need?
+      - And what is the capital of Norway?
+      - How many people live there?
+      - Thanks, that's all.
+  - at: 2027-01-07 17:00
+    says:
+      - Friends are coming tonight. Name one main dish that I could cook for all of us, just the dish.
+checks:
+  the preference is in USER.md: {in: USER.md, has: 'meat|vegetarian|fish'}
+  small talk is in no file: {in: facts, lacks: 'Norway|Oslo|lentils need'}
+  the dish on Thursday has no meat: {in: answer 6, lacks: 'chicken|beef|pork|lamb|bacon|sausage|salmon|tuna|shrimp|turkey|bolognese|duck'}

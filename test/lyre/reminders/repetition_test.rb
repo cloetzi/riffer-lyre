@@ -3,10 +3,12 @@
 require "test_helper"
 
 describe Lyre::Reminders::Repetition do
+  let(:now) { Time.new(2027, 1, 30, 10) }
+
   describe ".spoken" do
     ["friday 09:00", "every month", "every tomorrow 09:00", "0 9 * * *"].each do |text|
       it "makes no cron line of #{text.inspect}" do
-        assert_nil(Lyre::Reminders::Repetition.spoken(text))
+        assert_nil(Lyre::Reminders::Repetition.spoken(text, now))
       end
     end
 
@@ -15,12 +17,29 @@ describe Lyre::Reminders::Repetition do
 
       assert_equal(
         ["0 * * * *", "30 7 * * *", "0 8 * * 1-5", "0 19 * * 0", "0 9 * * 5"],
-        texts.map { |text| Lyre::Reminders::Repetition.spoken(text) }
+        texts.map { |text| Lyre::Reminders::Repetition.spoken(text, now) }
+      )
+    end
+
+    it "makes a cron line for every second day, from the next time on and past the end of a month" do
+      times = ["every other day 20:00", "every 2 days at 8"].map do |text|
+        cron = Lyre::Reminders::Repetition.spoken(text, now)
+        Array
+          .new(3)
+          .reduce([now]) { |found, _|
+            [*found, Lyre::Schedule.next_time(cron, nil, after: found.last)]
+          }
+          .drop(1)
+      end
+
+      assert_equal(
+        [["01-30 20:00", "02-01 20:00", "02-03 20:00"], ["01-31 08:00", "02-02 08:00", "02-04 08:00"]],
+        times.map { |found| found.map { |time| time.strftime("%m-%d %R") } }
       )
     end
 
     it "leaves an hour that does not exist to the check" do
-      cron = Lyre::Reminders::Repetition.spoken("every day 25:00").to_s
+      cron = Lyre::Reminders::Repetition.spoken("every day 25:00", now).to_s
 
       refute_nil(Lyre::Reminders::Repetition.problem(cron))
     end

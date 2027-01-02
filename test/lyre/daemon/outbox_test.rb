@@ -39,7 +39,8 @@ describe Lyre::Daemon::Outbox do
         text: "Hello?",
         id:,
         sent_at: Time.at(0),
-        reply_to: nil
+        reply_to: nil,
+        attachments: []
       )
     )
   end
@@ -77,6 +78,33 @@ describe Lyre::Daemon::Outbox do
         [[%w[!home Old], %w[!home New]], ["a text was not sent; trying again until it is"]],
         [channel.take(2), log]
       )
+    end
+
+    it "tells that a text has arrived only once the channel took it" do
+      refusals = [false, true, true]
+      arrived = []
+      seen = []
+      channel.define_singleton_method(:send_text) do |*, **|
+        seen << arrived.dup
+        raise Lyre::Channel::NotSent if refusals.pop
+
+        []
+      end
+
+      outbox.send_text("$1", "One", last: false) { arrived << true }
+      sleep(0.01) until refusals.empty?
+      outbox.close
+
+      assert_equal([[[], [], []], [true]], [seen.first(3), arrived])
+    end
+
+    it "never tells that a text has arrived whose room is gone" do
+      arrived = []
+      channel.define_singleton_method(:send_text) { |*, **| raise Lyre::Channel::RoomGone, "gone" }
+      outbox.send_text("$1", "One", last: false) { arrived << true }
+      outbox.close
+
+      assert_empty(arrived)
     end
 
     it "drops a text for a room that is gone, and logs that" do

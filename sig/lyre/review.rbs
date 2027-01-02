@@ -49,15 +49,15 @@ class Lyre::Review
 
   def erased?: (Array[Lyre::State::Learned::Edit] edits) -> bool
 
-  def review: (String text) -> Array[Lyre::State::Learned::Edit]?
+  def review: (Array[Hash[Symbol, untyped]] messages) -> Array[Lyre::State::Learned::Edit]?
 
   def save: (Array[Lyre::State::Learned::Edit] edits) -> Array[Lyre::State::Learned::Edit]
 
-  def ask: (String part, Draft draft) -> Symbol?
+  def ask: (String part, Draft draft, String learning) -> Symbol?
 
   def offered: (Draft draft) -> Lyre::Extensions::Episode
 
-  def extensions: (Draft draft) -> Array[Riffer::Rig::Extension]
+  def extensions: (Draft draft, Lyre::Extensions::Episode episode, String learning) -> Array[Riffer::Rig::Extension]
 
   def stop_reason_of: (Riffer::Rig::Runtime runtime, String part) -> Symbol?
 end

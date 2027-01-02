@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class Lyre::Actor
-  Message = Data.define(:prompt, :output)
+  Message = Data.define(:prompt, :output, :question)
   Notice = Data.define(:line, :output)
   Saying = Data.define(:text, :job, :output)
   Interrupted = Data.define(:prompts, :outputs)
@@ -17,6 +17,7 @@ class Lyre::Actor
 
   def initialize(
     conversation,
+    attachments:,
     background:,
     log:,
     broken:,
@@ -25,6 +26,7 @@ class Lyre::Actor
     cancel_seconds: CANCEL_SECONDS
   )
     @conversation = conversation
+    @attachments = attachments
     @background = background
     @log = log
     @idle_seconds = idle_seconds
@@ -43,10 +45,14 @@ class Lyre::Actor
 
   def post(prompt, output)
     prompt = prompt.with(text: prompt.text.scrub, said: prompt.said&.scrub)
-    return add(Message.new(prompt:, output:)) unless owner_says?(prompt, STOP)
+    unless owner_says?(prompt, STOP)
+      return add(Message.new(prompt:, output:, question: @conversation.question.delivered))
+    end
 
-    answer_offer(prompt)
-    output.done unless stop(output)
+    return if stop(output)
+
+    failure_of { @conversation.question.decline }
+    output.done
   end
 
   def tell(line, output) = add(Notice.new(line:, output:))
@@ -129,6 +135,7 @@ class Lyre::Actor
       when Saying
         say_now(entry)
       when Stopped
+        failure_of { @conversation.question.decline }
         finish_with(stopped_line(entry.lost), entry.output)
       else
         finish_with(entry.line, entry.output)
@@ -160,16 +167,13 @@ class Lyre::Actor
 
   def answer(message)
     output = message.output
-    kept = answer_offer(message.prompt)
-    return finish_with(kept, output) if kept
-
     outputs = [output]
     failed = @failed if owner_says?(message.prompt, RETRY)
     @failed = nil if failed
     prompts = failed || [message.prompt]
     joinable = prompts.all? { |prompt| prompt.source == "owner" }
     joining = lambda do
-      joined = take_joining(joinable)
+      joined = take_joining(joinable, output)
       prompts += joined.map(&:prompt)
       outputs += joined.map(&:output)
       joined.each { |entry| output.join(entry.prompt) }
@@ -178,28 +182,41 @@ class Lyre::Actor
 
     # @type var stop_reason: Symbol?
     stop_reason = nil
+    # @type var settled: String?
+    settled = nil
     error = failure_of {
       stopped = -> { @stopped }
       output.during_turn(prompts) do
-        @background.settle(@conversation.id, stopped:)
-        stop_reason = @conversation.turn(prompts, output, again: !failed.nil?, stopped:, joining:)
+        settled = answer_question(message, again: !failed.nil?)
+        if settled
+          write_last(settled, output)
+        else
+          prompts = prompts.map { |prompt| fetch_attachments(prompt, output) }
+          @background.settle(@conversation.id, stopped:)
+          stop_reason = @conversation.turn(prompts, output, again: !failed.nil?, stopped:, joining:)
+        end
+
+        stop_reason
       end
     }
     if error
       recover(error, prompts, output)
-    elsif !%i[completed cancelled].include?(stop_reason)
+    elsif settled.nil? && !%i[completed cancelled].include?(stop_reason)
       write_last("The answer is not complete: #{stop_reason}", output)
     end
 
     make_offer(output) if stop_reason == :completed && joinable
+    failure_of { @attachments.release }
     outputs.each { |finished| finish_output(finished) } unless @cut
   end
 
-  def answer_offer(prompt)
-    # @type var line: String?
-    line = nil
-    failure_of { line = @conversation.answer_offer(prompt.said || prompt.text) } if prompt.source == "owner"
-    line
+  def answer_question(message, again:)
+    prompt = message.prompt
+    question = @conversation.question
+    return question.answer(message.question, prompt.said || prompt.text, again:) if prompt.source == "owner"
+
+    question.drop
+    nil
   end
 
   def make_offer(output)
@@ -209,17 +226,58 @@ class Lyre::Actor
 
   def messages_in(entries) = entries.flat_map { |entry| entry.is_a?(Message) ? [entry] : [] }
 
-  def take_joining(joinable)
-    @mutex.synchronize do
-      joined = messages_in(
-        @waiting.take_while { |entry| joinable && entry.is_a?(Message) && joins?(entry.prompt) }
-      )
-      @waiting = @waiting.drop(joined.size)
-      joined
+  def take_joining(joinable, output)
+    return [] if @conversation.question.open?
+
+    waiting = @mutex.synchronize do
+      messages_in(@waiting.take_while { |entry| joinable && entry.is_a?(Message) && joins?(entry) })
+    end
+
+    fetched = fetch_until_failure(waiting)
+    taken = @mutex.synchronize do
+      still_there = @waiting.first(fetched.size) == waiting.first(fetched.size)
+      @waiting = @waiting.drop(fetched.size) if still_there
+      still_there
+    end
+
+    return [] unless taken
+
+    waiting.zip(fetched).filter_map do |message, attached|
+      next unless attached
+
+      tell_lines(attached.lines, output)
+      message.with(prompt: attached.prompt)
     end
   end
 
-  def joins?(prompt) = prompt.source == "owner" && !owner_says?(prompt, RETRY)
+  def fetch_until_failure(messages)
+    # @type var fetched: Array[Lyre::Attachments::Fetched]
+    fetched = []
+    failed = messages.find do |message|
+      failure_of { fetched << @attachments.fetch(message.prompt, stopped: -> { @stopped }) }
+    end
+
+    @later = failed if failed
+    fetched
+  end
+
+  def fetch_attachments(prompt, output)
+    fetched = @attachments.fetch(prompt, stopped: -> { @stopped })
+    tell_lines(fetched.lines, output)
+    fetched.prompt
+  end
+
+  def tell_lines(lines, output)
+    lines.each do |line|
+      failure_of { output.notice(line) }
+      failure_of { @conversation.note(line) }
+    end
+  end
+
+  def joins?(message)
+    prompt = message.prompt
+    prompt.source == "owner" && !owner_says?(prompt, RETRY) && !message.equal?(@later)
+  end
 
   def owner_says?(prompt, words)
     prompt.source == "owner" && (prompt.said || prompt.text).match?(words)
@@ -236,6 +294,7 @@ class Lyre::Actor
   def say_now(entry)
     text = entry.text
     output = entry.output
+    failure_of { @conversation.question.drop }
     failure_of { output.last_notice(text) }
     failure_of { @conversation.say(text, job: entry.job) }
     finish_output(output)

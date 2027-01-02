@@ -4,6 +4,8 @@ end
 
 module Lyre::Reminders::Draft
   FORMS: String
+  WEEK: String
+  NEXT: Regexp
 
   def build: (
     Lyre::Reminders::Reminder? old,
@@ -16,6 +18,12 @@ module Lyre::Reminders::Draft
   private
 
   def moment: (String time, Time now) -> [Time?, String?, String?]
+
+  def coming: (String time, Time now) -> Time?
+
+  def next_week: (String time, Time now) -> Time?
+
+  def two_days: (String time, Time now) -> String?
 
   def once: (String time, Time now) -> [Time?, String?, String?]
 end

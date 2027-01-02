@@ -3,7 +3,6 @@
 require "test_helper"
 require "support/chat_endpoint"
 require "support/conversation_folder"
-require "support/forgetful_folder"
 require "support/mcp_test_server"
 require "support/owner_prompt"
 require "support/recorded_output"
@@ -229,6 +228,28 @@ describe Lyre::Conversation do
       reason = folder.open { |conversation| turn(conversation, "What time is it?", stopped: -> { true }) }
 
       assert_equal([:cancelled, "What time is it?"], [reason, folder.said.first])
+    end
+
+    it "asks the model nothing more when the turn was stopped while messages joined, and goes on with the next" do
+      with_greeter do |served|
+        provider = ScriptedProvider.answer_with({tool_calls: [greeting]}, {content: "Noon."})
+        requests = 0
+        stop = false
+        joining = lambda do
+          requests += 1
+          stop = requests == 2
+          []
+        end
+
+        reasons = served.open do |conversation|
+          [turn(conversation, "Greet me.", stopped: -> { stop }, joining:), turn(conversation, "Well?")]
+        end
+
+        assert_equal(
+          [%i[cancelled completed], ["Greet me.", "Hello from greet", "Well?"], 2, []],
+          [reasons, contents(provider.calls.last).reject(&:empty?), provider.calls.size, notices]
+        )
+      end
     end
 
     it "does not repeat a message whose turn ran a tool, because the tool would run again" do
@@ -710,114 +731,6 @@ describe Lyre::Conversation do
     end
   end
 
-  describe "#turn that forgets" do
-    let(:forgetful) { ForgetfulFolder.new }
-    let(:forget) { {tool_calls: [{name: "forget", arguments: {words: ["Ann"]}}]} }
-
-    after { forgetful.remove }
-
-    def told(*answers, texts)
-      ScriptedProvider.answer_with(*answers)
-      forgetful.talk("room", *texts)
-    end
-
-    def review
-      ScriptedProvider.answer_with(
-        {
-          tool_calls: [
-            {
-              name: "remember",
-              arguments: {action: "add", file: "USER.md", text: "Sister: Ann", quote: "My sister is called Ann"}
-            }
-          ]
-        },
-        {tool_calls: [{name: "write_note", arguments: {text: "The owner said: my sister is called Ann."}}]},
-        {content: "Done."}
-      )
-      folder = forgetful.folder
-      conversations = forgetful.conversations
-      folder.open_agent do |agent|
-        episode = conversations.unreviewed.first
-        Lyre::Review
-          .new(
-            episode,
-            conversations:,
-            sessions: folder.sessions,
-            learned: folder.learned,
-            agent:,
-            clock: -> { folder.now }
-          )
-          .run
-      end
-    end
-
-    it "deletes nothing when the owner says no, and lets the model answer" do
-      told(forget, {content: "Asked."}, {content: "Fine."}, ["My sister is called Ann", "no"]) => [*, last]
-
-      assert_equal([[:answer, "Fine."], false], [last, forgetful.files_with("sister is called Ann").empty?])
-    end
-
-    it "leaves the words in no file, also when they were noted and carried over" do
-      told({content: "Nice."}, {content: "Bye."}, ["My sister is called Ann", "Good night"])
-      forgetful.conversations.episodes("room").close("quiet")
-      review
-      before = ["is called Ann", "Sister: Ann"].map { |text| forgetful.files_with(text).any? }
-      said = told(forget, {content: "Asked."}, ["Forget my sister's name", "yes"])
-
-      assert_equal(
-        [[true, true], [[], []], true],
-        [
-          before,
-          ["is called Ann", "Sister: Ann"].map { |text| forgetful.files_with(text) },
-          said.last.last.start_with?("Deleted 1 message, 1 noted fact and 1 note.")
-        ]
-      )
-    end
-
-    it "goes on in a new episode without the words" do
-      provider = ScriptedProvider.answer_with(forget, {content: "Asked."}, {content: "No idea."})
-      forgetful.talk("room", "My sister is called Ann", "yes", "What is she called?")
-
-      refute_includes(contents(provider.calls.last).join, "Ann")
-    end
-
-    ["Stop", "What the job said"].each do |last|
-      it "deletes nothing when #{last.inspect} came between the question and the yes" do
-        ScriptedProvider.answer_with(forget, {content: "Asked."}, {content: "Yes what?"})
-        forgetful.talk("room", "My sister is called Ann") do |conversation|
-          last == "Stop" ? conversation.answer_offer(last) : conversation.say(last, job: "brief")
-          conversation.turn([OwnerPrompt.build("yes", ref: nil)], output, stopped: -> { false })
-        end
-
-        refute_empty(forgetful.files_with("sister is called Ann"))
-      end
-    end
-
-    it "lets no message join and makes no offer while the question is open" do
-      asked = []
-      forgetful.learn("offers/plan/SKILL.md", Lyre::SkillText.render("plan", "Plans", "Steps"))
-      ScriptedProvider.answer_with(forget, {content: "Asked."})
-      forgetful.talk("room") do |conversation|
-        joining = lambda do
-          asked << :joining
-          []
-        end
-
-        conversation.turn(
-          [OwnerPrompt.build("Forget Ann", ref: nil)],
-          output,
-          stopped: -> { false },
-          joining:
-        )
-        folder = forgetful.folder
-        folder.offers.add(folder.sessions.latest_episode("room").id, "skill", "plan")
-        conversation.make_offer(output)
-      end
-
-      assert_equal([[:joining], 2], [asked, output.rest.size])
-    end
-  end
-
   describe "#turn with MCP servers" do
     it "calls the tool of a server that was down when the conversation began" do
       server = run_server("greet")
@@ -911,6 +824,16 @@ describe Lyre::Conversation do
           [:answer, "Hello."]
         ],
         lines
+      )
+    end
+
+    it "tells again that a server is down when it was back in between" do
+      down = offer(down: {"notes" => "It is down."})
+      notices = turns_with(down, offer, down) - [[:answer, "Hello."]]
+
+      assert_equal(
+        ["It is down.", "MCP server \"notes\" is connected now, so its tools are back.", "It is down."],
+        notices.map(&:last)
       )
     end
   end

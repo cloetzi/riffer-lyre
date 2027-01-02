@@ -109,7 +109,7 @@ Each entry under `mcp.servers` is a server whose tools the agent may use. The ag
 "auth": { "key": ["NOTES_KEY"] }
 ```
 
-A variable can also come from a file, as Compose and Kubernetes provide secrets: set `NOTES_KEY_FILE` to the path of a file that holds the value of `NOTES_KEY`. This works for every variable that `auth`, a provider's `key`, a channel's `store_key` or `backup.key` names, and for the keys of the providers that Lyre knows, such as `ANTHROPIC_API_KEY_FILE`. A line break at the end of the file is removed. Lyre refuses to start when both variables are set, or when the file is missing or empty.
+A variable can also come from a file, as Compose and Kubernetes provide secrets: set `NOTES_KEY_FILE` to the path of a file that holds the value of `NOTES_KEY`. This works for every variable that `auth`, `client_secret`, a provider's `key`, a channel's `store_key` or `backup.key` names, and for the keys of the providers that Lyre knows, such as `ANTHROPIC_API_KEY_FILE`. A line break at the end of the file is removed. Lyre refuses to start when both variables are set, or when the file is missing or empty.
 
 A secret in a URL is percent-encoded. A placeholder anywhere else in a URL is refused, so the environment can't decide where data goes. When a server fails, Lyre puts `[secret]` in place of these values in the message it prints and gives the model. The servers in the example don't exist, so replace their URLs with your own.
 
@@ -122,6 +122,18 @@ A server's `max_result` is the most characters of one tool result that the model
   "max_result": 40000
 }
 ```
+
+A server that needs a sign-in has an `oauth` entry instead of a key. `{}` is enough when the server lets programs register themselves. Otherwise give the `client_id` that you registered, and name the variables that may hold its secret, if it has one:
+
+```json
+"calendar": {
+  "url": "https://calendar.example/mcp",
+  "oauth": { "client_id": "lyre", "client_secret": ["CALENDAR_CLIENT_SECRET"], "scopes": ["events.read"] },
+  "tools": { "allow": ["list_*"] }
+}
+```
+
+It needs an `https://` address, except on the same machine, and can't have an `Authorization` header as well. Lyre keeps the tokens in the state folder, in `runtime/mcp-tokens/`, and renews them by itself. While there is no valid one, it goes on without the tools of that server and says so once in the chat: `MCP server "calendar" needs a sign-in: run "lyre mcp login calendar"`. It uses a new sign-in within seconds, without a restart. When you change `url` or `client_id`, the old sign-in no longer counts. The command that signs in is [not there yet](https://github.com/cloetzi/riffer-lyre/issues/202). `lyre ask` has no state folder, so it can't use such a server.
 
 ### Use a local model or a gateway
 
@@ -147,7 +159,7 @@ The part of `model` before the first `/` is the name of the provider, which you 
 | `url`           | The address that `/chat/completions` is added to, usually ending in `/v1`                                                                |
 | `insecure_http` | Must be `true` for an `http://` address, because the conversation and the key are then sent unencrypted                                  |
 | `key`           | Optional. The environment variables that can hold the key; the first one that is set is used. Lyre refuses to start when none of them is |
-| `options`       | Optional. Fields that Lyre adds to every request to this endpoint, for what only this endpoint or model understands                      |
+| `options`       | Optional. Fields that Lyre adds to every chat request to this endpoint, for what only this endpoint or model understands                 |
 
 `reasoning` is sent as `reasoning_effort`, and `off` as `none`. Leave it out if the endpoint refuses it. An endpoint can also ignore it: llama.cpp lets Qwen3 think even with `off`. This entry in the provider turns its thinking off:
 
@@ -156,6 +168,24 @@ The part of `model` before the first `/` is the name of the provider, which you 
 ```
 
 An option replaces a field of the same name that Lyre sends, such as `reasoning_effort`. `model`, `messages`, `tools`, `stream` and `stream_options` are refused. Options are not secret: `lyre config` prints them.
+
+#### Which model to take
+
+`bin/learn` runs twelve chats with a real model and checks what Lyre learns from them. It was run with one model at an OpenAI-compatible endpoint and two small ones under llama.cpp:
+
+| Model | Size | Good at | Weak at |
+| --- | --- | --- | --- |
+| Mistral 5 Nano, at the endpoint's default reasoning | Not measured | All twelve chats, three times each | Tries page after page when the web tool finds nothing, and can put a step into a skill that the owner didn't ask for |
+| gpt-oss 20B, `reasoning_effort` `low` | 12 GB, for a graphics card with 16 GB | Noting and correcting facts, finding old chats, forgetting | Asking for a check-in at the right time, setting a reminder rather than offering it, skills |
+| Qwen3 4B Instruct 2507, Q4_K_M | 2.5 GB, the smallest one tried | Noting new facts, reminders, forgetting | Replacing a fact that changed, searching old chats, check-ins, skills |
+
+Take Mistral 5 Nano or a stronger model if you can: what Lyre learns stays in every later chat, so a mistake there costs more than one in an answer. Of the two small ones, take the larger if it fits. This entry in the provider sets the reasoning of gpt-oss:
+
+```json
+"options": { "chat_template_kwargs": { "reasoning_effort": "low" } }
+```
+
+To check another model, run `bin/learn PROFILE` from a checkout, with the folder of a profile that uses it. It takes the model from the profile and nothing else, and the chats of the last run are in `tmp/learn`.
 
 Conversations only go where the settings say. Lyre refuses to start when a variable such as `OPENAI_BASE_URL` or `OPENAI_CUSTOM_HEADERS` is set.
 
@@ -167,7 +197,19 @@ Conversations only go where the settings say. Lyre refuses to start when a varia
 "models": { "review": { "model": "local/qwen3:30b", "reasoning": "high" } }
 ```
 
-The only job is `review`, which [looks back at a chat](#what-lyre-remembers) after it went quiet. Lyre checks its model and key at the start.
+The jobs are `review`, which [looks back at a chat](#what-lyre-remembers) after it went quiet, and `speech`, which [turns speech into text](#turn-speech-into-text). Lyre checks their models and keys at the start.
+
+### Turn speech into text
+
+`models.speech` names the model that turns speech into text. Lyre doesn't answer voice messages yet, so nothing uses it so far.
+
+```json
+"models": { "speech": { "model": "local/whisper-1" } }
+```
+
+Its provider must be one under `providers`. Lyre sends the audio to `/audio/transcriptions` at that provider's `url`, with the provider's `key` and without its `options`. `timeout` is how many seconds Lyre waits for the text: 120 unless you set it. There is no `reasoning`, and without `models.speech` nothing is transcribed.
+
+The endpoint has to accept Ogg with Opus, which Matrix sends, and AAC in an M4A file, because Lyre doesn't convert audio: no media decoder runs beside your keys. whisper.cpp's server does this with `--convert`, which needs ffmpeg beside it, and `--inference-path /v1/audio/transcriptions`.
 
 ### Set the time zone
 
@@ -217,7 +259,7 @@ On the day the clocks go forward, a run in the hour that is left out doesn't tak
 
 ### Set reminders in the chat
 
-"Remind me on Friday at nine to call the garage", "ask me every Sunday evening how the week went" and "look every hour whether the parcel is there" need no file. Say so in `lyre chat` or in a chat app, and Lyre tells you in one line of its own what it will do and when, `Friday, 8 January, 09:00: Call the garage.`, so you see at once if it got the day wrong. "What reminders do I have?" and "drop the one on Friday" work too.
+"Remind me on Friday at nine to call the garage", "ask me every Sunday evening how the week went", "remind me every other day at eight to water the plants" and "look every hour whether the parcel is there" need no file. Say so in `lyre chat` or in a chat app, and Lyre tells you in one line of its own what it will do and when, `Friday, 8 January, 09:00: Call the garage.`, so you see at once if it got the day wrong. "What reminders do I have?" and "drop the one on Friday" work too.
 
 - **Only you can set one.** A change needs a quote, and Lyre checks that you said it in the same chat. A web page or a mail can't be quoted, and a job can't set reminders.
 - **A reminder with fixed words** is sent as it is, without the model, so it comes on time also when the model is down. One that has to look something up runs like a job: once in the chat, or again and again as a [quiet job](#plan-jobs).
@@ -231,7 +273,7 @@ Shall I check in with you then? Answer "yes" and I will.
 Thursday, 7 January, 19:00: How did the interview go?
 ```
 
-Only "yes" as your next message sets it, and anything else means no. At that time the agent reads what you had said and what it remembers, and asks you one short question, or stays silent if you already told it. An offer needs a quote of yours like a reminder. There is at most one a day in each room, and the same thing isn't offered twice in one stretch of the chat.
+Only "yes" as your next message after the question sets it, and anything else means no. At that time the agent reads what you had said and what it remembers, and asks you one short question, or stays silent if you already told it. An offer needs a quote of yours like a reminder. It is never for a time before six in the morning. There is at most one a day in each room, and the same thing isn't offered twice in one stretch of the chat.
 
 Reminders come from `lyre serve`, in the room you wrote in last, so there are none in a profile without `channels`. They are in the state folder, in `learned/jobs.yml`, which you can also edit by hand. [`lyre learned`](#see-what-lyre-learned) shows them with their next time.
 
@@ -243,7 +285,7 @@ turns them off: the agent can't set any, and those in the file don't run. The jo
 
 ### Search past conversations
 
-The model sees only the current stretch of a chat. When you refer to something older, as in "What was that book we talked about in June?", it searches your messages and its answers in every saved chat, by words and days. It doesn't find what tools returned. `max_results` is the most finds of one search, 8 unless set:
+The model sees only the current stretch of a chat. When you refer to something older, as in "What was that book we talked about in June?", it searches your messages and its answers in every saved chat, by words and days. When the days that the model gives have nothing, the search takes all days and says so. It doesn't find what tools returned. `max_results` is the most finds of one search, 8 unless set:
 
 ```json
 "recall": { "max_results": 8 }
@@ -267,18 +309,18 @@ In `lyre chat` and `lyre serve`, the model can keep a lasting fact for every lat
 
 Lyre also learns without being asked. When a chat has been quiet for `episodes.idle_hours`, or started afresh for another reason, the model reads it once more while nobody is waiting for an answer. It keeps lasting facts, with the same check of quotes, and a note of at most 1,500 characters on what the chat was about, what was decided and what is still open. It sees which tools ran, with what arguments, but not what they returned. Lyre never writes to you because of this: you see the `Noted: …` lines before the answer to your next message. A chat in which you wrote only one message is left out. When you write in the meantime, your message goes first, and Lyre starts over later. Only after a chat reached `episodes.max_tokens` does your next message there wait for the note, for up to a minute after the model began it and not while another room is busy. When the note takes longer, the model gets it with a later message. A review that fails is tried three more times and then given up, and the log has the kind of error.
 
-When you ask it to forget something, such as "forget my sister's name", Lyre looks for the words and asks you itself how much to delete: "Should I delete everything with "Matilda"? That is 3 messages, 2 noted facts and 1 note, from 2 January 2026 and 3 January 2026." Only a "yes" as your next message deletes, and any other message means no. When a reminder or a job says something in between, Lyre drops its question. The words are then gone for good from your saved chats, the noted facts, the notes, the learned skills, the reminders, what Lyre offered, and the list of changes. Each whole message, fact, note or reminder that has the words goes, not only the words. A deleted message leaves its place, its time and `[deleted]`. Lyre goes on in a new episode, and writes a deleted note again without the words. It can't reach backups that you made earlier, the messages in the chat app itself, or what the provider of a model keeps.
+When you ask it to forget something, such as "forget my sister's name", Lyre looks for the words and asks you itself how much to delete: "Should I delete everything with "Matilda"? That is 3 messages, 2 noted facts and 1 note, from 2 January 2026 and 3 January 2026." Only a "yes" as your next message after the question deletes, and any other message means no. A message that you sent before the question was there is no answer: Lyre answers it as usual and keeps the question open, unless that answer ends with a question of its own. Then ask again to have the words deleted. When a reminder or a job says something in between, Lyre drops its question. The words are then gone for good from your saved chats, the noted facts, the notes, the learned skills, the reminders, what Lyre offered, and the list of changes. Each whole message, fact, note or reminder that has the words goes, not only the words. A deleted message leaves its place, its time and `[deleted]`. Lyre goes on in a new episode, and writes a deleted note again without the words. It can't reach backups that you made earlier, the messages in the chat app itself, or what the provider of a model keeps.
 
 The facts are in the state folder, one paragraph each, in `learned/memory/USER.md` (about you) and `learned/memory/MEMORY.md` (the rest). You can edit both by hand. The notes are in `learned/episodes`. A new episode starts with the last note of its room, up to seven days old, so the model knows what was open. Disable the `note` extension to start without it. All rooms share them, and the model gets them at the start of an episode. [`lyre learned`](#see-what-lyre-learned) shows them and every change, and takes a change back.
 
-When Lyre worked out how to do something that is likely to come again, such as your weekly plan, the same reading can propose it as a skill: a name, a description and the steps, with the tools to call and what didn't work. Lyre offers it once, after the answer to your next message:
+When Lyre did something with your tools that your own words say comes again, such as "I do this every Saturday", the same reading can propose it as a skill: a name, a description and the steps, with the tools to call and what didn't work. Lyre offers it once, after the answer to your next message:
 
 ```text
 I worked out how to do "weekly-plan": Plans the week from the calendar.
 Keep it for next time? Answer "yes" to keep it.
 ```
 
-Only "yes" as your next message keeps it, within seven days. Anything else means no. Lyre waits with the offer while its own answer ends with a question, so that a "yes" can't mean two things. `lyre learned` shows the steps before you decide. A kept skill is in `learned/skills`, and the model has it from the next episode on. It holds only a name, a description and text: every other field and file is ignored, and a tool that it names still needs its rule in the profile. A skill in the profile with the same name wins. Lyre can propose a new version of a skill that it learned, never of one in the profile.
+Only "yes" as your next message after the question keeps it, within seven days. Anything else means no. When a reminder or a job says something in between, Lyre drops its question and asks again later, and it does the same with a check-in. Lyre waits with the offer while its own answer ends with a question, so that a "yes" can't mean two things. `lyre learned` shows the steps before you decide. A kept skill is in `learned/skills`, and the model has it from the next episode on. It holds only a name, a description and text: every other field and file is ignored, and a tool that it names still needs its rule in the profile. A skill in the profile with the same name wins. Lyre can propose a new version of a skill that it learned, never of one in the profile.
 
 ```json
 "learning": { "memory": "auto", "skills": "ask" },
@@ -322,7 +364,7 @@ The command needs no network and no secrets, so it can run in CI on every pull r
 
 | Exit status | Meaning                                                                                                                                                                                                                                   |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0           | The profile is valid. A note on the standard output names each environment variable that a header, a URL, a provider's `key`, a channel's `store_key` or `backup.key` uses but that is unset, and each `auth` entry that would let an MCP server get the key of a model provider, such as `ANTHROPIC_API_KEY`, and each channel on which nobody is allowed to write |
+| 0           | The profile is valid. A note on the standard output names each environment variable that a header, a URL, a `client_secret`, a provider's `key`, a channel's `store_key` or `backup.key` uses but that is unset, and each `auth` entry that would let an MCP server get the key of a model provider, such as `ANTHROPIC_API_KEY`, and each channel on which nobody is allowed to write |
 | 1           | The profile has problems, one per line on the error output                                                                                                                                                                                |
 | 2           | The command was used wrongly, or the folder does not exist                                                                                                                                                                                |
 
@@ -348,7 +390,7 @@ reasoning                                   "medium"                            
 fingerprint                                 a6ec440108a1d52f39fd111fdec12796b5cd656f93ecf87f54deb040c89ce2d4
 ```
 
-Header values and URLs print as written in the file. `lyre check` refuses a value written into a header or URL parameter whose name suggests a secret, such as `Authorization` or `password`, but it can't tell a secret in the path of a URL from a normal path, so never write one there: use a placeholder. For each `auth` entry, each provider's `key`, each channel's `store_key` and `backup.key` the line names the variable Lyre would use, or says that no variable is set, but never prints a variable's value. A profile with problems gets the same messages and exit status as with `lyre check`, and unset variables don't stop the command.
+Header values and URLs print as written in the file. `lyre check` refuses a value written into a header or URL parameter whose name suggests a secret, such as `Authorization` or `password`, but it can't tell a secret in the path of a URL from a normal path, so never write one there: use a placeholder. For each `auth` entry, each `client_secret`, each provider's `key`, each channel's `store_key` and `backup.key` the line names the variable Lyre would use, or says that no variable is set, but never prints a variable's value. A profile with problems gets the same messages and exit status as with `lyre check`, and unset variables don't stop the command.
 
 ## Ask a question
 
@@ -389,6 +431,8 @@ Each line you type is a message. The answers go to the standard output as they a
 | Send `retry` after a failure  | The failed message is sent again                                                     |
 | Press Ctrl-C again            | Lyre leaves, also when the model has not reacted to the first one yet                |
 | End the input, such as Ctrl-D | Lyre answers the messages it has and leaves, so `echo "Hello" \| lyre chat` works too |
+
+`LYRE_RICH=1 lyre chat …` uses riffer-rig's terminal: answers with formatted Markdown, and a line editor in which the arrow keys bring back earlier messages. Each text then appears when it is complete, and everything else is shown between the messages instead of on the error output. This is an experiment, and it needs a terminal for the input and both outputs. Otherwise `lyre chat` stays as it is. Set `NO_COLOR` to have no colours.
 
 The conversation is saved in the state folder, and `lyre chat` continues it the next time. Lyre creates the folder. It must be outside the profile, only your user may be able to open it, and only one `lyre serve`, `lyre chat` or `lyre login` can use it at a time. To start afresh, name another folder.
 
@@ -528,7 +572,7 @@ This works while `lyre serve` or `lyre chat` runs. Lyre goes on answering; only 
 - the state folder: every saved chat, the messages that are not answered yet, and what Lyre has learned with its log;
 - the profile and the `_shared` folder next to it. If your profile is in Git, that repository stays the source: these copies show what Lyre ran with.
 
-It holds no secrets, because a profile only names them, and nothing of the Matrix sign-in: after a restore, run `lyre login` again. The copies that Lyre keeps before it changes a saved format are left out too.
+It holds the tokens of your MCP servers, but no other secrets, because a profile only names them, and nothing of the Matrix sign-in: after a restore, run `lyre login` again. The copies that Lyre keeps before it changes a saved format are left out too.
 
 The file is always encrypted, with a key that you choose. Name its variable in the settings, and give it a long random value, such as the output of `openssl rand -hex 32`:
 
@@ -536,7 +580,7 @@ The file is always encrypted, with a key that you choose. Name its variable in t
 "backup": { "key": ["LYRE_BACKUP_KEY"] }
 ```
 
-Keep that key somewhere other than the backups and this machine. Without it nobody can open them, and with it anybody can read your chats. Lyre refuses a file that was changed, cut off or put together from others. When the command fails, delete the file it has begun.
+Keep that key somewhere other than the backups and this machine. Without it nobody can open them, and with it anybody can read your chats and use your MCP sign-ins. Lyre refuses a file that was changed, cut off or put together from others. When the command fails, delete the file it has begun.
 
 In the container, run it beside the daemon, with the variable or its `_FILE` set up like your other keys. `-T` keeps the terminal from changing the file:
 
@@ -567,6 +611,7 @@ Then:
 
 1. Never start the old Lyre again. Both would answer the same messages.
 2. If the profile has a Matrix channel, run `lyre login`, because a backup holds nothing of the old sign-in.
+3. Sign in again to the MCP servers that Lyre asks for. A server may refuse a token that was renewed after the backup.
 
 Messages that were waiting for an answer at the time of the backup are not answered after a restore, because the old Lyre may have done that. Send again what still matters.
 

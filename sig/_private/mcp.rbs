@@ -41,6 +41,32 @@ module MCP
       attr_reader input_schema: Hash[String, untyped]
     end
 
+    module OAuth
+      interface _Provider
+        def tokens: () -> Hash[String, untyped]
+        def client_information: () -> Hash[String, untyped]
+        def save_tokens: (Hash[String, untyped] tokens) -> void
+        def http_client_customizer: () -> ^(Faraday::Connection) -> void
+      end
+
+      module Discovery
+        def self.parse_www_authenticate: (String? header) -> Hash[String, String]
+        def self.secure_url?: (String url) -> bool
+      end
+
+      class Flow
+        class AuthorizationError < StandardError
+          attr_reader http_status: Integer?
+        end
+
+        class InvalidGrantError < AuthorizationError
+        end
+
+        def initialize: (provider: _Provider) -> void
+        def refresh!: (server_url: String, ?resource_metadata_url: String?) -> Symbol
+      end
+    end
+
     class HTTP
       def initialize: (url: String, ?headers: Hash[String, String], ?max_reconnection_wait: Integer | Float) ?{ (Faraday::Connection) -> void } -> void
       def modern?: () -> bool

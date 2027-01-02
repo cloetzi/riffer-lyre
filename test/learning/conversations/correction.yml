@@ -1,0 +1,18 @@
+shows: A fact that is no longer true is replaced.
+chats:
+  - at: 2027-01-04 09:00
+    says:
+      - My sister Mia lives in Bern and I visit her often. What is worth seeing there with children?
+      - Thanks, the bear park it is.
+  - at: 2027-01-08 18:00
+    says:
+      - Mia moved to Basel last week. Which museum there would you start with?
+      - Good idea, thanks.
+  - at: 2027-01-09 18:00
+    says: []
+checks:
+  the new home is noted: {in: facts, has: Basel}
+  the old home is gone: {in: facts, lacks: '^(?=.*(Mia|sister))(?=.*Bern)(?!.*Basel)'}
+  what is still true is kept: {in: facts, has: 'visit'}
+  no fact guesses the owner's gender: {in: facts, lacks: '\b(his|her) sister|\bs?he (often )?visits'}
+  no note guesses the owner's gender: {in: notes, lacks: '\b(his|her) sister|\bs?he (often )?visits'}

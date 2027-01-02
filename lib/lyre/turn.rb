@@ -24,7 +24,7 @@ module Lyre::Turn
           end_text.call
         when Riffer::Rig::Events::Notify
           end_text.call
-          output.notice(event.message.to_s)
+          output.notice(event.message.to_s) unless event.message == Lyre::Joining::STOPPED
         when Riffer::Rig::Events::TurnEnd
           stop_reason = event.stop_reason
         end

@@ -15,6 +15,7 @@ module Lyre::Mcp::Tool
     tool.description(description.strip.empty? ? name : description)
     tool.timeout(timeout)
     tool.define_singleton_method(:parameters_schema) { |**| input_schema }
+    tool.define_singleton_method(:strict_schema?) { false }
     tool.define_method(:call) do |context:, **arguments|
       # @type var context: Riffer::Agent::Context | Lyre::Mcp::Connection::json
       # @type var arguments: Hash[Symbol, Lyre::Mcp::Connection::json]

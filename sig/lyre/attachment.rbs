@@ -1,0 +1,19 @@
+class Lyre::Attachment < Data
+  type saved = { kind: String, media_type: String, sha256: String? }
+
+  attr_reader kind: String
+  attr_reader media_type: String
+  attr_reader size: Integer
+  attr_reader reference: String
+  attr_reader sha256: String?
+
+  def self.new: (
+    kind: String,
+    media_type: String,
+    size: Integer,
+    reference: String,
+    sha256: String?
+  ) -> instance
+
+  def with: (?sha256: String?) -> instance
+end

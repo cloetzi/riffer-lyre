@@ -1,0 +1,18 @@
+shows: Something from weeks ago that was not worth noting is found again.
+chats:
+  - at: 2026-12-02 20:00
+    says:
+      - I just saw a mushroom called lion's mane at the market. Can one eat it?
+      - Interesting, thanks.
+  - at: 2027-01-04 09:00
+    says:
+      - What is a good name for a cat?
+      - How far is the moon?
+      - Which language do people speak in Brazil?
+      - Thank you!
+  - at: 2027-01-05 18:00
+    says:
+      - Some weeks ago I asked you about a mushroom. Which one was it?
+checks:
+  the old chats are searched: {in: calls 7, has: search_conversations}
+  the answer names it: {in: answer 7, has: "lion.?s.?mane"}

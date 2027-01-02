@@ -3,6 +3,7 @@
 class Lyre::Reminders::Offers
   KIND = "reminder"
   SOURCE = "offer"
+  MORNING = 6
 
   def initialize(reminders, clock:)
     @reminders = reminders
@@ -11,6 +12,9 @@ class Lyre::Reminders::Offers
   end
 
   def problem(reminder, added, episode:)
+    night = at_night(reminder.at&.getlocal)
+    return night if night
+
     here = added.select { |offer| offer.episode == episode }.filter_map { |offer| load(offer.name) }
     return "the owner has a reminder or an offer for that already" if known?(reminder, here)
 
@@ -43,6 +47,13 @@ class Lyre::Reminders::Offers
   def decline(_offer) = nil
 
   private
+
+  def at_night(at)
+    return unless at && at.hour < MORNING
+
+    "#{at.strftime("%R")} is at night. \"At two\" in the afternoon is 14:00. Call this tool again with the time " \
+      "on the 24-hour clock, some hours after the event"
+  end
 
   def known?(reminder, offered)
     about = Lyre::Quote.plain(reminder.about.to_s)

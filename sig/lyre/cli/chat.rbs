@@ -5,6 +5,10 @@ end
 module Lyre::CLI::Chat
   CONVERSATION: String
 
+  interface _Errors
+    def puts: (String | Array[String] lines) -> void
+  end
+
   def call: (
     Lyre::Profile profile,
     String state_dir,
@@ -16,35 +20,40 @@ module Lyre::CLI::Chat
     ?clock: ^() -> Time
   ) -> Integer
 
+  def talk: (
+    Lyre::Profile profile,
+    String state_dir,
+    dev: bool,
+    lines: _Each[String],
+    output: Lyre::Actor::_Output,
+    err: _Errors,
+    env: Hash[String, String],
+    clock: ^() -> Time
+  ) -> Integer
+
   private
+
+  def talk_richly: (
+    Lyre::Profile profile,
+    String state_dir,
+    dev: bool,
+    input: IO,
+    out: IO,
+    env: Hash[String, String],
+    clock: ^() -> Time
+  ) -> Integer
 
   def converse: (
     Lyre::Conversation conversation,
+    Lyre::Attachments attachments,
     Lyre::Background background,
-    IO input,
+    _Each[String] lines,
     Lyre::Actor::_Output output,
     clock: ^() -> Time,
     log: ^(String) -> void
-  ) -> void
-
-  def converse_rich: (
-    Lyre::Conversation conversation,
-    Lyre::Background background,
-    IO input,
-    IO out,
-    clock: ^() -> Time,
-    log: ^(String) -> void
-  ) -> void
-
-  def rich_input_loop: (
-    Lyre::Actor actor,
-    Riffer::Rig::Terminal::KeyPipeline pipeline,
-    Riffer::Rig::Terminal::Frame frame,
-    Lyre::Actor::_Output output,
-    ^() -> Time clock
   ) -> void
 
   def until_left: (Lyre::Actor actor, Lyre::Actor::_Output output) { () -> void } -> bool
 
-  def post_lines: (Lyre::Actor actor, IO input, Lyre::Actor::_Output output, ^() -> Time clock) -> void
+  def post_lines: (Lyre::Actor actor, _Each[String] lines, Lyre::Actor::_Output output, ^() -> Time clock) -> void
 end

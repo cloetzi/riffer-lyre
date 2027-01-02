@@ -3,6 +3,7 @@
 require "test_helper"
 require "support/chat_endpoint"
 require "support/fake_homeserver"
+require "support/fake_sign_in_server"
 require "support/mcp_test_server"
 require "support/profile_folder"
 require "support/running_lyre"
@@ -187,6 +188,58 @@ describe "lyre serve, end to end" do
     without_times = bodies.map { |body| JSON.generate(body).gsub(/\[\w{3} [\d-]{10} [\d:]{5}\] /, "") }
 
     assert_equal([2, without_times.first(2)], [without_times.size / 2, without_times.drop(2)])
+  end
+
+  describe "with an MCP server that needs a sign-in" do
+    let(:account) { FakeSignInServer.new }
+    let(:trips) { McpTestServer.modern(guard: account.method(:guard)) { |mcp| define_tool(mcp, "list", ["Hike"]) } }
+    let(:file) { File.join(lyre.state_dir, "runtime/mcp-tokens/trips.json") }
+
+    after { [account, trips].each(&:stop) }
+
+    def sign_in
+      client = {"client_id" => "lyre"}
+      entry = {"url" => trips.url, "client_id" => nil, "client" => client, "tokens" => account.tokens}
+      account.expire
+      File.write(file, JSON.generate(entry))
+      listed = -> { trips.requests.any? { |request| request.body&.fetch("method") == "tools/list" } }
+      Timeout.timeout(20) { sleep(0.05) until listed.call }
+    end
+
+    def talk_before_and_after_the_sign_in
+      model_answers(ChatEndpoint.text("Hello."), ChatEndpoint.tool_call("trips__list"), ChatEndpoint.text("A hike."))
+      server = {"url" => trips.url, "insecure_http" => true, "oauth" => {}, "tools" => {"allow" => ["*"]}}
+      write_settings("mcp" => {"servers" => {"trips" => server}})
+      texts = []
+      lyre.serve(profile.path) do
+        homeserver.say("Hello?", room:, sender: owner)
+        texts += homeserver.take(2)
+        sign_in
+        homeserver.say("When do I leave?", room:, sender: owner)
+        texts += homeserver.take(2)
+      end
+
+      texts.map(&:last)
+    end
+
+    it "uses it without a restart once somebody signed in" do
+      assert_equal(
+        [
+          "MCP server \"trips\" needs a sign-in: run \"lyre mcp login trips\"",
+          "Hello.",
+          "MCP server \"trips\" is connected now, so its tools are back.",
+          "A hike."
+        ],
+        talk_before_and_after_the_sign_in
+      )
+    end
+
+    it "saves the renewed token, and never prints one or gives it to the model" do
+      talk_before_and_after_the_sign_in
+      elsewhere = [lyre.output, saved, JSON.generate(bodies)].join.scan("hunter")
+
+      assert_equal(["access-hunter2", []], [JSON.parse(File.read(file)).dig("tokens", "access_token"), elsewhere])
+    end
   end
 
   it "neither answers nor saves what a stranger writes, and gives none of it to the model" do

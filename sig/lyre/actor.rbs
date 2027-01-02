@@ -11,8 +11,15 @@ class Lyre::Actor
   class Message < Data
     attr_reader prompt: Lyre::Prompt
     attr_reader output: _Output
+    attr_reader question: Lyre::OpenQuestion::Answers?
 
-    def self.new: (prompt: Lyre::Prompt, output: _Output) -> instance
+    def self.new: (
+      prompt: Lyre::Prompt,
+      output: _Output,
+      question: Lyre::OpenQuestion::Answers?
+    ) -> instance
+
+    def with: (prompt: Lyre::Prompt) -> instance
   end
 
   class Notice < Data
@@ -54,6 +61,7 @@ class Lyre::Actor
   INTERRUPTED: String
 
   @conversation: Lyre::Conversation
+  @attachments: Lyre::Attachments
   @background: Lyre::Background
   @log: ^(String) -> void
   @idle_seconds: Integer | Float
@@ -67,10 +75,12 @@ class Lyre::Actor
   @closing: bool
   @cut: bool
   @failed: Array[Lyre::Prompt]?
+  @later: Message?
   @worker: Thread
 
   def initialize: (
     Lyre::Conversation conversation,
+    attachments: Lyre::Attachments,
     background: Lyre::Background,
     log: ^(String) -> void,
     broken: ^(String problem) -> void,
@@ -111,15 +121,21 @@ class Lyre::Actor
 
   def answer: (Message message) -> void
 
-  def answer_offer: (Lyre::Prompt prompt) -> String?
+  def answer_question: (Message message, again: bool) -> String?
 
   def make_offer: (_Output output) -> void
 
   def messages_in: (Array[entry] entries) -> Array[Message]
 
-  def take_joining: (bool joinable) -> Array[Message]
+  def take_joining: (bool joinable, _Output output) -> Array[Message]
 
-  def joins?: (Lyre::Prompt prompt) -> bool
+  def fetch_until_failure: (Array[Message] messages) -> Array[Lyre::Attachments::Fetched]
+
+  def fetch_attachments: (Lyre::Prompt prompt, _Output output) -> Lyre::Prompt
+
+  def tell_lines: (Array[String] lines, _Output output) -> void
+
+  def joins?: (Message message) -> bool
 
   def owner_says?: (Lyre::Prompt prompt, Regexp words) -> bool
 

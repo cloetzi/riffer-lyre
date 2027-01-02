@@ -3,6 +3,7 @@
 require "test_helper"
 require "json"
 require "stringio"
+require "support/attachments"
 require "support/fake_channel"
 require "support/matrix_settings"
 require "support/profile_folder"
@@ -176,6 +177,17 @@ describe Lyre::CLI::Serve do
       saved = %w[matrix:!home matrix:!work].map { |id| sessions.latest_episode(id)&.conversation }
 
       assert_equal([%w[!home !work], %w[matrix:!home matrix:!work]], [rooms, saved])
+    end
+
+    it "fetches a photo from its channel and keeps it for the open episode" do
+      serve do
+        channel.say("", id: "$1", attachments: [Attachments.photo("a")])
+        channel.take(2)
+      end
+
+      files = Dir.children(File.join(state_dir, "runtime/media"))
+
+      assert_equal([Digest::SHA256.hexdigest("bytes of a")], files)
     end
 
     it "does not answer someone who is not allowed" do

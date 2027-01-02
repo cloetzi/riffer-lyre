@@ -23,7 +23,8 @@ describe Lyre::Daemon::RoomOutput do
         text: "Hello?",
         id: "$1",
         sent_at: Time.at(0),
-        reply_to: nil
+        reply_to: nil,
+        attachments: []
       )
     )
   end
@@ -132,6 +133,14 @@ describe Lyre::Daemon::RoomOutput do
       output.notice("No tools.")
 
       assert_equal([[["!home", "No tools."]], false], [sent, entry.answered])
+    end
+
+    it "tells when the line has arrived" do
+      arrived = []
+      output.notice("No tools.") { arrived << true }
+      outbox.close
+
+      assert_equal([true], arrived)
     end
   end
 

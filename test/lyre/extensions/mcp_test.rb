@@ -27,7 +27,17 @@ describe Lyre::Extensions::Mcp do
   end
 
   def settings(name, allow: [], ask: [], timeout: 5, max_result: 100)
-    Lyre::Config::Server.new(name:, url: "http://unused", headers: {}, secrets: [], allow:, ask:, timeout:, max_result:)
+    Lyre::Config::Server.new(
+      name:,
+      url: "http://unused",
+      headers: {},
+      secrets: [],
+      oauth: nil,
+      allow:,
+      ask:,
+      timeout:,
+      max_result:
+    )
   end
 
   def tools_of(offer)

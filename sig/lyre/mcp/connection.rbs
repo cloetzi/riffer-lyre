@@ -23,6 +23,10 @@ class Lyre::Mcp::Connection
     def connected?: () -> bool
   end
 
+  interface _Failure
+    def original_error: () -> StandardError?
+  end
+
   STOP_CHECK_SECONDS: Float
 
   HTTP_TIMEOUT_MARGIN: Float
@@ -36,10 +40,18 @@ class Lyre::Mcp::Connection
   @client: _Client
   @transport: _Transport
 
-  attr_reader secrets: Array[String]
   attr_reader timeout: Integer | Float
+  attr_reader sign_in: Lyre::Mcp::SignIn?
 
-  def initialize: (url: String, timeout: Integer | Float, ?headers: Hash[String, String], ?secrets: Array[String]) -> void
+  def initialize: (
+    url: String,
+    timeout: Integer | Float,
+    ?headers: Hash[String, String],
+    ?secrets: Array[String],
+    ?sign_in: Lyre::Mcp::SignIn?
+  ) -> void
+
+  def secrets: () -> Array[String]
 
   def connect: () -> void
 
@@ -58,6 +70,12 @@ class Lyre::Mcp::Connection
   def naming_expired_session: [T] () { () -> T } -> T
 
   def request_tool: (String name, Hash[Symbol, json] arguments, _Cancellation? cancellation) -> Hash[String, json]?
+
+  def signed_in: [T] () { () -> T } -> T
+
+  def renewing: [T] (Lyre::Mcp::SignIn sign_in) { () -> T } -> T
+
+  def challenge: (_Failure error) -> Hash[String, String]
 
   def result_of: (String name, Hash[String, json]? response) -> Hash[String, json]
 end

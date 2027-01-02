@@ -1,4 +1,11 @@
 class Lyre::Daemon::Outbox
+  class Sending < Data
+    attr_reader text: Lyre::State::Journal::Outgoing::Text
+    attr_reader arrived: (^() -> void)?
+
+    def self.new: (text: Lyre::State::Journal::Outgoing::Text, arrived: (^() -> void)?) -> instance
+  end
+
   class End < Data
     attr_reader cause: String
 
@@ -14,7 +21,7 @@ class Lyre::Daemon::Outbox
   @room: String
   @log: ^(String) -> void
   @first_pause: Integer | Float
-  @entries: Thread::Queue[Lyre::State::Journal::Outgoing::Text | End]
+  @entries: Thread::Queue[Sending | End]
   @closing: Thread::Queue[bot]
   @worker: Thread
 
@@ -27,7 +34,7 @@ class Lyre::Daemon::Outbox
     ?first_pause: Integer | Float
   ) -> void
 
-  def send_text: (String cause, String text, last: bool) -> void
+  def send_text: (String cause, String text, last: bool) ?{ () -> void } -> void
 
   def finish: (String cause) -> void
 
@@ -37,7 +44,7 @@ class Lyre::Daemon::Outbox
 
   def work: () -> void
 
-  def settled?: (Lyre::State::Journal::Outgoing::Text text) -> bool
+  def settled?: (Sending sending) -> bool
 
-  def settle: (Lyre::State::Journal::Outgoing::Text text) -> bool
+  def settle: (Sending sending) -> bool
 end

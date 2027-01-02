@@ -3,6 +3,8 @@ class Lyre::Conversation
   STILL_TOO_LONG: String
   BROKEN_OFF: String
 
+  attr_reader question: Lyre::OpenQuestion
+
   @agent: Lyre::Agent
   @episodes: Lyre::State::Episodes
   @learned: Lyre::State::Learned
@@ -48,8 +50,6 @@ class Lyre::Conversation
 
   def make_offer: (Lyre::Turn::_Output output) -> void
 
-  def answer_offer: (String words) -> String?
-
   def note: (String line) -> void
 
   def say: (String text, job: String) -> void
@@ -64,11 +64,11 @@ class Lyre::Conversation
 
   def kinds: () -> Hash[String, Lyre::Offers::_Kind]
 
+  def noted: (Lyre::Turn::_Output output) -> NotedOutput
+
   def asked?: () -> bool
 
   def reported: () { () -> Symbol? } -> Symbol?
-
-  def say_deleted: (String line) -> Symbol
 
   def answer: (Array[Lyre::Prompt] prompts, Lyre::Turn::_Output output) -> Symbol?
 
@@ -82,7 +82,7 @@ class Lyre::Conversation
 
   def attempt: (Array[Lyre::Prompt] prompts, Lyre::Turn::_Output output) -> Symbol?
 
-  def join: (Array[Riffer::Messages::Base] messages) -> Array[Riffer::Messages::Base]
+  def join: (Array[Riffer::Messages::Base] messages) -> Array[Riffer::Messages::Base]?
 
   def keep: (Riffer::Messages::Base message, Lyre::Prompt prompt) -> void
 
@@ -103,6 +103,8 @@ class Lyre::Conversation
   ) -> Riffer::Rig::Runtime
 
   def offered: (String id) -> Lyre::Extensions::Episode
+
+  def ask_owner: (String text, ^() -> String? yes) -> void
 
   def note_for: (String? started) -> String?
 end

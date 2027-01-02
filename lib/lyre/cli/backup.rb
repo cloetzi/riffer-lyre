@@ -12,7 +12,8 @@ module Lyre::CLI::Backup
     Lyre::State::WriteLock::FILE,
     Lyre::State::Filling::LOST_AND_FOUND,
     "before-*",
-    "runtime/matrix"
+    "runtime/matrix",
+    "runtime/media"
   ].freeze
 
   def call(profile, state_dir, out:, err:, env:)

@@ -1,4 +1,6 @@
 module Lyre::Extensions::Forget
+  PROMPT: String
+
   def self.load: (Lyre::Profile _profile, Hash[String, untyped] _settings) -> [Lyre::Extensions::Loaded, Array[String]]
 
   def self.call: (Lyre::Extensions::Episode episode, Lyre::Forgetting forgetting) -> Riffer::Rig::Extension

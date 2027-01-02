@@ -7,6 +7,14 @@ describe Lyre::Joining do
   after { ScriptedProvider.unregister }
 
   describe ".extension" do
+    it "sends no request when the turn was stopped" do
+      provider = ScriptedProvider.answer_with({content: "One."})
+      extension = Lyre::Joining.extension { |_messages| nil }
+      Riffer::Rig::Runtime.new("scripted/model", extensions: [extension], cwd: "/profile").ask("First")
+
+      assert_empty(provider.calls)
+    end
+
     it "adds messages to the next request and to the history" do
       provider = ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
       joining = [[Riffer::Messages::User.new("Second")]]

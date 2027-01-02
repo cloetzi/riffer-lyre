@@ -67,9 +67,16 @@ module Lyre::State::Transcript
     when :tool
       {source: "tool"}
     when :user
-      message.content == prompt.text ? prompt.to_h.slice(:source, :ref, :said).compact : {source: "lyre"}
+      message.content == prompt.text ? origin_of_prompt(prompt) : {source: "lyre"}
     else
       {source: "lyre"}
     end
+  end
+
+  def origin_of_prompt(prompt)
+    origin = prompt.to_h.slice(:source, :ref, :said).compact
+    return origin if prompt.attachments.empty?
+
+    {**origin, attachments: prompt.attachments.map { |sent| sent.to_h.slice(:kind, :media_type, :sha256) }}
   end
 end

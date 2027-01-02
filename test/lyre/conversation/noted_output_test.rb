@@ -20,4 +20,11 @@ describe Lyre::Conversation::NotedOutput do
       [output.rest, noted]
     )
   end
+
+  it "tells when a line of Lyre has arrived" do
+    arrived = []
+    noting.notice("No tools.") { arrived << true }
+
+    assert_equal([true], arrived)
+  end
 end

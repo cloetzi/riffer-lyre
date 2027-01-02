@@ -2,19 +2,53 @@
 
 require "test_helper"
 require "support/learned_folder"
+require "support/session_header"
 
 describe Lyre::Review::SkillTool do
   let(:folder) { LearnedFolder.new }
   let(:draft) { Lyre::Review::Draft.new(folder.learned, "a") }
 
+  let(:sessions) { folder.sessions }
+  let(:episode) do
+    Lyre::Extensions::Episode.new(
+      id: "a",
+      sessions:,
+      learned: draft,
+      note: nil,
+      offers: nil,
+      source: -> { "review" },
+      clock: -> { Time.at(0) },
+      forgetting: nil,
+      tell: -> (_line) { },
+      ask: -> (_text, _yes) { }
+    )
+  end
+
+  before do
+    sessions.append("a", SessionHeader.build)
+    message = {role: "user", content: "Plan my week, like every Monday", source: "owner"}
+    sessions.append("a", Riffer::Rig::Stores::MessageEntry.new(message:, recorded_at: "2026-01-02T03:04:05Z"))
+  end
+
   after { folder.remove }
 
-  def propose(name: "plan", description: "Plans", instructions: "Steps", auto: false)
-    tool = Lyre::Review::SkillTool.build(draft, profile_skills: ["greet"], auto:).new
-    tool.call_with_validation(context: nil, name:, description:, instructions:).content
+  def propose(quote: "like every Monday", name: "plan", description: "Plans", instructions: "Steps", auto: false)
+    tool = Lyre::Review::SkillTool.build(draft, episode, profile_skills: ["greet"], auto:).new
+    tool.call_with_validation(context: nil, quote:, name:, description:, instructions:).content
   end
 
   def proposed = draft.edits.map { |edit| [edit.file, edit.before, edit.after] }
+
+  it "refuses a quote that the owner never said" do
+    assert_equal(
+      [
+        "Nothing was proposed, because the quote was not said by the owner in this chat. " \
+          "Without words that show that it comes again, propose nothing.",
+        []
+      ],
+      [propose(quote: "I need this every week"), proposed]
+    )
+  end
 
   ["", "Weekly plan", "../plan", "a" * 65].each do |name|
     it "refuses the name #{name.inspect}" do

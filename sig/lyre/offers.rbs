@@ -5,18 +5,21 @@ class Lyre::Offers
     def decline: (Lyre::State::Offer offer) -> nil
   end
 
-  YES: Regexp
-
   @saved: Lyre::State::Offers
   @kinds: Hash[String, _Kind]
+  @question: Lyre::OpenQuestion
 
-  def initialize: (Lyre::State::Offers saved, Hash[String, _Kind] kinds) -> void
+  def initialize: (Lyre::State::Offers saved, Hash[String, _Kind] kinds, Lyre::OpenQuestion question) -> void
 
-  def make: () { (String question) -> void } -> void
+  def make: (Lyre::Turn::_Output output) -> void
 
-  def answer: (String words) -> String?
+  def reopen: () -> void
 
   private
+
+  def answers: () -> Lyre::OpenQuestion::Answers
+
+  def finish_made: () { (Lyre::State::Offer offer, _Kind kind) -> String? } -> Array[String?]
 
   def of_kinds: (Array[Lyre::State::Offer] offers) -> Array[[Lyre::State::Offer, _Kind]]
 end

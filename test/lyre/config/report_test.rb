@@ -112,6 +112,16 @@ describe Lyre::Config::Report do
       )
     end
 
+    it "says whether the secret of a client is set" do
+      key = "mcp.servers.calendar.oauth.client_secret"
+      settings = {"mcp" => {"servers" => {"calendar" => {"oauth" => {"client_secret" => ["CLIENT"]}}}}}
+
+      assert_equal(
+        "#{key}  [\"CLIENT\"]  #{file}  CLIENT is set",
+        lines(settings, {key => file}, env: {"CLIENT" => "hunter2"}).fetch(0)
+      )
+    end
+
     it "says whether the key of a provider is set" do
       settings = {"providers" => {"local" => {"key" => ["LOCAL_KEY"]}}}
 

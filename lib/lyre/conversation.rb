@@ -8,6 +8,9 @@ class Lyre::Conversation
   BROKEN_OFF = "The answer to this message broke off: \"%s\"\n" \
     "What was already done for it is above. Go on from there and answer it."
 
+  # @dynamic question
+  attr_reader :question
+
   def initialize(
     agent:,
     episodes:,
@@ -25,7 +28,9 @@ class Lyre::Conversation
     @news = news
     @saved_offers = offers
     @clock = clock
-    @offers = Lyre::Offers.new(offers, kinds)
+    @question = Lyre::OpenQuestion.new
+    @offers = Lyre::Offers.new(offers, kinds, question)
+    @offers.reopen
     @on_turn = on_turn
     @messages = []
     @definitions = {}
@@ -40,35 +45,23 @@ class Lyre::Conversation
     @stopped = stopped
     @joining = joining
     reported do
-      @output = NotedOutput.new(output) { |line| note(line) }
-      deleted = @forgetting.answer(prompts.fetch(0), again:)
-      next say_deleted(deleted) if deleted
-
+      @output = noted(output)
+      earlier = question.current
       end_episode
       stop_reason = answer(again ? repeated(prompts) : prompts, @output)
+      question.drop if earlier && asked? && earlier.equal?(question.current)
       end_full_episode
       stop_reason
     end
   end
 
   def make_offer(output)
-    return if asked? || @forgetting.asked?
-
-    @offers.make do |line|
-      output.notice(line)
-      note(line)
-    end
-  end
-
-  def answer_offer(words)
-    @forgetting.drop unless words.match?(Lyre::Offers::YES)
-    @offers.answer(words)
+    @offers.make(noted(output)) unless asked? || question.open?
   end
 
   def note(line) = @episodes.note(line)
 
   def say(text, job:)
-    @forgetting.drop
     end_episode
     start_episode(@agent.mcp).close unless @episodes.open?
     close
@@ -94,6 +87,8 @@ class Lyre::Conversation
     {Lyre::SkillOffers::KIND => skills, Lyre::Reminders::Offers::KIND => check_ins}.compact
   end
 
+  def noted(output) = NotedOutput.new(output) { |line| note(line) }
+
   def asked?
     last = @messages.last
     last.is_a?(Riffer::Messages::Assistant) && last.content.rstrip.end_with?("?")
@@ -109,12 +104,6 @@ class Lyre::Conversation
     ensure
       @on_turn.call(@messages, stop_reason, @clock.call - began)
     end
-  end
-
-  def say_deleted(line)
-    close
-    @output.notice(line)
-    :completed
   end
 
   def answer(prompts, output)
@@ -155,7 +144,7 @@ class Lyre::Conversation
       @episodes.carry(entries - turn)
     elsif turn.size > asked.size
       text = format(BROKEN_OFF, prompts.map(&:text).join("\n"))
-      return [Lyre::Prompt.new(text:, source: "lyre", ref: nil, said: nil)]
+      return [Lyre::Prompt.new(text:, source: "lyre", ref: nil, said: nil, attachments: [])]
     elsif asked.any?
       close
       asked.each { |ref| @episodes.withdraw(ref) }
@@ -173,11 +162,18 @@ class Lyre::Conversation
     @tools_read = @episodes.id
     tell_missing(mcp, output)
     @news.tell { |line| output.notice(line) } if @prompts.fetch(0).source == "owner"
-    Lyre::FullContext.or_stop_reason { Lyre::Turn.call(runtime, @prompts.fetch(0).text, output) }
+    stop_reason = Lyre::FullContext.or_stop_reason do
+      Lyre::Turn.call(runtime, @prompts.fetch(0).text, output)
+    end
+
+    return stop_reason unless %i[guardrail_blocked interrupted].include?(stop_reason)
+
+    close
+    :cancelled
   end
 
   def join(messages)
-    prompts = @forgetting.asked? ? @rest : @rest + @joining.call
+    prompts = @rest + @joining.call
     @rest = []
     @prompts += prompts
     joined = prompts.map do |prompt|
@@ -186,7 +182,7 @@ class Lyre::Conversation
       message
     end
 
-    messages + joined
+    messages + joined unless @stopped.call
   end
 
   def keep(message, prompt)
@@ -221,7 +217,7 @@ class Lyre::Conversation
     problems = mcp.down.values + mcp.left_out
     back = (@down - down).map { |name| "MCP server \"#{name}\" is connected now, so its tools are back." }
     (back + (problems - @told)).each { |line| output.notice(line) }
-    @told |= problems
+    @told = problems
     @down = down
   end
 
@@ -256,6 +252,7 @@ class Lyre::Conversation
   def offered(id)
     source = -> { @prompts.fetch(-1).source }
     tell = -> (line) { @output.notice(line) }
+    ask = -> (text, yes) { ask_owner(text, yes) }
     note = -> (started) { note_for(started) }
     Lyre::Extensions::Episode.new(
       id:,
@@ -266,8 +263,14 @@ class Lyre::Conversation
       offers: @saved_offers,
       source:,
       clock: @clock,
-      tell:
+      tell:,
+      ask:
     )
+  end
+
+  def ask_owner(text, yes)
+    nothing = -> { }
+    question.ask(text, Lyre::OpenQuestion::Answers.new(yes:, no: nothing, dropped: nothing), @output)
   end
 
   def note_for(started)

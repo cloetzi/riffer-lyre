@@ -23,7 +23,8 @@ describe Lyre::Extensions::Note do
         offers: nil,
         source: nil,
         clock: nil,
-        tell: nil
+        tell: nil,
+        ask: nil
       )
 
       assert_equal("note", build(episode).name)

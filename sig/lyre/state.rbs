@@ -4,6 +4,7 @@ class Lyre::State
   @path: String
   @runtime: String
   @writes: Lyre::State::WriteLock
+  @media: Lyre::State::Media
 
   attr_reader sessions: Lyre::State::Sessions
   attr_reader eraser: Lyre::State::Eraser
@@ -43,6 +44,8 @@ class Lyre::State
   def keep_profile_skills: (Array[String] names) -> void
 
   def journal: (String channel) -> Lyre::State::Journal
+
+  def sign_ins: () -> Lyre::State::SignIns
 
   def learned: (clock: ^() -> Time) -> Lyre::State::Learned
 

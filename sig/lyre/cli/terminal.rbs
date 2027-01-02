@@ -13,7 +13,7 @@ class Lyre::CLI::Terminal
 
   def end_text: () -> void
 
-  def notice: (String line) -> void
+  def notice: (String line) ?{ () -> void } -> void
 
   def end_answer: () -> void
 

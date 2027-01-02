@@ -10,7 +10,19 @@ describe Lyre::Review::SkillExtension do
 
   def section(profile_skills)
     draft = Lyre::Review::Draft.new(folder.learned, "a")
-    registrar = Lyre::Review::SkillExtension.call(draft, profile_skills:, auto: false).trial({})
+    episode = Lyre::Extensions::Episode.new(
+      id: "a",
+      sessions: folder.sessions,
+      learned: draft,
+      note: nil,
+      offers: nil,
+      source: -> { "review" },
+      clock: -> { Time.at(0) },
+      forgetting: nil,
+      tell: -> (_line) { },
+      ask: -> (_text, _yes) { }
+    )
+    registrar = Lyre::Review::SkillExtension.call(draft, episode, profile_skills:, auto: false).trial({})
     registrar.prompts.fetch(:skill).call(nil)
   end
 

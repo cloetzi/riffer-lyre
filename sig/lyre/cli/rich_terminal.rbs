@@ -1,9 +1,16 @@
 class Lyre::CLI::RichTerminal
-  @frame: Riffer::Rig::Terminal::Frame
-  @theme: Riffer::Rig::Terminal::Theme
-  @buffer: String
+  THINKING: String
 
-  def initialize: (frame: Riffer::Rig::Terminal::Frame, theme: Riffer::Rig::Terminal::Theme) -> void
+  @frame: Riffer::Rig::Terminal::Frame
+  @renderer: Riffer::Rig::Terminal::Renderer
+  @theme: Riffer::Rig::Terminal::Theme
+  @text: String
+
+  def initialize: (
+    frame: Riffer::Rig::Terminal::Frame,
+    renderer: Riffer::Rig::Terminal::Renderer,
+    theme: Riffer::Rig::Terminal::Theme
+  ) -> void
 
   def during_turn: (Array[Lyre::Prompt] prompts) { () -> Symbol? } -> Symbol?
 
@@ -15,13 +22,11 @@ class Lyre::CLI::RichTerminal
 
   def end_answer: () -> void
 
-  def notice: (String line) -> void
+  def notice: (String line) ?{ () -> void } -> void
 
   def last_notice: (String line) -> void
 
   def done: () -> void
 
-  private
-
-  def flush_buffer: () -> void
+  def puts: (String | Array[String] lines) -> void
 end

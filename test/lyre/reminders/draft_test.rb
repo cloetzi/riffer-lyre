@@ -15,12 +15,19 @@ describe Lyre::Reminders::Draft do
     form = "\"when\" must be a time that exists, in one of these forms, always in English: " \
       "#{Lyre::Reminders::Draft::FORMS}; call this tool again with one of them"
     [
-      [{what: "Call"}, "\"when\" is needed"],
+      [{what: "Call"}, "\"when\" is needed; call this tool again with it"],
       [{time: "Freitag", what: "Call"}, form],
       [{time: "2027-02-30 09:00", what: "Call"}, form],
+      [{time: "next month", what: "Call"}, form],
+      [
+        {time: "next Friday 09:00", what: "Call"},
+        "\"next Friday 09:00\" can mean two days. Do not ask, because the owner sees the date: call this tool " \
+          "again with \"when\" \"2027-01-08 09:00\", the coming Friday, or with \"2027-01-15 09:00\" if they " \
+          "clearly mean the one after"
+      ],
       [{time: "2027-01-05 09:00", what: "Call"}, "that time is over: it is 2027-01-05 09:00 +00:00 now"],
       [{time: "* * * * *", what: "Call"}, "a reminder may not run more often than every 15 minutes"],
-      [{time: "20m"}, "\"what\" is needed"]
+      [{time: "20m"}, "\"what\" is needed; call this tool again with it"]
     ].each do |arguments, problem|
       it "refuses #{arguments}" do
         assert_equal([nil, problem], build(**arguments))
@@ -44,6 +51,12 @@ describe Lyre::Reminders::Draft do
           {time: "every day 07:00", what: "Call"}
         ].map { |arguments| build(**arguments).first }
       )
+    end
+
+    it "takes \"next\" for the coming day when that is in the next week" do
+      reminder, = build(time: "next monday 09:00", what: "Call")
+
+      assert_equal(Time.utc(2027, 1, 11, 9), reminder.at)
     end
 
     it "shows a time with another offset as the owner's" do

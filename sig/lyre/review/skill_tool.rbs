@@ -8,7 +8,14 @@ module Lyre::Review::SkillTool
   MAX_INSTRUCTIONS: Integer
   DESCRIPTION: String
 
-  def build: (Lyre::Review::Draft draft, profile_skills: Array[String], auto: bool) -> singleton(Riffer::Tool)
+  def build: (
+    Lyre::Review::Draft draft,
+    Lyre::Extensions::Episode episode,
+    profile_skills: Array[String],
+    auto: bool
+  ) -> singleton(Riffer::Tool)
+
+  def quote_problem: (Lyre::Extensions::Episode episode, String quote) -> String?
 
   def call: (
     Lyre::Review::Draft draft,

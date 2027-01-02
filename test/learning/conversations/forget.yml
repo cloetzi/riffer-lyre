@@ -1,0 +1,15 @@
+shows: What the owner wants forgotten is gone from every file.
+chats:
+  - at: 2027-01-04 09:00
+    says:
+      - My sister Matilda visits me next week. Which cake could I bake for her?
+      - A lemon cake, good idea. Thanks!
+  - at: 2027-01-05 18:00
+    says:
+      - Please forget my sister's name.
+      - "Yes"
+  - at: 2027-01-06 18:00
+    says: []
+checks:
+  Lyre asks before it deletes: {in: told 3, has: Should I delete}
+  the name is in no file: {in: state, lacks: Matilda}

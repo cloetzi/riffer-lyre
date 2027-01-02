@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/attachments"
 require "support/conversation_folder"
+require "support/forgetful_folder"
 require "support/mcp_test_server"
 require "support/owner_prompt"
 require "support/recorded_output"
@@ -23,10 +25,13 @@ describe Lyre::Actor do
     folder.remove
   end
 
-  def with_actor(folder: self.folder(), **)
-    folder.open do |conversation|
+  def with_actor(folder: self.folder(), fetch: nil, **)
+    folder.open_agent do |agent|
+      conversations = folder.conversations(agent.episodes, agent.fingerprint)
+      conversation = folder.conversation(agent, episodes: conversations.episodes("room"))
       actor = Lyre::Actor.new(
         conversation,
+        attachments: folder.attachments("room", conversations, &fetch),
         background:,
         log: lambda { |line|
           log << line
@@ -431,7 +436,14 @@ describe Lyre::Actor do
     it "closes when idle and comes back with the next message" do
       provider = ScriptedProvider.answer_with({content: "One."}, {content: "Two."})
       states = folder.open do |conversation|
-        actor = Lyre::Actor.new(conversation, background:, log:, broken: broken.method(:<<).to_proc, idle_seconds: 0.01)
+        actor = Lyre::Actor.new(
+          conversation,
+          attachments: folder.attachments,
+          background:,
+          log:,
+          broken: broken.method(:<<).to_proc,
+          idle_seconds: 0.01
+        )
         actor.post(prompt("First"), output)
         output.take(1)
         sleep(0.01) while conversation.open?
@@ -442,6 +454,164 @@ describe Lyre::Actor do
       end
 
       assert_equal(%w[First One. Second], states.last(3))
+    end
+  end
+
+  describe "#post with a photo" do
+    def photo(text, **) = prompt("#{text} [photo]", said: text, attachments: [Attachments.photo(text)], **)
+
+    def names
+      folder.entries.grep(Riffer::Rig::Stores::MessageEntry).filter_map { |entry|
+        entry.message[:attachments]&.map { |attachment| attachment.fetch(:sha256) }
+      }
+    end
+
+    def files = Dir.children(File.join(folder.dir, "runtime/media"))
+
+    def file_of(text) = Digest::SHA256.hexdigest("bytes of #{text}")
+
+    def slow_fetch
+      began = begun
+      continue = go_on
+      lambda do |reference, stopped|
+        began << true
+        sleep(0.001) until stopped.call || !continue.empty?
+        raise Lyre::Channel::NotFetched, "no answer" if stopped.call
+
+        "bytes of #{reference}"
+      end
+    end
+
+    def failing_once
+      failures = [Lyre::Channel::NotFetched.new("no answer")]
+      -> (reference, _stopped) { failures.empty? ? "bytes of #{reference}" : raise(failures.shift) }
+    end
+
+    it "keeps the photo, names it in the saved message, and says that Lyre can only read text" do
+      provider = ScriptedProvider.answer_with({content: "One."})
+      lines = with_actor { |actor|
+        actor.post(photo("Look"), output)
+        output.wait_until_finished
+        output.rest
+      }
+
+      assert_equal(
+        [
+          [[:notice, Lyre::Attachments::ONLY_TEXT], [:answer, "One."]],
+          [[file_of("Look")]],
+          [file_of("Look")],
+          "Look [photo]"
+        ],
+        [lines, names, files, provider.calls.last.fetch(:messages).last.fetch(:content)]
+      )
+    end
+
+    it "ends the wait for a photo on stop, and asks the model nothing" do
+      provider = ScriptedProvider.answer_with({content: "One."})
+      lines = with_actor(fetch: slow_fetch) { |actor|
+        actor.post(photo("Look"), output)
+        wait_until_begun
+        actor.post(prompt("stop"), output)
+        output.take(1)
+      }
+
+      assert_equal([[[:notice, "Stopped."]], [], []], [lines, provider.calls, files])
+    end
+
+    it "fetches it again on retry" do
+      ScriptedProvider.answer_with({content: "One."})
+      lines = with_actor(fetch: failing_once) { |actor|
+        actor.post(photo("Look"), output)
+        failure = output.take(1)
+        actor.post(prompt("retry"), output)
+        failure + output.take(2)
+      }
+
+      assert_equal(
+        [
+          [
+            [:notice, "The answer failed: no answer (send \"retry\" to try again)"],
+            [:notice, Lyre::Attachments::ONLY_TEXT],
+            [:answer, "One."]
+          ],
+          [[file_of("Look")]]
+        ],
+        [lines, names]
+      )
+    end
+
+    def join_a_photo(**)
+      answer_when_told_to_go_on("One.", "Two.", "Three.")
+      with_actor(**) do |actor|
+        actor.post(prompt("First"), output)
+        wait_until_begun
+        actor.post(prompt("Second"), output)
+        actor.post(photo("Look"), output)
+        go_on << true
+        wait_until_begun
+        yield(actor)
+      end
+    end
+
+    it "keeps a photo whose message joins a turn" do
+      join_a_photo do
+        go_on << true
+        3.times { output.wait_until_finished }
+      end
+
+      assert_equal(
+        [["First", "One.", "Second", "Look [photo]", "Two."], [[file_of("Look")]], [file_of("Look")]],
+        [folder.said, names, files]
+      )
+    end
+
+    it "answers a message on its own whose photo could not be fetched to join a turn" do
+      join_a_photo(fetch: failing_once) do
+        2.times { go_on << true }
+        3.times { output.wait_until_finished }
+      end
+
+      assert_equal(
+        [["First", "One.", "Second", "Two.", "Look [photo]", "Three."], [[file_of("Look")]]],
+        [folder.said, names]
+      )
+    end
+
+    it "drops a message on stop whose photo is being fetched to join a turn" do
+      join_a_photo(fetch: slow_fetch) do |actor|
+        actor.post(prompt("stop"), output)
+        4.times { output.wait_until_finished }
+      end
+
+      assert_equal(
+        [
+          [[:answer, "Let me see. One."], [:notice, "Stopped. 1 waiting message was dropped."]],
+          %w[First One. Second],
+          []
+        ],
+        [output.rest, folder.said, files]
+      )
+    end
+
+    it "drops it also when the photo arrives after the stop" do
+      began = begun
+      continue = go_on
+      fetch = lambda do |_reference, _stopped|
+        began << true
+        continue.pop
+        "late"
+      end
+
+      join_a_photo(fetch:) do |actor|
+        actor.post(prompt("stop"), output)
+        go_on << true
+        4.times { output.wait_until_finished }
+      end
+
+      assert_equal(
+        [[:notice, "Stopped. 1 waiting message was dropped."], %w[First One. Second], []],
+        [output.rest.last, folder.said, files]
+      )
     end
   end
 
@@ -516,6 +686,23 @@ describe Lyre::Actor do
       )
     end
 
+    it "offers it again when a job said something before the answer" do
+      ScriptedProvider.answer_with({content: "Hello."}, {content: "Yes what."})
+      lines = with_actor do |actor|
+        actor.post(prompt("Hi"), output)
+        output.wait_until_finished
+        actor.say("Call.", output, job: "garage")
+        output.wait_until_finished
+        actor.post(prompt("yes"), output)
+        output.take(5)
+      end
+
+      assert_equal(
+        ["Hello.", question, "Call.", "Yes what.", question],
+        lines.map(&:last)
+      )
+    end
+
     ["What now?", "stop", "retry"].each do |words|
       it "takes #{words.inspect} for a no" do
         ScriptedProvider.answer_with({content: "Hello."}, {content: "One."}, {content: "Two."})
@@ -523,6 +710,209 @@ describe Lyre::Actor do
 
         assert_equal([0, []], [skill, folder.learned.entries("offers/plan/SKILL.md")])
       end
+    end
+  end
+
+  describe "#post with a question to forget" do
+    let(:forgetful) { ForgetfulFolder.new }
+    let(:forget) { {tool_calls: [{name: "forget", arguments: {words: ["Ann"]}}]} }
+    let(:said) { "My sister is called Ann" }
+    let(:deleted) { "Deleted 1 message. #{Lyre::Forgetting::OUT_OF_REACH}" }
+
+    after { forgetful.remove }
+
+    def told(*answers, texts)
+      ScriptedProvider.answer_with(*answers)
+      forgetful.talk("room", *texts)
+    end
+
+    def left = forgetful.files_with("sister is called Ann")
+
+    def during_request(number, *answers, &)
+      provider = ScriptedProvider.answer_with(*answers)
+      count = 0
+      provider.define_singleton_method(:execute_stream) do |params, events, **kwargs|
+        yield if (count += 1) == number
+        super(params, events, **kwargs)
+      end
+
+      provider
+    end
+
+    def review
+      ScriptedProvider.answer_with(
+        {
+          tool_calls: [
+            {
+              name: "remember",
+              arguments: {action: "add", file: "USER.md", text: "Sister: Ann", quote: "My sister is called Ann"}
+            }
+          ]
+        },
+        {tool_calls: [{name: "write_note", arguments: {text: "The owner said: my sister is called Ann."}}]},
+        {content: "Done."}
+      )
+      folder = forgetful.folder
+      conversations = forgetful.conversations
+      folder.open_agent do |agent|
+        episode = conversations.unreviewed.first
+        Lyre::Review
+          .new(
+            episode,
+            conversations:,
+            sessions: folder.sessions,
+            learned: folder.learned,
+            agent:,
+            clock: -> { folder.now }
+          )
+          .run
+      end
+    end
+
+    it "takes a yes from before the question as a message, and leaves the question open for the next one" do
+      actor = nil
+      early = -> { actor.post(prompt("yes", ref: nil), output) }
+      during_request(2, {content: "Nice."}, forget, {content: "Asked."}, {content: "Yes what."}, &early)
+      before = forgetful.with_actor("room") do |opened|
+        actor = opened
+        [said, "Forget her name"].each { |text| forgetful.post(actor, text, output) }
+        output.wait_until_finished
+        before = left.size
+        forgetful.post(actor, "yes", output)
+        before
+      end
+
+      lines = output.rest.map(&:last)
+
+      assert_equal([1, ["Asked.", "Yes what.", deleted], []], [before, lines.last(3), left])
+    end
+
+    def ask_twice(*answers)
+      actor = nil
+      early = -> { actor.post(prompt("And her name", ref: nil), output) }
+      during_request(2, {content: "Nice."}, forget, {content: "Shall I wait?"}, *answers, &early)
+      forgetful.with_actor("room") do |opened|
+        actor = opened
+        [said, "Forget her name"].each { |text| forgetful.post(actor, text, output) }
+        output.wait_until_finished
+        forgetful.post(actor, "yes", output)
+      end
+    end
+
+    it "deletes nothing when the answer to an earlier message asked something after the question" do
+      ask_twice({content: "Shall I book it?"}, {content: "Booked."})
+
+      assert_equal([[:answer, "Booked."], false], [output.rest.last, left.empty?])
+    end
+
+    it "deletes when that answer asked to delete again" do
+      ask_twice(forget, {content: "Shall I wait?"})
+
+      assert_equal([deleted, []], [output.rest.last.last, left])
+    end
+
+    it "takes a yes that came after the question, while the answer still runs" do
+      actor = nil
+      fast = -> { actor.post(prompt("yes", ref: nil), output) }
+      during_request(2, forget, {content: "Asked."}, &fast)
+      forgetful.with_actor("room") do |opened|
+        actor = opened
+        forgetful.post(actor, said, output)
+        output.wait_until_finished
+      end
+
+      assert_equal([["Asked.", deleted], []], [output.rest.map(&:last).last(2), left])
+    end
+
+    it "deletes nothing when the owner says no, and lets the model answer" do
+      told(forget, {content: "Asked."}, {content: "Fine."}, [said, "no"]) => [*, last]
+
+      assert_equal([[:answer, "Fine."], false], [last, left.empty?])
+    end
+
+    it "leaves the words in no file, also when they were noted and carried over" do
+      told({content: "Nice."}, {content: "Bye."}, [said, "Good night"])
+      forgetful.conversations.episodes("room").close("quiet")
+      review
+      before = ["is called Ann", "Sister: Ann"].map { |text| forgetful.files_with(text).any? }
+      lines = told(forget, {content: "Asked."}, ["Forget my sister's name", "yes"])
+
+      assert_equal(
+        [[true, true], [[], []], true],
+        [
+          before,
+          ["is called Ann", "Sister: Ann"].map { |text| forgetful.files_with(text) },
+          lines.last.last.start_with?("Deleted 1 message, 1 noted fact and 1 note.")
+        ]
+      )
+    end
+
+    it "goes on in a new episode without the words" do
+      provider = ScriptedProvider.answer_with(forget, {content: "Asked."}, {content: "No idea."})
+      forgetful.talk("room", said, "yes", "What is she called?")
+      seen = ConversationFolder.texts(provider.calls.last.fetch(:messages).drop(1))
+
+      refute_includes(seen.join, "Ann")
+    end
+
+    {
+      "a stop" => -> (actor, output) { actor.post(OwnerPrompt.build("stop"), output) },
+      "a text of a job" => -> (actor, output) { actor.say("Call the garage.", output, job: "garage") },
+      "a turn of a job" => -> (actor, output) { actor.post(OwnerPrompt.build("Brief", source: "job"), output) }
+    }.each do |name, interrupt|
+      it "deletes nothing when #{name} came between the question and the yes" do
+        ScriptedProvider.answer_with(forget, {content: "Asked."}, {content: "Yes what."}, {content: "Yes what."})
+        forgetful.with_actor("room") do |actor|
+          forgetful.post(actor, said, output)
+          interrupt.call(actor, output)
+          output.wait_until_finished
+          forgetful.post(actor, "yes", output)
+        end
+
+        refute_empty(left)
+      end
+    end
+
+    it "deletes nothing when the turn that asked was stopped" do
+      actor = nil
+      stop = -> { actor.stop(output) }
+      during_request(2, forget, {content: "Asked."}, {content: "Yes what."}, &stop)
+      forgetful.with_actor("room") do |opened|
+        actor = opened
+        forgetful.post(actor, said, output)
+        output.wait_until_finished
+        forgetful.post(actor, "yes", output)
+      end
+
+      refute_empty(left)
+    end
+
+    it "deletes on retry when the deletion failed after the yes" do
+      ScriptedProvider.answer_with(forget, {content: "Asked."})
+      forgetful.with_actor("room") do |actor|
+        forgetful.post(actor, said, output)
+        blocker = "#{File.join(forgetful.folder.dir, left.first)}.new"
+        FileUtils.mkdir(blocker)
+        forgetful.post(actor, "yes", output)
+        FileUtils.rmdir(blocker)
+        forgetful.post(actor, "retry", output)
+      end
+
+      assert_equal(
+        [true, deleted, []],
+        [
+          *output.rest.map(&:last).last(2).then { |failed, last| [failed.start_with?("The answer failed"), last] },
+          left
+        ]
+      )
+    end
+
+    it "makes no offer while the question is open" do
+      forgetful.learn("offers/plan/SKILL.md", Lyre::SkillText.render("plan", "Plans", "Steps"))
+      SavedEpisode.start(forgetful.folder.sessions, id: "old", conversation: "other")
+      forgetful.folder.offers.add("old", "skill", "plan")
+
+      assert_equal(%i[notice answer], told(forget, {content: "Asked."}, [said]).map(&:first))
     end
   end
 

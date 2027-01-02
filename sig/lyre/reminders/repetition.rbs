@@ -6,19 +6,25 @@ module Lyre::Reminders::Repetition
   MORNING_HOUR: Integer
   HOURLY: String
   DAYS: Hash[String, String]
+  OTHER_DAYS: Array[String]
+  OTHER: Regexp
   SPOKEN: Regexp
   SHORTEST_MINUTES: Integer
   MINUTES_PER_HOUR: Integer
   HOURS_PER_DAY: Integer
   CATCH_UP_SECONDS: Integer
 
-  def spoken: (String text) -> String?
+  def spoken: (String text, Time now) -> String?
 
   def problem: (String cron) -> String?
 
   def job: (String name, String cron, String prompt, String channel) -> Lyre::Schedule::Job
 
+  def words: (String cron) -> String
+
   private
+
+  def every_other_day: (String? hour, String? minute, Time now) -> String?
 
   def gaps: (Array[Integer] minutes, Array[Integer] hours) -> Array[Integer]
 end

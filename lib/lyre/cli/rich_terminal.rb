@@ -1,17 +1,17 @@
 # frozen_string_literal: true
 
-# Prototype: uses riffer-rig's internal terminal display components.
-# These are NOT public API yet (see https://github.com/cloetzi/riffer-lyre/issues/144).
-# Pin riffer-rig and expect breakage on upgrade.
 class Lyre::CLI::RichTerminal
-  def initialize(frame:, theme:)
+  THINKING = "thinking…"
+
+  def initialize(frame:, renderer:, theme:)
     @frame = frame
+    @renderer = renderer
     @theme = theme
-    @buffer = +""
+    @text = +""
   end
 
   def during_turn(_prompts)
-    @frame.status("thinking…")
+    @frame.status(@theme.dim(THINKING))
     yield
   ensure
     @frame.status("")
@@ -20,38 +20,28 @@ class Lyre::CLI::RichTerminal
   def join(_prompt) = nil
 
   def text(piece)
-    @buffer << piece
+    @text << piece
   end
 
   def end_text
-    flush_buffer
+    source = Lyre::Printable.of(@text.gsub("\t", Riffer::Rig::Terminal::Markdown::TAB))
+    @text = +""
+    rendered = Riffer::Rig::Terminal::Markdown.render(source, theme: @theme, width: @frame.width)
+    @frame.append("\n#{rendered}") unless rendered.empty?
   end
 
-  def end_answer
-    flush_buffer
-  end
+  def end_answer = end_text
 
   def notice(line)
-    flush_buffer
-    @frame.append(line)
+    puts(line)
+    yield if block_given?
   end
 
-  def last_notice(line)
-    notice(line)
-  end
+  def last_notice(line) = notice(line)
 
-  def done
-    flush_buffer
-    @frame.status("")
-  end
+  def done = nil
 
-  private
-
-  def flush_buffer
-    return if @buffer.empty?
-
-    rendered = Riffer::Rig::Terminal::Markdown.render(@buffer, theme: @theme, width: @frame.width)
-    @frame.append(rendered)
-    @buffer = +""
+  def puts(lines)
+    @renderer.notice(Lyre::Printable.of(Array(lines).join("\n")))
   end
 end

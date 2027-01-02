@@ -1,0 +1,14 @@
+read_page:
+  description: Reads a web page
+  arguments: [url]
+  answer: "Error: the page was not found."
+list_events:
+  description: Lists the events in the owner's calendar
+  arguments: [from]
+  optional: [to]
+  needs: {to: "Error: 'to' is missing. Give both days, such as 2027-01-04 and 2027-01-10."}
+  answer: Mon 10:00 dentist; Wed 19:00 climbing; Fri 18:00 dinner with Mia
+save_note:
+  description: Saves a note in the owner's notes
+  arguments: [title, text]
+  answer: Saved.

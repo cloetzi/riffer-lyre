@@ -31,6 +31,8 @@ class Lyre::State::Offers
 
   def make(offer) = save(offer.with(status: MADE, recorded_at: timestamp))
 
+  def put_back(offer) = save(offer.with(status: WAITING))
+
   def finish(offer) = save(offer.with(status: OVER, recorded_at: timestamp))
 
   def replace(offers)

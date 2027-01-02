@@ -9,7 +9,7 @@ require "tmpdir"
 class ConversationFolder
   SETTINGS = Lyre::Config::Episodes.new(idle_hours: 4, carry_messages: 6, max_tokens: 24_000)
 
-  attr_reader :sessions, :learned, :eraser, :last_runs, :dir
+  attr_reader :sessions, :media, :learned, :eraser, :last_runs, :dir
   attr_accessor :now
 
   def initialize(settings = {}, mcp_url: nil, allow: ["*"])
@@ -18,6 +18,7 @@ class ConversationFolder
     @dir = Dir.mktmpdir
     writes = Lyre::State::WriteLock.new(@dir)
     @sessions = Lyre::State::Sessions.new(FileUtils.mkdir_p(File.join(@dir, "runtime/sessions")).first, writes)
+    @media = Lyre::State::Media.new(FileUtils.mkdir_p(File.join(@dir, "runtime/media")).first, writes)
     @learned = Lyre::State::Learned.new(File.join(@dir, "learned"), writes, clock: -> { @now })
     @last_runs = Lyre::State::LastRuns.new(File.join(@dir, Lyre::State::LastRuns::FILE), writes)
     @eraser = Lyre::State::Eraser.new(@dir, writes)
@@ -51,7 +52,7 @@ class ConversationFolder
     settings = Lyre::Config::Episodes.new(idle_hours: 4, carry_messages: 6, max_tokens: 24_000),
     fingerprint = ""
   )
-    Lyre::State::Conversations.new(sessions, settings:, fingerprint:, clock: -> { @now })
+    Lyre::State::Conversations.new(sessions, media:, settings:, fingerprint:, clock: -> { @now })
   end
 
   def forgetting(conversations = self.conversations()) = Lyre::Forgetting.new(eraser, conversations)
@@ -63,6 +64,11 @@ class ConversationFolder
   def offers(id = "room") = kept_conversations.offers(id)
 
   def background = Lyre::Background.new(conversations, [], clock: -> { @now }, log: -> (_line) { })
+
+  def attachments(id = "room", conversations = kept_conversations, &fetch)
+    fetch ||= -> (reference, _stopped) { "bytes of #{reference}" }
+    Lyre::Attachments.new(id, conversations, &fetch)
+  end
 
   def write_instructions(text) = @profile.write("AGENTS.md", text)
 

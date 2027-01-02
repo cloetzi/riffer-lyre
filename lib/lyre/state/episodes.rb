@@ -51,6 +51,15 @@ class Lyre::State::Episodes
 
   def entries = @carried || read
 
+  def media
+    return [] unless @open
+
+    Lyre::State::Transcript
+      .messages_in(entries)
+      .flat_map { |entry| entry.message.fetch(:attachments, []) }
+      .filter_map { |attachment| attachment.fetch(:sha256) }
+  end
+
   def close(reason, carry: nil)
     latest = @latest
     return unless latest
