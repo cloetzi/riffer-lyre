@@ -9,7 +9,7 @@ require "tmpdir"
 class ConversationFolder
   SETTINGS = Lyre::Config::Episodes.new(idle_hours: 4, carry_messages: 6, max_tokens: 24_000)
 
-  attr_reader :sessions, :media, :learned, :eraser, :last_runs, :dir
+  attr_reader :sessions, :media, :learned, :eraser, :last_runs, :approvals, :dir
   attr_accessor :now
 
   def initialize(settings = {}, mcp_url: nil, allow: ["*"], ask: [])
@@ -22,6 +22,7 @@ class ConversationFolder
     @learned = Lyre::State::Learned.new(File.join(@dir, "learned"), writes, clock: -> { @now })
     @last_runs = Lyre::State::LastRuns.new(File.join(@dir, Lyre::State::LastRuns::FILE), writes)
     @eraser = Lyre::State::Eraser.new(@dir, writes)
+    @approvals = Lyre::State::Approvals.new(File.join(@dir, Lyre::State::Approvals::FILE), writes)
     server = {"url" => mcp_url, "insecure_http" => true, "tools" => {"allow" => allow, "ask" => ask}}
     servers = mcp_url ? {"server" => server} : {}
     @profile.write("AGENTS.md", "Be terse.")
@@ -40,6 +41,7 @@ class ConversationFolder
       forgetting:,
       news: news(id),
       offers: offers(id),
+      approvals:,
       photos: photos(shown: agent.images?),
       clock: -> { @now }
     )

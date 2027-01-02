@@ -4,6 +4,7 @@ require "test_helper"
 
 describe Lyre::Mcp::AskingServer do
   let(:calls) { [] }
+  let(:asked) { [] }
 
   def result_of(outcome)
     called = calls
@@ -15,7 +16,16 @@ describe Lyre::Mcp::AskingServer do
     end
 
     Lyre::Mcp::AskingServer
-      .new(server, identifier: "notes__delete", seconds: 5, approve: -> (*) { outcome })
+      .new(
+        server,
+        identifier: "notes__delete",
+        patterns: ["del*"],
+        seconds: 5,
+        approve: lambda { |_text, tool, _seconds|
+          asked << tool
+          outcome
+        }
+      )
       .call_tool("delete", {id: 7}) { :asked_the_flag }
   end
 
@@ -26,6 +36,14 @@ describe Lyre::Mcp::AskingServer do
 
     it "gives no result when the turn was stopped" do
       assert_equal([nil, []], [result_of(:stopped), calls])
+    end
+
+    it "says which tool of which server it asks about, with the patterns that make it ask" do
+      result_of(:allowed)
+
+      tool = Lyre::Mcp::AskedTool.new(identifier: "notes__delete", server: "notes", name: "delete", patterns: ["del*"])
+
+      assert_equal([tool], asked)
     end
 
     %i[refused timed_out unattended].each do |outcome|

@@ -200,6 +200,12 @@ describe Lyre::Extensions::Mcp do
         [settings("notes", ask: ["delete"], timeout: 0.5)],
         approval_seconds: 5
       )
+      deletion = Lyre::Mcp::AskedTool.new(
+        identifier: "notes__delete",
+        server: "notes",
+        name: "delete",
+        patterns: ["delete"]
+      )
       asked = []
       approve = lambda do |*question|
         asked << question
@@ -214,7 +220,7 @@ describe Lyre::Extensions::Mcp do
       assert_equal(
         [
           "delete ran",
-          [["Allow `delete` on \"notes\" without arguments? Answer \"yes\" to allow it.", "notes__delete", 5]]
+          [["Allow `delete` on \"notes\" without arguments? Answer \"yes\" to allow it.", deletion, 5]]
         ],
         [response.content, asked]
       )

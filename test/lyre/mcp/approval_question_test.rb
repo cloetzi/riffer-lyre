@@ -90,4 +90,36 @@ describe Lyre::Mcp::ApprovalQuestion do
       )
     end
   end
+
+  describe ".hint" do
+    def hint(patterns, name: "create_event", server: "calendar")
+      tool = Lyre::Mcp::AskedTool.new(identifier: "id", server:, name:, patterns:)
+      Lyre::Mcp::ApprovalQuestion.hint(tool, times: 5)
+    end
+
+    it "says to move a tool that is listed by its name" do
+      assert_equal(
+        "You have allowed `create_event` 5 times in a row. To stop me asking, move it from `ask` to `allow` " \
+          "under `mcp.servers.calendar.tools` in the settings.",
+        hint(["create_event"])
+      )
+    end
+
+    it "names the patterns that have to change, because ask wins over allow" do
+      assert_equal(
+        "You have allowed `create_event` 5 times in a row. To stop me asking, list it under `allow` and change " \
+          "`create_*` and `*` under `ask` so that it no longer matches, under `mcp.servers.calendar.tools` " \
+          "in the settings.",
+        hint(["create_*", "create_event", "*"])
+      )
+    end
+
+    it "quotes a tool's name that could look like part of the line" do
+      assert_includes(hint([], name: "a` b\n"), "allowed \"a` b\\n\" 5 times")
+    end
+
+    it "quotes a server's name that could look like part of the line" do
+      assert_includes(hint([], server: "x y"), "`mcp.servers.\"x y\".tools`")
+    end
+  end
 end

@@ -61,7 +61,11 @@ module Lyre::Extensions::Mcp
 
       build = lambda do |approve|
         asks = rule == :ask
-        asking = Lyre::Mcp::AskingServer.new(server, identifier:, seconds: approval_seconds, approve:) if asks
+        if asks
+          patterns = settings.ask.select { |pattern| Lyre::Mcp::ToolRules.decide(name, ask: [pattern]) == :ask }
+          asking = Lyre::Mcp::AskingServer.new(server, identifier:, patterns:, seconds: approval_seconds, approve:)
+        end
+
         Lyre::Mcp::Tool.build(
           identifier,
           name,

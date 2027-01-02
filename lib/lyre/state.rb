@@ -145,6 +145,8 @@ class Lyre::State
 
   def last_runs = Lyre::State::LastRuns.new(File.join(@path, Lyre::State::LastRuns::FILE), @writes)
 
+  def approvals = Lyre::State::Approvals.new(File.join(@path, Lyre::State::Approvals::FILE), @writes)
+
   def keep_profile_skills(names)
     @writes.share { Lyre::State::Lines.replace(Lyre::State.profile_skills_path(@path), [{names:}]) }
   end

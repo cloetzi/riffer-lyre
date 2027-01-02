@@ -43,6 +43,8 @@ class Lyre::State
 
   def last_runs: () -> Lyre::State::LastRuns
 
+  def approvals: () -> Lyre::State::Approvals
+
   def keep_profile_skills: (Array[String] names) -> void
 
   def journal: (String channel) -> Lyre::State::Journal

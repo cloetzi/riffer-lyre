@@ -33,6 +33,7 @@ module Lyre::CLI::Chat
           forgetting: Lyre::Forgetting.new(state.eraser, conversations),
           news: conversations.news(CONVERSATION),
           offers: conversations.offers(CONVERSATION),
+          approvals: state.approvals,
           photos: Lyre::Photos.new(conversations.media, shown: agent.images?),
           clock:
         )

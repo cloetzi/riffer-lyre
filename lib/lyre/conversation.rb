@@ -18,6 +18,7 @@ class Lyre::Conversation
     forgetting:,
     news:,
     offers:,
+    approvals:,
     photos:,
     clock:,
     on_turn: -> (_messages, _stop_reason, _seconds, _approvals) { }
@@ -28,6 +29,7 @@ class Lyre::Conversation
     @forgetting = forgetting
     @news = news
     @saved_offers = offers
+    @saved_approvals = approvals
     @photos = photos
     @clock = clock
     @question = Lyre::OpenQuestion.new
@@ -52,6 +54,7 @@ class Lyre::Conversation
       earlier = question.current
       end_episode
       stop_reason = answer(again ? repeated(prompts) : prompts, @output)
+      hint_how_to_stop_asking
       question.drop if earlier && asked? && earlier.equal?(question.current)
       end_full_episode
       stop_reason
@@ -101,6 +104,7 @@ class Lyre::Conversation
     @messages = []
     @silent = false
     @approvals = {}
+    @allowed = []
     began = @clock.call
     # @type var stop_reason: Symbol?
     stop_reason = :failed
@@ -287,14 +291,29 @@ class Lyre::Conversation
 
   def approve(text, tool, seconds)
     outcome = outcome_of(text, seconds)
-    @approvals[outcome] = [*@approvals[outcome], tool] if %i[allowed refused timed_out].include?(outcome)
+    case outcome
+    when :allowed, :refused, :timed_out
+      record(outcome, tool)
+    end
 
     if outcome == :timed_out
       @silent = true
-      @output.notice("I got no answer, so I did not run `#{tool}`.")
+      @output.notice("I got no answer, so I did not run `#{tool.identifier}`.")
     end
 
     outcome
+  end
+
+  def record(outcome, tool)
+    @approvals[outcome] = [*@approvals[outcome], tool.identifier]
+    @saved_approvals.note(tool.server, tool.name, outcome, @clock.call)
+    @allowed |= [tool] if outcome == :allowed
+  end
+
+  def hint_how_to_stop_asking
+    due = @allowed.select { |tool| @saved_approvals.hint_due?(tool.server, tool.name) }
+    times = Lyre::State::Approvals::HINT_AFTER
+    due.each { |tool| @output.notice(Lyre::Mcp::ApprovalQuestion.hint(tool, times:)) }
   end
 
   def outcome_of(text, seconds)

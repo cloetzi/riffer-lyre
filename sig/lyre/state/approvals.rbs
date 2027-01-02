@@ -1,0 +1,31 @@
+class Lyre::State::Approvals
+  class Answered < Data
+    attr_reader answer: String
+    attr_reader at: String
+    attr_reader allowed_in_a_row: Integer
+    attr_reader hinted: bool
+
+    def self.new: (answer: String, at: String, allowed_in_a_row: Integer, hinted: bool) -> instance
+  end
+
+  FILE: String
+  HINT_AFTER: Integer
+
+  @path: String
+  @writes: Lyre::State::WriteLock
+  @mutex: Thread::Mutex
+
+  def initialize: (String path, Lyre::State::WriteLock writes) -> void
+
+  def note: (String server, String tool, :allowed | :refused | :timed_out answer, Time now) -> void
+
+  def hint_due?: (String server, String tool) -> bool
+
+  private
+
+  def change: (String server, String tool) { (Answered? before) -> Answered? } -> void
+
+  def read: () -> Hash[String, Hash[String, Answered]]
+
+  def save: (Hash[String, Hash[String, Answered]] servers) -> void
+end

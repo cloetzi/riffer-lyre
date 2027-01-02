@@ -161,6 +161,7 @@ describe Lyre::Conversation do
           forgetting: folder.forgetting,
           news: folder.news,
           offers: folder.offers,
+          approvals: folder.approvals,
           photos: folder.photos,
           clock: lambda {
             folder.now
@@ -610,6 +611,7 @@ describe Lyre::Conversation do
             forgetting: folder.forgetting,
             news: folder.news,
             offers: folder.offers,
+            approvals: folder.approvals,
             photos: folder.photos,
             clock:,
             on_turn:
@@ -645,6 +647,7 @@ describe Lyre::Conversation do
           forgetting: served.forgetting,
           news: served.news,
           offers: served.offers,
+          approvals: served.approvals,
           photos: served.photos,
           clock: -> { served.now },
           on_turn: -> (_messages, _reason, _seconds, approvals) { reports << approvals }
@@ -667,6 +670,30 @@ describe Lyre::Conversation do
       tools = ["server__greet"]
 
       assert_equal([{allowed: tools}, {refused: tools}, {timed_out: tools}, {}], reports)
+    ensure
+      served&.remove
+    end
+
+    def allowing(conversation, times)
+      question = conversation.question
+      unanswerable = lambda do
+        question.allow(question.delivered, "yes") if question.delivered
+        nil
+      end
+
+      times.times { turn(conversation, "Greet", unanswerable:) }
+    end
+
+    it "says once how to stop the question, after the answer to the fifth yes for a tool, also across a restart" do
+      served = ConversationFolder.new(mcp_url: run_server("greet").url, ask: ["greet"])
+      ScriptedProvider.answer_with(*[{tool_calls: [greeting]}, {content: "Done."}] * 6)
+      served.open { |conversation| allowing(conversation, 4) }
+      before = served.lines.grep(/allowed/).size
+      served.open { |conversation| allowing(conversation, 2) }
+      line = "You have allowed `greet` 5 times in a row. To stop me asking, move it from `ask` to `allow` " \
+        "under `mcp.servers.server.tools` in the settings."
+
+      assert_equal([0, [line]], [before, served.lines.grep(/allowed/)])
     ensure
       served&.remove
     end
