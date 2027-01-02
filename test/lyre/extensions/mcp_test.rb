@@ -40,8 +40,8 @@ describe Lyre::Extensions::Mcp do
     )
   end
 
-  def tools_of(offer)
-    registrar = offer.extension.trial({})
+  def tools_of(offer, episode = nil)
+    registrar = offer.extension.call(episode).trial({})
 
     assert_instance_of(Riffer::Rig::Registrar, registrar)
     registrar.tools
@@ -168,7 +168,7 @@ describe Lyre::Extensions::Mcp do
     end
 
     it "names the extension mcp" do
-      assert_equal("mcp", Lyre::Extensions::Mcp.call([], []).extension.name)
+      assert_equal("mcp", Lyre::Extensions::Mcp.call([], []).extension.call(nil).name)
     end
 
     it "leaves out a hidden tool, also when its name would clash" do
@@ -178,17 +178,45 @@ describe Lyre::Extensions::Mcp do
       assert_equal([["notes__say_hello"], []], [tools_of(offer).keys, offer.left_out])
     end
 
-    it "answers a call to a tool that asks with an error, without calling the server" do
+    def call_asking(offer, episode)
+      tool = tools_of(offer, episode).fetch("notes__delete")
+      tool.new.call_with_validation(context: Riffer::Agent::Context.new)
+    end
+
+    it "calls no tool that asks where nobody can approve it" do
       server = run_server("delete")
       offer = Lyre::Extensions::Mcp.call(connect({"notes" => server}), [settings("notes", ask: ["delete"])])
-      response = tools_of(offer)
-        .fetch("notes__delete")
-        .new
-        .call_with_validation(context: Riffer::Agent::Context.new)
+      response = call_asking(offer, nil)
 
       assert_equal(
-        [true, Lyre::Mcp::ApprovalRequired.call_tool("delete", {})["content"].first["text"], 0],
+        [true, Lyre::Mcp::AskingServer::ANSWERS.fetch(:unattended), 0],
         [response.error?, response.content, calls(server)]
+      )
+    end
+
+    it "gives a tool that asks the time to wait for the answer on top of its own" do
+      offer = Lyre::Extensions::Mcp.call(
+        connect({"notes" => run_server("delete")}),
+        [settings("notes", ask: ["delete"], timeout: 0.5)],
+        approval_seconds: 5
+      )
+      asked = []
+      approve = lambda do |*question|
+        asked << question
+        sleep(0.6)
+        :allowed
+      end
+
+      episode = Object.new
+      episode.define_singleton_method(:approve) { approve }
+      response = call_asking(offer, episode)
+
+      assert_equal(
+        [
+          "delete ran",
+          [["Allow `delete` on \"notes\" without arguments? Answer \"yes\" to allow it.", "notes__delete", 5]]
+        ],
+        [response.content, asked]
       )
     end
 

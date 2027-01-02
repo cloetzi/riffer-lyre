@@ -1,15 +1,15 @@
 module Lyre::Extensions::Mcp
   type definition = [Lyre::Mcp::Connection::json, Lyre::Mcp::Connection::json]
-  type offered_tool = [String, String?, (^() -> singleton(Riffer::Tool))?, String?, definition?]
+  type offered_tool = [String, String?, (^(Lyre::Mcp::AskingServer::approve approve) -> singleton(Riffer::Tool))?, String?, definition?]
 
   class Offer < Data
-    attr_reader extension: Riffer::Rig::Extension
+    attr_reader extension: ^(Lyre::Extensions::Episode? episode) -> Riffer::Rig::Extension
     attr_reader definitions: Hash[String, definition?]
     attr_reader down: Hash[String, String]
     attr_reader left_out: Array[String]
 
     def self.new: (
-      extension: Riffer::Rig::Extension,
+      extension: ^(Lyre::Extensions::Episode? episode) -> Riffer::Rig::Extension,
       definitions: Hash[String, definition?],
       down: Hash[String, String],
       left_out: Array[String]
@@ -24,11 +24,9 @@ module Lyre::Extensions::Mcp
 
   def self.load: (Lyre::Profile _profile, Hash[String, untyped] _settings) -> [Lyre::Extensions::Loaded, Array[String]]
 
-  def self.call: (Array[Lyre::Mcp::Server] servers, Array[Lyre::Config::Server] settings) -> Offer
+  def self.call: (Array[Lyre::Mcp::Server] servers, Array[Lyre::Config::Server] settings, ?approval_seconds: Integer | Float) -> Offer
 
-  def self.offered_tools: (Lyre::Mcp::Server server, Array[Lyre::Mcp::Connection::_ToolDefinition] definitions, Lyre::Config::Server settings) -> Array[offered_tool]
-
-  def self.caller_for: (Lyre::Mcp::Server server, String tool_name, Lyre::Config::Server settings) -> Lyre::Mcp::Tool::_ToolCaller?
+  def self.offered_tools: (Lyre::Mcp::Server server, Array[Lyre::Mcp::Connection::_ToolDefinition] definitions, Lyre::Config::Server settings, Integer | Float approval_seconds) -> Array[offered_tool]
 
   def self.definition_fault: (String identifier, Lyre::Mcp::Connection::_ToolDefinition definition) -> String?
 end

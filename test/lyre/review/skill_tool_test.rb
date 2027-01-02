@@ -20,7 +20,8 @@ describe Lyre::Review::SkillTool do
       clock: -> { Time.at(0) },
       forgetting: nil,
       tell: -> (_line) { },
-      ask: -> (_text, _yes) { }
+      ask: -> (_text, _yes) { },
+      approve: Lyre::Mcp::AskingServer::NOBODY
     )
   end
 

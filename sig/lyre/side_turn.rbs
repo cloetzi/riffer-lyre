@@ -3,7 +3,7 @@ class Lyre::SideTurn
   @sessions: Lyre::State::Sessions
   @learned: Lyre::State::Learned
   @clock: ^() -> Time
-  @on_turn: ^(Array[Riffer::Messages::Base], Symbol?, Float) -> void
+  @on_turn: ^(Array[Riffer::Messages::Base], Symbol?, Float, Hash[Symbol, Array[String]]) -> void
   @carried: ^(String room) -> Array[Riffer::Rig::Stores::MessageEntry]
   @cancelled: bool
   @runtime: Riffer::Rig::Runtime?
@@ -13,7 +13,12 @@ class Lyre::SideTurn
     sessions: Lyre::State::Sessions,
     learned: Lyre::State::Learned,
     clock: ^() -> Time,
-    on_turn: ^(Array[Riffer::Messages::Base] messages, Symbol? stop_reason, Float seconds) -> void
+    on_turn: ^(
+      Array[Riffer::Messages::Base] messages,
+      Symbol? stop_reason,
+      Float seconds,
+      Hash[Symbol, Array[String]] approvals
+    ) -> void
   ) { (String room) -> Array[Riffer::Rig::Stores::MessageEntry] } -> void
 
   def call: (String room, String text) -> [Symbol?, String?]

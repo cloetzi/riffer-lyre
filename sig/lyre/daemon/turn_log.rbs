@@ -13,7 +13,12 @@ class Lyre::Daemon::TurnLog
     model: Lyre::Config::Model
   ) -> void
 
-  def write: (Array[Riffer::Messages::Base] messages, Symbol? stop_reason, Float seconds) -> void
+  def write: (
+    Array[Riffer::Messages::Base] messages,
+    Symbol? stop_reason,
+    Float seconds,
+    Hash[Symbol, Array[String]] approvals
+  ) -> void
 
   private
 

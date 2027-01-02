@@ -117,6 +117,7 @@ class Lyre::Config
   DEFAULT_CARRY_MESSAGES: Integer
   DEFAULT_MAX_TOKENS: Integer
   DEFAULT_TIMEOUT: Integer
+  DEFAULT_APPROVAL_SECONDS: Integer
   DEFAULT_MAX_RESULT: Integer
   DEFAULT_SPEECH_TIMEOUT: Integer
 
@@ -150,6 +151,8 @@ class Lyre::Config
   def timezone: () -> String?
 
   def max_steps: () -> Integer
+
+  def approval_seconds: () -> (Integer | Float)
 
   def episodes: () -> Episodes
 

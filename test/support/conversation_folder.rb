@@ -12,7 +12,7 @@ class ConversationFolder
   attr_reader :sessions, :media, :learned, :eraser, :last_runs, :dir
   attr_accessor :now
 
-  def initialize(settings = {}, mcp_url: nil, allow: ["*"])
+  def initialize(settings = {}, mcp_url: nil, allow: ["*"], ask: [])
     @now = Time.at(0)
     @profile = ProfileFolder.new
     @dir = Dir.mktmpdir
@@ -22,7 +22,7 @@ class ConversationFolder
     @learned = Lyre::State::Learned.new(File.join(@dir, "learned"), writes, clock: -> { @now })
     @last_runs = Lyre::State::LastRuns.new(File.join(@dir, Lyre::State::LastRuns::FILE), writes)
     @eraser = Lyre::State::Eraser.new(@dir, writes)
-    server = {"url" => mcp_url, "insecure_http" => true, "tools" => {"allow" => allow}}
+    server = {"url" => mcp_url, "insecure_http" => true, "tools" => {"allow" => allow, "ask" => ask}}
     servers = mcp_url ? {"server" => server} : {}
     @profile.write("AGENTS.md", "Be terse.")
     @profile.write_settings("model" => "scripted/model", "mcp" => {"servers" => servers}, **settings)

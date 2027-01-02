@@ -30,7 +30,8 @@ describe Lyre::Extensions::Recall do
         source: nil,
         clock: nil,
         tell: nil,
-        ask: nil
+        ask: nil,
+        approve: nil
       )
     end
 

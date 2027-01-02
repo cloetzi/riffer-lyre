@@ -198,6 +198,7 @@ module Lyre::Config::Schema
           "max_tokens" => Leaf.new(check: POSITIVE_INTEGER_CHECK)
         }
       ),
+      "approvals" => Branch.new(children: {"timeout" => Leaf.new(check: POSITIVE_NUMBER_CHECK)}),
       "providers" => Branch.new(
         dynamic: Branch.new(
           children: {

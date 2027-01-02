@@ -20,7 +20,7 @@ class Lyre::Conversation
     offers:,
     photos:,
     clock:,
-    on_turn: -> (_messages, _stop_reason, _seconds) { }
+    on_turn: -> (_messages, _stop_reason, _seconds, _approvals) { }
   )
     @agent = agent
     @episodes = episodes
@@ -43,8 +43,9 @@ class Lyre::Conversation
 
   def id = @episodes.conversation
 
-  def turn(prompts, output, stopped:, again: false, joining: -> { [] })
+  def turn(prompts, output, stopped:, again: false, joining: -> { [] }, unanswerable: -> { :unattended })
     @stopped = stopped
+    @unanswerable = unanswerable
     @joining = joining
     reported do
       @output = noted(output)
@@ -98,13 +99,15 @@ class Lyre::Conversation
 
   def reported
     @messages = []
+    @silent = false
+    @approvals = {}
     began = @clock.call
     # @type var stop_reason: Symbol?
     stop_reason = :failed
     begin
       stop_reason = yield
     ensure
-      @on_turn.call(@messages, stop_reason, @clock.call - began)
+      @on_turn.call(@messages, stop_reason, @clock.call - began, @approvals)
     end
   end
 
@@ -178,6 +181,7 @@ class Lyre::Conversation
   def join(messages)
     prompts = @rest + @joining.call
     @rest = []
+    @silent = false if prompts.any?
     @prompts += prompts
     joined = prompts.map do |prompt|
       message = Riffer::Messages::User.new(prompt.text)
@@ -276,8 +280,29 @@ class Lyre::Conversation
       source:,
       clock: @clock,
       tell:,
-      ask:
+      ask:,
+      approve: -> (text, tool, seconds) { approve(text, tool, seconds) }
     )
+  end
+
+  def approve(text, tool, seconds)
+    outcome = outcome_of(text, seconds)
+    @approvals[outcome] = [*@approvals[outcome], tool] if %i[allowed refused timed_out].include?(outcome)
+
+    if outcome == :timed_out
+      @silent = true
+      @output.notice("I got no answer, so I did not run `#{tool}`.")
+    end
+
+    outcome
+  end
+
+  def outcome_of(text, seconds)
+    ended = @unanswerable.call
+    return ended if ended
+    return :timed_out if @silent
+
+    question.wait(text, @output, seconds:, &@unanswerable)
   end
 
   def ask_owner(text, yes)

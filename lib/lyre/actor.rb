@@ -40,6 +40,7 @@ class Lyre::Actor
     @running = false
     @stopped = false
     @closing = false
+    @leaving = false
     @cut = false
     failed = -> (error) { broken.call("conversation #{conversation.id}: ended by #{error}") }
     @worker = Lyre::Worker.start(failed:) { work }
@@ -47,9 +48,7 @@ class Lyre::Actor
 
   def post(prompt, output)
     prompt = prompt.with(text: prompt.text.scrub, said: prompt.said&.scrub)
-    unless owner_says?(prompt, STOP)
-      return add(Message.new(prompt:, output:, question: @conversation.question.delivered))
-    end
+    return receive(prompt, output) unless owner_says?(prompt, STOP)
 
     return if stop(output)
 
@@ -83,22 +82,28 @@ class Lyre::Actor
 
   def close
     @mutex.synchronize do
-      @closing = true
+      @closing = @leaving = true
       @waiting = @waiting.grep_v(Message)
       @arrived.signal
     end
 
     return if @worker.join(@close_seconds)
 
-    @mutex.synchronize do
-      @cut = true
-      cancel_turn
-    end
-
+    @mutex.synchronize { cut_turn }
     @worker.kill.join(@cancel_seconds) unless @worker.join(@cancel_seconds)
   end
 
   private
+
+  def receive(prompt, output)
+    question = @conversation.question
+    delivered = question.delivered
+    from_owner = prompt.source == "owner"
+    return output.done if from_owner && question.allow(delivered, prompt.said || prompt.text)
+
+    add(Message.new(prompt:, output:, question: delivered))
+    question.refuse(delivered) if from_owner
+  end
 
   def add(entry)
     @mutex.synchronize do
@@ -125,6 +130,20 @@ class Lyre::Actor
     @stopped = true
     @conversation.cancel
     @background.recheck
+  end
+
+  def cut_turn
+    @cut = true
+    cancel_turn
+  end
+
+  def unanswerable(from_owner)
+    @mutex.synchronize do
+      cut_turn if from_owner && @leaving
+      next :stopped if @stopped
+
+      :unattended if @closing || !from_owner
+    end
   end
 
   def work
@@ -182,6 +201,7 @@ class Lyre::Actor
       joined.map(&:prompt)
     end
 
+    unanswerable = -> { unanswerable(joinable) }
     # @type var stop_reason: Symbol?
     stop_reason = nil
     # @type var settled: String?
@@ -195,7 +215,7 @@ class Lyre::Actor
         else
           prompts = prompts.map { |prompt| fetch_attachments(prompt, message.question, output) }
           @background.settle(@conversation.id, stopped:)
-          stop_reason = @conversation.turn(prompts, output, again: !failed.nil?, stopped:, joining:)
+          stop_reason = @conversation.turn(prompts, output, again: !failed.nil?, stopped:, joining:, unanswerable:)
         end
 
         stop_reason
