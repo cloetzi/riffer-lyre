@@ -71,7 +71,7 @@ class Learning::Rehearsal
         profile,
         state_dir,
         dev: true,
-        input: owner,
+        lines: owner,
         output: owner,
         err: @err,
         env: @env,

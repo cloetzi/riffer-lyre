@@ -2,6 +2,7 @@
 
 require "English"
 require "fileutils"
+require "open3"
 require "rbconfig"
 
 class RunningLyre
@@ -28,6 +29,13 @@ class RunningLyre
     end
 
     $CHILD_STATUS.exitstatus
+  end
+
+  def talk(*)
+    Open3.popen2(@env, RbConfig.ruby, EXE, *, err: [@output, "a"]) do |input, output, process|
+      yield(input, output)
+      process.value.exitstatus
+    end
   end
 
   def output = File.read(@output)

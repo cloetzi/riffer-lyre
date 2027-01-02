@@ -14,5 +14,7 @@ class Lyre::State::Beside
     File.exist?(path) ? Lyre::State::Lines.read(path).flat_map { |line| line.fetch(:names) }.to_a : []
   end
 
+  def sign_ins = Lyre::State.sign_ins(@path, @writes)
+
   def learned(clock:) = Lyre::State::Learned.new(File.join(@path, "learned"), @writes, clock:)
 end

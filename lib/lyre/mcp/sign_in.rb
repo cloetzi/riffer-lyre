@@ -10,6 +10,19 @@ class Lyre::Mcp::SignIn
   REQUEST_SECONDS = 10
   REFUSED = [400, 401].freeze
   KEPT_SECRETS = 6
+  NO_STATE = "which this command can't use, because it has no state folder"
+
+  def self.of(server, oauth, saved)
+    needed = "MCP server \"#{server.name}\" needs a sign-in"
+    new(
+      name: server.name,
+      url: server.url,
+      client_id: oauth.client_id,
+      client_secret: oauth.client_secret,
+      saved: saved || Lyre::Mcp::NoSignIns,
+      problem: saved ? "#{needed}: run \"lyre mcp login #{server.name}\"" : "#{needed}, #{NO_STATE}"
+    )
+  end
 
   # @dynamic problem
   attr_reader :problem
@@ -42,6 +55,15 @@ class Lyre::Mcp::SignIn
   def secrets = @lock.synchronize { @secrets }
 
   def needed = Needed.new(@problem)
+
+  def client = {"client_id" => @client_id, "client_secret" => @client_secret}.compact
+
+  def save(client, tokens)
+    kept = @client_secret ? client.except("client_secret") : client
+    @saved.change(@name) { {"url" => @url, "client_id" => @client_id, "client" => kept, "tokens" => tokens} }
+  end
+
+  def forget = @saved.change(@name) { {} }
 
   def renew(stale, metadata_url)
     renewing = @lock.synchronize { @renewing ||= Thread.new { renew_saved(stale, metadata_url) } }
@@ -91,9 +113,7 @@ class Lyre::Mcp::SignIn
 
   def tokens_of(entry) = hash_at(entry, "tokens")
 
-  def client_of(entry)
-    hash_at(entry, "client").merge({"client_id" => @client_id, "client_secret" => @client_secret}.compact)
-  end
+  def client_of(entry) = hash_at(entry, "client").merge(client)
 
   def hash_at(entry, key)
     value = entry[key]

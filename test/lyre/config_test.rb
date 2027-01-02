@@ -331,10 +331,15 @@ describe Lyre::Config do
 
     it "takes the client of a server that needs a sign-in from the settings, and its secret from the environment" do
       env = {"CALENDAR_CLIENT" => "hunter2"}
-      servers = Lyre::Config.load(profile_with_oauth("client_id" => "lyre", "client_secret" => env.keys), env:).servers
+      servers = Lyre::Config
+        .load(
+          profile_with_oauth("client_id" => "lyre", "client_secret" => env.keys, "scopes" => ["read"]),
+          env:
+        )
+        .servers
 
       assert_equal(
-        [Lyre::Config::OAuth.new(client_id: "lyre", client_secret: "hunter2"), ["hunter2"]],
+        [Lyre::Config::OAuth.new(client_id: "lyre", client_secret: "hunter2", scopes: ["read"]), ["hunter2"]],
         [servers.first.oauth, servers.first.secrets]
       )
     end
@@ -342,7 +347,10 @@ describe Lyre::Config do
     it "needs no client for a server where clients register themselves" do
       server = Lyre::Config.load(profile_with_oauth({}), env: {}).servers.first
 
-      assert_equal([Lyre::Config::OAuth.new(client_id: nil, client_secret: nil), []], [server.oauth, server.secrets])
+      assert_equal(
+        [Lyre::Config::OAuth.new(client_id: nil, client_secret: nil, scopes: []), []],
+        [server.oauth, server.secrets]
+      )
     end
 
     it "works without a shared file" do

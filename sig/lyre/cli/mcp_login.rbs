@@ -1,0 +1,34 @@
+class Lyre::CLI::McpLogin
+  FAILED: String
+  UNCHANGED: String
+
+  @server: Lyre::Config::Server
+  @scopes: Array[String]
+  @sign_in: Lyre::Mcp::SignIn
+  @input: IO
+  @out: IO
+
+  def initialize: (
+    Lyre::Config::Server server,
+    Array[String] scopes,
+    Lyre::Mcp::SignIn sign_in,
+    input: IO,
+    out: IO
+  ) -> void
+
+  def run: () -> void
+
+  private
+
+  def challenge: () -> Hash[String, String]
+
+  def failed: (StandardError error) -> Lyre::Invalid
+
+  def allowed?: (Lyre::Mcp::Authorization::_Request request) -> bool
+
+  def explain: (String address) -> void
+
+  def read_parameters: () -> Hash[String, String]
+
+  def read_address: () -> String
+end

@@ -23,6 +23,8 @@ class Lyre::Mcp::SignIn
 
   KEPT_SECRETS: Integer
 
+  NO_STATE: String
+
   @name: String
   @url: String
   @client_id: String?
@@ -34,6 +36,8 @@ class Lyre::Mcp::SignIn
   @secrets: Array[String]
 
   attr_reader problem: String
+
+  def self.of: (Lyre::Config::Server server, Lyre::Config::OAuth oauth, _Saved? saved) -> Lyre::Mcp::SignIn
 
   def initialize: (
     name: String,
@@ -52,6 +56,12 @@ class Lyre::Mcp::SignIn
   def secrets: () -> Array[String]
 
   def needed: () -> Needed
+
+  def client: () -> entry
+
+  def save: (entry client, entry tokens) -> void
+
+  def forget: () -> void
 
   def renew: (String stale, String? metadata_url) -> void
 

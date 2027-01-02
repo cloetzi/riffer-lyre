@@ -54,6 +54,8 @@ class Lyre::Attachments
     [attachment.with(media_type:, sha256: media.keep(@conversation, bytes)), nil]
   rescue Lyre::Channel::AttachmentGone
     [attachment.with(sha256: nil), GONE]
+  rescue Lyre::Channel::AttachmentTooLarge
+    [attachment.with(sha256: nil), TOO_LARGE]
   end
 
   def refusal_of(attachment)

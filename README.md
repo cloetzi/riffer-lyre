@@ -133,7 +133,32 @@ A server that needs a sign-in has an `oauth` entry instead of a key. `{}` is eno
 }
 ```
 
-It needs an `https://` address, except on the same machine, and can't have an `Authorization` header as well. Lyre keeps the tokens in the state folder, in `runtime/mcp-tokens/`, and renews them by itself. While there is no valid one, it goes on without the tools of that server and says so once in the chat: `MCP server "calendar" needs a sign-in: run "lyre mcp login calendar"`. It uses a new sign-in within seconds, without a restart. When you change `url` or `client_id`, the old sign-in no longer counts. The command that signs in is [not there yet](https://github.com/cloetzi/riffer-lyre/issues/202). `lyre ask` has no state folder, so it can't use such a server.
+It needs an `https://` address, except on the same machine, and can't have an `Authorization` header as well. Lyre keeps the tokens in the state folder, in `runtime/mcp-tokens/`, and renews them by itself. While there is no valid one, it goes on without the tools of that server and says so once in the chat: `MCP server "calendar" needs a sign-in: run "lyre mcp login calendar"`. It uses a new sign-in within seconds, without a restart. When you change `url` or `client_id`, the old sign-in no longer counts. `lyre ask` has no state folder, so it can't use such a server.
+
+#### Sign in to an MCP server
+
+```sh
+lyre mcp login calendar --state /state profiles/example
+```
+
+This works while `lyre serve` or `lyre chat` runs, but a Lyre must have used the state folder before. It needs no browser and no open port on the machine where Lyre runs:
+
+1. Lyre shows where the server wants you to sign in, and the scopes that it asks for. Say "yes" only when you expect them, because the server chooses the address, and the scopes too unless the settings name them. With "no" nothing changes.
+2. Open the address that it prints in a browser on any device, and sign in.
+3. The browser then goes to `http://127.0.0.1:28467/callback` and shows an error page, because nothing answers there. Copy the whole address of that page, paste it into the terminal and press Enter. A terminal doesn't show what you paste. You have ten minutes for this.
+
+Lyre asks for the `scopes` in the settings. Without them it asks for those that the server names. Set them to give Lyre less, or when Lyre still says that a sign-in is needed after you have signed in, because some servers need more than they name.
+
+A server that doesn't let programs register themselves needs a client that you register by hand, in the settings of its sign-in server. Give it the redirect address `http://127.0.0.1:28467/callback`, exactly like this, and allow it the authorization code and refresh tokens. Then put its `client_id` into the settings, and name the variable with its secret in `client_secret` if it has one.
+
+Without a name, `lyre mcp login --state /state profiles/example` lists the servers with an `oauth` entry and says for each whether Lyre has a sign-in. `lyre mcp logout calendar --state /state profiles/example` deletes the sign-in from the state folder. The server doesn't hear of it, so remove Lyre's access there too if somebody else may have the tokens.
+
+| Exit status | Meaning                                                                                    |
+| ----------- | ------------------------------------------------------------------------------------------ |
+| 0           | Lyre is signed in or out, or the list is complete                                          |
+| 1           | Nothing was changed, for the reason on the error output, such as a "no" or a wrong address |
+| 2           | The command was used wrongly, or the profile folder does not exist                         |
+| 130         | Ctrl-C ended it                                                                            |
 
 ### Use a local model or a gateway
 
@@ -354,6 +379,7 @@ Nine commands work on a profile or its state folder. From a checkout of this rep
 | `lyre backup`  | Writes the state and the profile to one encrypted file |
 | `lyre restore` | Fills an empty state folder from a backup              |
 | `lyre learned` | Shows and takes back what Lyre learned                 |
+| `lyre mcp`     | Signs in to MCP servers and out again                  |
 
 ## Check a profile
 
@@ -442,6 +468,8 @@ Each line you type is a message. The answers go to the standard output as they a
 | Press Ctrl-C again            | Lyre leaves, also when the model has not reacted to the first one yet                |
 | End the input, such as Ctrl-D | Lyre answers the messages it has and leaves, so `echo "Hello" \| lyre chat` works too |
 
+`LYRE_RICH=1 lyre chat …` uses riffer-rig's terminal: answers with formatted Markdown, and a line editor in which the arrow keys bring back earlier messages. Each text then appears when it is complete, and everything else is shown between the messages instead of on the error output. This is an experiment, and it needs a terminal for the input and both outputs. Otherwise `lyre chat` stays as it is. Set `NO_COLOR` to have no colours.
+
 The conversation is saved in the state folder, and `lyre chat` continues it the next time. Lyre creates the folder. It must be outside the profile, only your user may be able to open it, and only one `lyre serve`, `lyre chat` or `lyre login` can use it at a time. To start afresh, name another folder.
 
 When a newer Lyre saves its state in another way, it updates the folder at its first start. It first copies the files it changes to `before-1/` in the folder, where 1 is the version of the old files, and never copies the encryption keys of Matrix. An older Lyre doesn't start with a folder that a newer one has updated.
@@ -512,7 +540,7 @@ When that folder is lost, run `lyre login` again. It finds that the account has 
 - It stays only in encrypted rooms where everyone is in `allowed`. It leaves every other room and says why, because others could read the answers.
 - It reads a message only when it came from a device that its verified owner has signed. It ignores everything else, and says so once in the room. If you wrote such a message yourself, verify that device in your app.
 - It shows that it is typing while it works on an answer, and splits a long answer into several messages.
-- It reads text. When you reply to a message, the model also gets the start of that message, if it is one of the last few hundred. To a photo, a voice message or a file it answers that it can't read them yet. It ignores edits and reactions.
+- It reads text. When you reply to a message, the model also gets the start of that message, if it is one of the last few hundred. It takes photos of up to 20 MB [when the model sees them](#let-the-model-see-photos). To voice messages, files, stickers, videos and locations it answers that it can't read them. It ignores edits and reactions.
 
 ## Run as a daemon
 
@@ -619,7 +647,7 @@ Then:
 
 1. Never start the old Lyre again. Both would answer the same messages.
 2. If the profile has a Matrix channel, run `lyre login`, because a backup holds nothing of the old sign-in.
-3. Sign in again to the MCP servers that Lyre asks for. A server may refuse a token that was renewed after the backup.
+3. Sign in again to the MCP servers that Lyre asks for, with [`lyre mcp login`](#sign-in-to-an-mcp-server). A server may refuse a token that was renewed after the backup.
 
 Messages that were waiting for an answer at the time of the backup are not answered after a restore, because the old Lyre may have done that. Send again what still matters.
 
@@ -662,7 +690,7 @@ docker compose run --rm -T lyre restore --state /state /profiles/example < lyre.
    docker compose up --detach
    ```
 
-`docker compose logs` shows what Lyre reports. The other commands work in the container too, but only one Lyre can use the state volume at a time: run `docker compose stop` before `lyre login` or `lyre chat`. Only [`lyre backup`](#back-up) and [`lyre learned`](#see-what-lyre-learned) work beside a running Lyre.
+`docker compose logs` shows what Lyre reports. The other commands work in the container too, but only one Lyre can use the state volume at a time: run `docker compose stop` before `lyre login` or `lyre chat`. Only [`lyre backup`](#back-up), [`lyre learned`](#see-what-lyre-learned) and [`lyre mcp`](#sign-in-to-an-mcp-server) work beside a running Lyre.
 
 ## Development
 
