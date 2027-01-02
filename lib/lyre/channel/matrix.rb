@@ -3,6 +3,13 @@
 class Lyre::Channel::Matrix
   ENDED = "the Matrix program ended by itself"
   FAILED = "reading from the Matrix program failed"
+  STOPPED = "the attachment was not waited for"
+  STOP_CHECK_SECONDS = 0.1
+  REFUSALS = {
+    "later" => Lyre::Channel::NotFetched,
+    "gone" => Lyre::Channel::AttachmentGone,
+    "too_large" => Lyre::Channel::AttachmentTooLarge
+  }.freeze
 
   def self.open(settings, folder:, env:, log:)
     new(settings.name, log:) { |position|
@@ -38,8 +45,21 @@ class Lyre::Channel::Matrix
     }
   end
 
-  def fetch_attachment(_reference, stopped:)
-    raise NotImplementedError, "the Matrix program passes on no attachments yet"
+  def fetch_attachment(reference, stopped:)
+    answer = Thread::Queue.new
+    request = open_request(answer, Lyre::Channel::NotFetched)
+    write(
+      {
+        "command" => "fetch",
+        "request" => request,
+        "reference" => reference,
+        "max_bytes" => Lyre::Attachments::MAX_BYTES
+      }
+    )
+    file = wait_for_file(request, answer, stopped)
+    raise file unless file.is_a?(String)
+
+    File.binread(file).tap { File.delete(file) }
   end
 
   def show_typing(room, active)
@@ -62,17 +82,30 @@ class Lyre::Channel::Matrix
 
   def send_part(room, text, transaction)
     answer = Thread::Queue.new
-    request = @mutex.synchronize do
-      raise Lyre::Channel::NotSent, @ended if @ended
+    request = open_request(answer, Lyre::Channel::NotSent)
+    write({"command" => "send", "request" => request, "room" => room, "text" => text, "transaction" => transaction})
+    sent = answer.pop || Lyre::Channel::NotSent.new(@ended)
+    sent.is_a?(String) ? sent : raise(sent)
+  end
+
+  def open_request(answer, refusal)
+    @mutex.synchronize do
+      raise refusal, @ended if @ended
 
       @requests += 1
       @waiting[@requests] = answer
       @requests
     end
+  end
 
-    write({"command" => "send", "request" => request, "room" => room, "text" => text, "transaction" => transaction})
-    sent = answer.pop
-    sent.is_a?(String) ? sent : raise(sent)
+  def wait_for_file(request, answer, stopped)
+    until answer.closed? || stopped.call
+      file = answer.pop(timeout: STOP_CHECK_SECONDS)
+      return file if file
+    end
+
+    taken = take_request(request).nil?
+    (answer.pop if taken) || Lyre::Channel::NotFetched.new(@ended || STOPPED)
   end
 
   def read(sidecar, connected, broken, moved, on_message)
@@ -86,10 +119,16 @@ class Lyre::Channel::Matrix
       when "position"
         @mutex.synchronize { moved.call(event.fetch("position")) if @receiving }
       when "sent"
-        take_request(event.fetch("request")) << event.fetch("id")
+        answer(event, event.fetch("id"))
       when "not_sent"
         refusal = event.fetch("room_gone") ? Lyre::Channel::RoomGone : Lyre::Channel::NotSent
-        take_request(event.fetch("request")) << refusal.new(event.fetch("problem"))
+        answer(event, refusal.new(event.fetch("problem")))
+      when "fetched"
+        file = event.fetch("file")
+        answer(event, file) || File.delete(file)
+      when "not_fetched"
+        refusal = REFUSALS.fetch(event.fetch("reason"))
+        answer(event, refusal.new(event.fetch("problem")))
       when "note"
         @log.call("channel #{@name}: #{event.fetch("text")}")
       else
@@ -109,12 +148,24 @@ class Lyre::Channel::Matrix
       id: event.fetch("id"),
       sent_at: Time.at(0, event.fetch("sent_at_ms"), :millisecond),
       reply_to: event.fetch("reply_to"),
-      attachments: []
+      attachments: event.fetch("attachments").map { |attachment| read_attachment(attachment) }
     )
     @mutex.synchronize { on_message.call(message) if @receiving }
   end
 
-  def take_request(number) = @mutex.synchronize { @waiting.fetch(number).tap { @waiting.delete(number) } }
+  def read_attachment(attachment)
+    Lyre::Attachment.new(
+      kind: attachment.fetch("kind"),
+      media_type: attachment.fetch("media_type"),
+      size: attachment.fetch("size"),
+      reference: attachment.fetch("reference"),
+      sha256: nil
+    )
+  end
+
+  def answer(event, result) = take_request(event.fetch("request"))&.tap { |waiting| waiting << result }
+
+  def take_request(number) = @mutex.synchronize { @waiting.delete(number) }
 
   def finish(reason, connected, broken)
     problem = "channel #{@name}: #{reason}"
@@ -123,7 +174,7 @@ class Lyre::Channel::Matrix
       @waiting.values
     end
 
-    waiting.each { |answer| answer << Lyre::Channel::NotSent.new(problem) }
+    waiting.each(&:close)
     connected << problem
     broken.call(problem) unless @closing
   end

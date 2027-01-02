@@ -31,6 +31,7 @@ pub enum Command {
     Compared { same: bool },
     Send { request: u64, room: OwnedRoomId, text: String, transaction: OwnedTransactionId },
     Typing { room: OwnedRoomId, active: bool },
+    Fetch { request: u64, reference: String, max_bytes: usize },
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -38,6 +39,33 @@ pub enum Command {
 pub struct Emoji {
     pub symbol: String,
     pub name: String,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+#[cfg_attr(test, derive(Deserialize))]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    Photo,
+    Voice,
+    File,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+#[cfg_attr(test, derive(Deserialize))]
+pub struct Attachment {
+    pub kind: Kind,
+    pub media_type: String,
+    pub size: u64,
+    pub reference: String,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+#[cfg_attr(test, derive(Deserialize))]
+#[serde(rename_all = "snake_case")]
+pub enum Refusal {
+    Later,
+    Gone,
+    TooLarge,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -74,6 +102,7 @@ pub enum Event {
         sent_at_ms: u64,
         text: String,
         reply_to: Option<OwnedEventId>,
+        attachments: Vec<Attachment>,
     },
     Position {
         position: String,
@@ -86,6 +115,15 @@ pub enum Event {
         request: u64,
         problem: String,
         room_gone: bool,
+    },
+    Fetched {
+        request: u64,
+        file: PathBuf,
+    },
+    NotFetched {
+        request: u64,
+        problem: String,
+        reason: Refusal,
     },
     Note {
         text: String,

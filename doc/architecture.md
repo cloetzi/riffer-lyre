@@ -92,7 +92,7 @@ threads at once), `fetch_attachment` gets a photo or recording whose reference
 came with a message, `stop`/`close` end it. The Matrix channel talks to the Rust
 sidecar in `sidecar/` over JSON lines (`sidecar/src/protocol.rs`); everything
 that decides whom to trust (message checks, room safety, login emoji) lives in
-the Rust program.
+the Rust program, which also downloads and decrypts attachments.
 
 ### Background work and jobs (`Lyre::Background`, `Lyre::Daemon::Jobs`)
 
