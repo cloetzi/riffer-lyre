@@ -604,7 +604,7 @@ After each turn, one line of JSON goes to the standard output. It never holds th
 | 0           | Lyre was told to stop and closed                           |
 | 1           | Lyre could not start, or a channel broke down, for the reason on the error output |
 | 2           | The command was used wrongly, or the folder does not exist |
-| 130         | Ctrl-C ended Lyre before it had started                    |
+| 130         | Ctrl-C ended Lyre before it began to connect               |
 
 ## See what Lyre learned
 

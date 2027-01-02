@@ -1,8 +1,16 @@
 module Lyre::Daemon
+  STOP_CHECK_SECONDS: Float
+
   def self.run: (
     Array[Lyre::Daemon::Router] routers,
     Lyre::Background background,
     Lyre::Daemon::Jobs jobs,
     stopping: Thread::Queue[String?]
   ) -> String?
+
+  def self.connected?: (
+    Array[Lyre::Daemon::Router] routers,
+    ^(String problem) -> void broken,
+    Thread::Queue[String?] stopping
+  ) -> bool
 end
