@@ -36,6 +36,7 @@ module Lyre::Config::Schema
   PLAIN_HTTP_SCHEME = %r{\Ahttp://}i
   HOMESERVER = %r{\Ahttps?://[^/?\#@$\s]+/?\z}i
   MATRIX_USER = /\A@[^:\s]+:\S+\z/
+  SCOPE = /\A[\x21\x23-\x5B\x5D-\x7E]+\z/
   LEARNING = %w[auto off].freeze
   SKILL_LEARNING = %w[ask auto off].freeze
   REASONING_LEVELS = %w[off low medium high xhigh max].freeze
@@ -49,6 +50,15 @@ module Lyre::Config::Schema
 
   KEY_CHECK = lambda do |value|
     value == [] ? "must name at least one environment variable" : STRING_ARRAY_CHECK.call(value)
+  end
+
+  CLIENT_ID_CHECK = lambda do |value|
+    value.is_a?(String) && !value.strip.empty? ? nil : "must be a string that is not empty"
+  end
+
+  SCOPES_CHECK = lambda do |value|
+    known = value.is_a?(Array) && value.all? { |scope| scope.is_a?(String) && SCOPE.match?(scope) }
+    known ? nil : "must be an array of scopes, each without spaces"
   end
 
   OPTIONS_CHECK = lambda do |value|
@@ -155,6 +165,7 @@ module Lyre::Config::Schema
   end
 
   HTTP_CHECK = -> (entry) { plain_http_problems("url", entry) }
+  SERVER_CHECK = -> (entry) { plain_http_problems("url", entry) + oauth_problems(entry) }
   HOMESERVER_HTTP_CHECK = -> (entry) { plain_http_problems("homeserver", entry) }
 
   ROLE = Branch.new(
@@ -230,6 +241,13 @@ module Lyre::Config::Schema
                   dynamic: Leaf.new(check: HEADER_VALUE_CHECK),
                   name_check: HEADER_NAME_CHECK
                 ),
+                "oauth" => Branch.new(
+                  children: {
+                    "client_id" => Leaf.new(check: CLIENT_ID_CHECK),
+                    "client_secret" => Leaf.new(check: KEY_CHECK),
+                    "scopes" => Leaf.new(check: SCOPES_CHECK)
+                  }
+                ),
                 "tools" => Branch.new(
                   children: {
                     "allow" => Leaf.new(check: STRING_ARRAY_CHECK),
@@ -239,7 +257,7 @@ module Lyre::Config::Schema
                 "timeout" => Leaf.new(check: POSITIVE_NUMBER_CHECK),
                 "max_result" => Leaf.new(check: POSITIVE_INTEGER_CHECK)
               },
-              cross_check: HTTP_CHECK
+              cross_check: SERVER_CHECK
             ),
             name_check: SERVER_NAME_CHECK
           )
@@ -270,10 +288,29 @@ module Lyre::Config::Schema
     [[key, "must use \"https://\" or set \"insecure_http\": true"]]
   end
 
+  def oauth_problems(entry)
+    oauth = entry["oauth"]
+    return [] unless oauth.is_a?(Hash)
+
+    url = entry["url"]
+    headers = entry["headers"]
+    authorized = headers.is_a?(Hash) && headers.keys.any? { |name| name.casecmp?("authorization") }
+    plain = url.is_a?(String) &&
+      http_url?(url) &&
+      !MCP::Client::OAuth::Discovery.secure_url?(without_placeholders(url))
+    [
+      ("can't be used together with an \"Authorization\" header" if authorized),
+      ("needs an \"https://\" url, so that nobody can read the token" if plain),
+      ("has a \"client_secret\" but no \"client_id\"" if oauth.key?("client_secret") && !oauth.key?("client_id"))
+    ].compact.map { |problem| ["oauth", problem] }
+  end
+
+  def without_placeholders(url) = url.gsub(Lyre::Config::Secrets::PLACEHOLDER, "1")
+
   def http_url?(value)
     return false unless value.match?(HTTP_SCHEME)
 
-    !URI.parse(value.gsub(Lyre::Config::Secrets::PLACEHOLDER, "1")).host.to_s.empty?
+    !URI.parse(without_placeholders(value)).host.to_s.empty?
   rescue URI::InvalidURIError
     false
   end

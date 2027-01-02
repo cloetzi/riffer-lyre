@@ -1,0 +1,79 @@
+class Lyre::Mcp::SignIn
+  type entry = Hash[String, Lyre::Mcp::Connection::json]
+
+  interface _Saved
+    def read: (String name) -> entry
+    def change: (String name) { (entry) -> entry } -> void
+  end
+
+  interface _Failure
+    def http_status: () -> Integer?
+    def is_a?: (Module) -> bool
+  end
+
+  class Needed < StandardError
+  end
+
+  class NotRenewed < StandardError
+  end
+
+  REQUEST_SECONDS: Integer
+
+  REFUSED: Array[Integer]
+
+  KEPT_SECRETS: Integer
+
+  @name: String
+  @url: String
+  @client_id: String?
+  @client_secret: String?
+  @saved: _Saved
+  @request_seconds: Integer | Float
+  @lock: Mutex
+  @renewing: Thread?
+  @secrets: Array[String]
+
+  attr_reader problem: String
+
+  def initialize: (
+    name: String,
+    url: String,
+    client_id: String?,
+    client_secret: String?,
+    saved: _Saved,
+    problem: String,
+    ?request_seconds: Integer | Float
+  ) -> void
+
+  def access_token: () -> String?
+
+  def signed_out?: () -> bool
+
+  def secrets: () -> Array[String]
+
+  def needed: () -> Needed
+
+  def renew: (String stale, String? metadata_url) -> void
+
+  def close: (Integer | Float seconds) -> void
+
+  private
+
+  def renew_saved: (String stale, String? metadata_url) -> void
+
+  def renewed: (entry entry, String stale, String? metadata_url) -> entry
+
+  def refused?: (_Failure error) -> bool
+
+  def ours?: (entry entry) -> bool
+
+  def tokens_of: (entry entry) -> entry
+
+  def client_of: (entry entry) -> entry
+
+  def hash_at: (entry entry, String key) -> entry
+
+  def text_at: (entry hash, String key) -> String?
+
+  def remember: (Array[String] texts) -> void
+end

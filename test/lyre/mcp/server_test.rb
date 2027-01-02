@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "support/mcp_test_server"
+require "support/signed_in_folder"
 
 describe Lyre::Mcp::Server do
   let(:events) { Queue.new }
@@ -316,6 +317,222 @@ describe Lyre::Mcp::Server do
       connected = connect_with_secrets(run_server(answers: {"tools/call" => answer}))
 
       assert_equal("#{"x" * 298}[s", greet(connected))
+    end
+  end
+
+  describe "with a sign-in" do
+    let(:folder) { SignedInFolder.new }
+    let(:account) { folder.account }
+    let(:connections) { [] }
+    let(:needed) { SignedInFolder::NEEDED }
+
+    after do
+      connections.each(&:close)
+      folder.remove
+    end
+
+    def run_guarded(era = :modern, **) = folder.run_server(era, **) { |mcp| define_tools(mcp) }
+
+    def connect_signed_in(server, wait: -> (_seconds) { sleep })
+      sign_in = folder.sign_in(server.url)
+      connection = Lyre::Mcp::Connection.new(url: server.url, timeout: 5, sign_in:)
+      connected = Lyre::Mcp::Server.connect_all({"calendar" => connection}, clock:, connect_seconds: 5, wait:).fetch(0)
+      connections << connected
+      connected
+    end
+
+    def connect_with_token(era = :modern, **)
+      server = run_guarded(era, **)
+      folder.write(server)
+      [server, connect_signed_in(server, wait: -> (seconds) { (events << seconds) && go_on.pop })]
+    end
+
+    def sign_in_again(server)
+      account.accept_again
+      folder.write(server)
+      go_on << true
+    end
+
+    def refuse_renewals = account.answer = -> { [400, {}, ["{\"error\": \"invalid_grant\"}"]] }
+
+    def state_of(connected) = [connected.listing.problem, tool_names(connected)]
+
+    it "is down and asks the server nothing when nobody has signed in" do
+      server = run_guarded
+
+      assert_equal([[needed, []], []], [state_of(connect_signed_in(server)), server.requests])
+    end
+
+    it "is down when the server wants more scopes before it connects" do
+      account.scope = "tools/list"
+
+      assert_equal([needed, []], state_of(connect_with_token.last))
+    end
+
+    it "connects as soon as somebody has signed in, without waiting for a pause" do
+      server = run_guarded
+      connected = connect_signed_in(server, wait: -> (seconds) { (events << seconds) && go_on.pop })
+      go_on << true
+      pauses = Array.new(2) { events.pop(timeout: 5) }
+      sign_in_again(server)
+      wait_until { connected.listing.problem.nil? }
+
+      assert_equal([[2, 2], "Hello"], [pauses, greet(connected)])
+    end
+
+    %i[modern legacy].each do |era|
+      it "renews the token when a #{era} server refuses it at the start" do
+        account.expire
+        connected = connect_with_token(era).last
+
+        assert_equal([nil, %w[greet wait], "Hello"], [*state_of(connected), greet(connected)])
+      end
+
+      it "renews the token during a call to a #{era} server" do
+        _server, connected = connect_with_token(era)
+        account.expire
+
+        assert_equal(["Hello", 1], [greet(connected), account.renewals.size])
+      end
+    end
+
+    it "renews once for two calls at the same moment" do
+      _server, connected = connect_with_token
+      account.expire
+      account.refuse_together(2)
+
+      texts = Array.new(2) { in_thread(connected, "greet") }.map(&:value)
+
+      assert_equal([%w[Hello Hello], 1], [texts, account.renewals.size])
+    end
+
+    it "goes down when the renewal is refused, and comes back after a new sign-in" do
+      server, connected = connect_with_token
+      account.expire
+      refuse_renewals
+      texts = [greet(connected), greet(connected)]
+      down = state_of(connected)
+      sign_in_again(server)
+      wait_until { connected.listing.problem.nil? }
+
+      assert_equal([[needed, needed], [needed, []], "Hello", 1], [texts, down, greet(connected), account.renewals.size])
+    end
+
+    it "can need a sign-in more than once" do
+      server, connected = connect_with_token
+      refuse_renewals
+      states = Array.new(2) do
+        account.expire
+        greet(connected)
+        down = connected.listing.problem
+        sign_in_again(server)
+        wait_until { connected.listing.problem.nil? }
+        down
+      end
+
+      assert_equal([needed, needed], states)
+    end
+
+    it "connects once when a call does so before it looks for the new sign-in" do
+      server = run_guarded
+      connected = connect_signed_in(server, wait: -> (_seconds) { (events << Thread.current) && go_on.pop })
+      looking = events.pop(timeout: 5)
+      folder.write(server)
+      text = greet(connected)
+      go_on << true
+      looking.join(5)
+
+      assert_equal(["Hello", 1], [text, methods_seen(server).count("tools/list")])
+    end
+
+    it "goes down when somebody takes the sign-in away" do
+      server, connected = connect_with_token
+      folder.write(server, tokens: {})
+
+      assert_equal([needed, [needed, []]], [greet(connected), state_of(connected)])
+    end
+
+    it "goes down when the renewal is refused while it reads the tools again" do
+      _server, connected = connect_with_token
+      account.expire
+      refuse_renewals
+      connected.read_tools_again
+
+      assert_equal([needed, []], state_of(connected))
+    end
+
+    it "goes down when the renewal is refused while it reconnects" do
+      _server, connected = connect_with_token(answers: {"tools/call" => break_call})
+      fail_call(connected)
+      account.expire
+      refuse_renewals
+      @now = 1.0
+
+      assert_equal([needed, [needed, []]], [greet(connected), state_of(connected)])
+    end
+
+    it "keeps the other tools when a call needs more scopes, and never asks for them" do
+      _server, connected = connect_with_token
+      account.scope = "greet"
+
+      assert_equal([needed, [nil, %w[greet wait]], 0], [greet(connected), state_of(connected), account.renewals.size])
+    end
+
+    it "needs a sign-in when the server wants more scopes after a renewal" do
+      _server, connected = connect_with_token
+      account.expire
+      account.scope = "greet"
+
+      assert_equal(needed, greet(connected))
+    end
+
+    it "is an ordinary failure when the server forbids a call for another reason" do
+      _server, connected = connect_with_token(answers: {"tools/call" => status(403)})
+
+      assert_match(/failed during the call.* status 403/, greet(connected))
+    end
+
+    it "pauses when the sign-in server can't be asked, and says that the call was not sent" do
+      _server, connected = connect_with_token
+      account.expire
+      account.answer = -> { [503, {}, []] }
+
+      assert_equal(
+        [
+          "MCP server \"calendar\" could not be reached, so the call was not sent: its sign-in could not be " \
+            "renewed: Token endpoint returned status 503.",
+          "MCP server \"calendar\" is down. The next try is possible in 1 seconds."
+        ],
+        Array.new(2) { greet(connected) }
+      )
+    end
+
+    it "says why at the start when the sign-in server can't be asked" do
+      account.expire
+      account.answer = -> { [503, {}, []] }
+
+      assert_match(/its tools are missing: its sign-in could not be renewed/, connect_with_token.last.listing.problem)
+    end
+
+    it "puts [secret] in place of the tokens, the old ones and the renewed ones" do
+      old = [account.access, account.refresh]
+      repeat = lambda do |request|
+        McpTestServer.json_rpc(request, error: {code: 1, message: [*old, account.access, account.refresh].join(" ")})
+      end
+
+      _server, connected = connect_with_token(answers: {"tools/call" => repeat})
+      account.expire
+
+      assert_equal("[secret] [secret] [secret] [secret]", greet(connected))
+    end
+
+    it "puts [secret] in place of a token that the sign-in server repeats" do
+      _server, connected = connect_with_token
+      account.expire
+      body = JSON.generate(error: "server_error", error_description: "no #{account.refresh}")
+      account.answer = -> { [500, {}, [body]] }
+
+      assert_match(/server_error: no \[secret\]\z/, greet(connected))
     end
   end
 

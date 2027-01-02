@@ -4,7 +4,8 @@ require "digest"
 require "json"
 
 class Lyre::Config
-  Server = Data.define(:name, :url, :headers, :secrets, :allow, :ask, :timeout, :max_result)
+  Server = Data.define(:name, :url, :headers, :secrets, :oauth, :allow, :ask, :timeout, :max_result)
+  OAuth = Data.define(:client_id, :client_secret)
   Channel = Data.define(:name, :homeserver, :user, :allowed, :store_key)
   Episodes = Data.define(:idle_hours, :carry_messages, :max_tokens)
   Provider = Data.define(:name, :url, :key, :options)
@@ -216,20 +217,33 @@ class Lyre::Config
       auth: server["auth"] || {},
       env: env
     )
+    oauth, oauth_problems = resolve_oauth(name, server["oauth"], env)
+    client_secret = oauth&.client_secret
     resolved = Server.new(
       name: name,
       url: filled.url,
       headers: filled.headers,
-      secrets: filled.secrets,
+      secrets: client_secret ? [*filled.secrets, client_secret] : filled.secrets,
+      oauth: oauth,
       allow: tools["allow"] || [],
       ask: tools["ask"] || [],
       timeout: server.fetch("timeout", DEFAULT_TIMEOUT),
       max_result: server.fetch("max_result", DEFAULT_MAX_RESULT)
     )
-    [resolved, problems]
+    [resolved, problems + oauth_problems]
   end
 
   private_class_method :resolve_server
+
+  def self.resolve_oauth(name, oauth, env)
+    return [nil, []] unless oauth
+
+    names = oauth["client_secret"]
+    secret, problems = Lyre::Config::Secrets.resolve_key("server", name, names: names, env: env) if names
+    [OAuth.new(client_id: oauth["client_id"], client_secret: secret), problems || []]
+  end
+
+  private_class_method :resolve_oauth
 
   def self.resolve_providers(settings, env)
     results = (settings["providers"] || {}).map do |name, provider|
@@ -256,7 +270,8 @@ class Lyre::Config
       fields = Lyre::Config::Secrets.fields(url: server.fetch("url"), headers: server["headers"] || {})
       # @type var no_variables: Array[String]
       no_variables = []
-      fields.flat_map { |field| auth.fetch(field, no_variables) }
+      fields.flat_map { |field| auth.fetch(field, no_variables) } +
+        (server.dig("oauth", "client_secret") || no_variables)
     end
 
     store_keys = channels(settings).flat_map(&:store_key)

@@ -1,0 +1,16 @@
+class Lyre::Mcp::Grant
+  @seconds: Integer | Float
+
+  attr_reader tokens: Hash[String, Lyre::Mcp::Connection::json]
+  attr_reader client_information: Hash[String, Lyre::Mcp::Connection::json]
+
+  def initialize: (
+    tokens: Hash[String, Lyre::Mcp::Connection::json],
+    client_information: Hash[String, Lyre::Mcp::Connection::json],
+    seconds: Integer | Float
+  ) -> void
+
+  def save_tokens: (Hash[String, Lyre::Mcp::Connection::json] tokens) -> void
+
+  def http_client_customizer: () -> ^(Faraday::Connection) -> void
+end

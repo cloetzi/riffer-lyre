@@ -149,6 +149,8 @@ class Lyre::State
     Lyre::State::Journal.new(File.join(runtime_folder("journals"), "#{channel}.jsonl"), @writes)
   end
 
+  def sign_ins = Lyre::State::SignIns.new(runtime_folder("mcp-tokens"), @writes)
+
   def learned(clock:) = Lyre::State::Learned.new(File.join(@path, "learned"), @writes, clock:)
 
   private

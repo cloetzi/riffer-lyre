@@ -4,6 +4,7 @@ class Lyre::Config
     attr_reader url: String
     attr_reader headers: Hash[String, String]
     attr_reader secrets: Array[String]
+    attr_reader oauth: OAuth?
     attr_reader allow: Array[String]
     attr_reader ask: Array[String]
     attr_reader timeout: Integer | Float
@@ -14,11 +15,19 @@ class Lyre::Config
       url: String,
       headers: Hash[String, String],
       secrets: Array[String],
+      oauth: OAuth?,
       allow: Array[String],
       ask: Array[String],
       timeout: Integer | Float,
       max_result: Integer
     ) -> instance
+  end
+
+  class OAuth < Data
+    attr_reader client_id: String?
+    attr_reader client_secret: String?
+
+    def self.new: (client_id: String?, client_secret: String?) -> instance
   end
 
   class Channel < Data
@@ -164,6 +173,8 @@ class Lyre::Config
   def self.resolve_servers: (Hash[String, untyped] settings, Hash[String, String] env) -> [Array[Server], Array[String]]
 
   def self.resolve_server: (String name, Hash[String, untyped] server, Hash[String, String] env) -> [Server, Array[String]]
+
+  def self.resolve_oauth: (String name, Hash[String, untyped]? oauth, Hash[String, String] env) -> [OAuth?, Array[String]]
 
   def self.resolve_providers: (Hash[String, untyped] settings, Hash[String, String] env) -> [Array[Provider], Array[String]]
 
