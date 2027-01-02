@@ -6,12 +6,17 @@ class Lyre::Forgetting
   OUT_OF_REACH = "I can't reach backups made earlier, the messages in the chat app itself, " \
     "or what the provider of a model keeps."
 
+  RUBY_RESET = "The variables and files of Ruby code are gone too, in every chat."
+  RUBY_LATER = "The sandbox can't be reached now, so the variables and files of Ruby code are still there. " \
+    "I delete them as soon as it is back."
+
   Refused = Data.define(:reason)
   Proposal = Data.define(:text, :found, :things)
 
-  def initialize(eraser, conversations)
+  def initialize(eraser, conversations, workspaces)
     @eraser = eraser
     @conversations = conversations
+    @workspaces = workspaces
     freeze
   end
 
@@ -35,10 +40,18 @@ class Lyre::Forgetting
 
   def delete(proposal)
     @conversations.erased(@eraser.erase(proposal.found))
-    "Deleted #{proposal.things}. #{OUT_OF_REACH}"
+    ["Deleted #{proposal.things}.", reset_workspaces, OUT_OF_REACH].compact.join(" ")
   end
 
   private
+
+  def reset_workspaces
+    workspaces = @workspaces
+    return workspaces.reset_all? { false } ? RUBY_RESET : RUBY_LATER if workspaces
+
+    @eraser.workspaces_erased
+    nil
+  end
 
   def things_in(found)
     counts = {

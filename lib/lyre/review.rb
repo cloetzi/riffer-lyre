@@ -118,6 +118,7 @@ class Lyre::Review
       learned: draft,
       source: -> { SOURCE },
       clock: @clock,
+      run_ruby: nil,
       chat: nil
     )
   end

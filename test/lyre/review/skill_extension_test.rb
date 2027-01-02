@@ -16,6 +16,7 @@ describe Lyre::Review::SkillExtension do
       learned: draft,
       source: -> { "review" },
       clock: -> { Time.at(0) },
+      run_ruby: nil,
       chat: nil
     )
     registrar = Lyre::Review::SkillExtension.call(draft, episode, profile_skills:, auto: false).trial({})

@@ -36,6 +36,8 @@ class Sandbox::Evaluator
 
   def drop: (String workspace) -> void
 
+  def keep: (Array[String] workspaces) -> void
+
   def close: () -> void
 
   def clear: () -> void

@@ -1,5 +1,5 @@
 class Sandbox::Workspaces
-  type answer = Hash[String, String | Integer | bool | nil]
+  type answer = Hash[String, String | Integer | bool | Array[String] | nil]
 
   @folders: Sandbox::Folders
   @evaluator: Sandbox::Evaluator
@@ -7,13 +7,15 @@ class Sandbox::Workspaces
 
   def initialize: (Sandbox::Folders folders, Sandbox::Evaluator evaluator) -> void
 
-  def run: (String workspace, String code, IO connection, ?needs_folder: bool) { () -> void } -> answer?
+  def run: (String workspace, String code, IO connection, ?files: Array[String]) { () -> void } -> answer?
 
   def store: (String workspace, String path, String bytes) -> answer?
 
   def read: (String workspace, String path) -> [answer?, String]
 
   def reset: (String workspace) -> answer?
+
+  def keep: (Array[String] workspaces, IO connection) -> answer?
 
   def reset_all: () -> answer?
 

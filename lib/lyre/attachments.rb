@@ -15,18 +15,13 @@ class Lyre::Attachments
   GONE = "An attachment can't be downloaded any more. Please send it again."
   HEARD = "Heard: \"%s\""
   STORED = "[It is in the workspace as \"%s\", %d bytes.]"
-  NOT_STORED = "I couldn't put your file into the sandbox. %s"
 
-  class NotStored < StandardError
-  end
-
-  def initialize(conversation, conversations, images:, speech:, files:, sandbox:, &fetch)
+  def initialize(conversation, conversations, images:, speech:, files:, &fetch)
     @conversation = conversation
     @conversations = conversations
     @images = images
     @speech = speech
     @files = files
-    @sandbox = sandbox
     @fetch = fetch
   end
 
@@ -67,8 +62,8 @@ class Lyre::Attachments
     when "heard"
       taken(attachment)
     else
-      sandbox = @sandbox
-      sandbox ? take_file(attachment, sandbox, stopped) : refused(attachment, NO_SANDBOX)
+      files = @files
+      files ? take_file(attachment, files, stopped) : refused(attachment, NO_SANDBOX)
     end
   end
 
@@ -87,17 +82,14 @@ class Lyre::Attachments
     taken(attachment.with(media_type:, sha256:))
   end
 
-  def take_file(attachment, sandbox, stopped)
+  def take_file(attachment, files, stopped)
     bytes, refusal = held(attachment) || download(attachment, stopped)
     return refused(attachment, refusal) unless bytes
 
     sha256 = @conversations.media.keep(@conversation, bytes)
-    filename = @files.name(attachment.filename || Lyre::FileName::UNNAMED, sha256)
-    path = Lyre::SentFiles.path(filename)
-    problem = sandbox.store(Lyre::Sandbox.workspace(@conversation), path, bytes, @files, &stopped)
-    raise NotStored, format(NOT_STORED, problem) if problem
-
-    taken(attachment.with(filename:, sha256:), place: format(STORED, path, bytes.bytesize))
+    filename = files.name(attachment.filename || Lyre::FileName::UNNAMED, sha256)
+    place = format(STORED, Lyre::SentFiles.path(filename), bytes.bytesize)
+    taken(attachment.with(filename:, sha256:), place:)
   end
 
   def held(attachment)

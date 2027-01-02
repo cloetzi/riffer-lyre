@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/fake_sandbox"
 require "support/forgetful_folder"
 
 describe Lyre::Forgetting do
@@ -77,6 +78,36 @@ describe Lyre::Forgetting do
       write("02")
 
       assert_includes(forgetting.propose([words, "Annie"]).text, "with \"my sister Ann\" or \"Annie\"?")
+    end
+  end
+
+  describe "#delete with a sandbox" do
+    let(:sandbox) { FakeSandbox.new }
+    let(:forgetting) do
+      folder = forgetful.folder
+      workspaces = Lyre::Workspaces.new(sandbox, folder.eraser) { [] }
+      Lyre::Forgetting.new(folder.eraser, folder.conversations, workspaces)
+    end
+
+    def delete
+      write("02")
+      forgetting.delete(forgetting.propose([words]))
+    end
+
+    it "resets it before it says so" do
+      assert_equal(
+        ["Deleted 1 message. #{Lyre::Forgetting::RUBY_RESET} #{out_of_reach}", [[:reset_all]]],
+        [delete, sandbox.calls]
+      )
+    end
+
+    it "says that the rest comes later while the sandbox is down" do
+      sandbox.down = true
+
+      assert_equal(
+        ["Deleted 1 message. #{Lyre::Forgetting::RUBY_LATER} #{out_of_reach}", true],
+        [delete, forgetful.folder.eraser.workspaces_left?]
+      )
     end
   end
 

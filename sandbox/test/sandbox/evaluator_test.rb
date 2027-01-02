@@ -146,6 +146,17 @@ describe Sandbox::Evaluator do
     end
   end
 
+  describe "#keep" do
+    it "drops the values of all others" do
+      value("1")
+      evaluator.keep(["a"])
+      kept = evaluator.values?("a")
+      evaluator.keep(["b"])
+
+      assert_equal([true, false], [kept, evaluator.values?("a")])
+    end
+  end
+
   describe "#close" do
     it "ends the process and can be called again" do
       value("1")

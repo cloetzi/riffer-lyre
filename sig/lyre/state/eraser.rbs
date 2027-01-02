@@ -45,6 +45,10 @@ class Lyre::State::Eraser
 
   def finish: () -> void
 
+  def workspaces_left?: () -> bool
+
+  def workspaces_erased: () -> void
+
   private
 
   def said: (Array[line] lines, Lyre::State::Redaction redaction) -> Array[line]

@@ -44,6 +44,10 @@ class Sandbox::Evaluator
     command("command" => "drop", "workspace" => workspace)
   end
 
+  def keep(workspaces)
+    (@workspaces - workspaces).each { |workspace| drop(workspace) }
+  end
+
   def close
     if (process = @process)
       kill

@@ -22,11 +22,15 @@ class Sandbox::Folders
 
   def read: (String workspace, String name) -> [String, String?]
 
+  def missing: (String workspace, Array[String] names) -> Array[String]
+
   def remove: (String workspace) -> void
 
-  def clear: () -> void
+  def keep: (Array[String] workspaces) -> void
 
   private
 
   def inside?: (String workspace, String name) -> bool
+
+  def steps: (String workspace, String name) -> Array[String]
 end

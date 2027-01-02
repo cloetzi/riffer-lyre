@@ -6,6 +6,7 @@ require "support/conversation_folder"
 require "support/owner_prompt"
 require "support/profile_folder"
 require "support/recorded_output"
+require "support/running_sandbox"
 require "support/scripted_provider"
 require "tmpdir"
 
@@ -64,6 +65,65 @@ describe Lyre::Conversations do
     end
 
     assert_equal(%w[user assistant], carried)
+  end
+
+  describe "with a sandbox" do
+    let(:sandbox) { RunningSandbox.new }
+    let(:settings) { {"model" => "scripted/model", "sandbox" => {"address" => "127.0.0.1:#{sandbox.port}"}} }
+
+    before { profile.write_settings(settings) }
+
+    after { sandbox.close }
+
+    def ruby(code) = {tool_calls: [{name: "ruby_eval", arguments: {code:}}]}
+
+    def values(calls)
+      results = calls.last.fetch(:messages).select { |message| message.fetch(:role).to_s == "tool" }
+      results.map { |message| message.fetch(:content).lines.last }
+    end
+
+    it "has one workspace for an episode, also after a restart, and resets it once the episode was over" do
+      provider = ScriptedProvider.answer_with(
+        ruby("x = 1"),
+        {content: "One."},
+        ruby("x + 1"),
+        {content: "Two."}
+      )
+      %w[First Second].each { |text| open { |conversations| say(conversations, text, []) } }
+      found = values(provider.calls)
+      open { |conversations| conversations.background([]).run_due }
+      kept = Dir.children(sandbox.workspaces).size
+      profile.write_settings(settings.merge("episodes" => {"idle_hours" => 0.000001}))
+      open { |conversations| conversations.background([]).run_due }
+
+      assert_equal([["=> 1", "=> 2"], 1, 0], [found, kept, Dir.children(sandbox.workspaces).size])
+    end
+
+    it "starts an episode in an empty workspace, also before the old one is reset" do
+      profile.write_settings(settings.merge("episodes" => {"idle_hours" => 0.000001}))
+      provider = ScriptedProvider.answer_with(
+        ruby("x = 1"),
+        {content: "One."},
+        ruby("defined?(x)"),
+        {content: "Two."}
+      )
+      %w[First Second].each { |text| open { |conversations| say(conversations, text, []) } }
+
+      assert_equal(["=> nil"], values(provider.calls))
+    end
+
+    it "runs Ruby beside the chats in a workspace that the background work resets" do
+      ScriptedProvider.answer_with
+      open do |conversations|
+        background = conversations.background([])
+        background.run_due
+        conversations.run_ruby_beside_chats.call("File.write('x', 'x')", -> { false })
+        used = Dir.children(sandbox.workspaces).size
+        background.run_due
+
+        assert_equal([1, 0], [used, Dir.children(sandbox.workspaces).size])
+      end
+    end
   end
 
   it "does the work of the sources given in the background" do

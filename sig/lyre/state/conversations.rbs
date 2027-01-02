@@ -29,6 +29,8 @@ class Lyre::State::Conversations
 
   def next_quiet_at: () -> Time?
 
+  def live_workspaces: () -> Array[String]
+
   def news: (String id) -> Lyre::State::News
 
   def offers: (String id) -> Lyre::State::Offers
