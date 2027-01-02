@@ -22,6 +22,8 @@ class Lyre::State::Journal::Incoming
 
   def self.line_of: (Lyre::State::Journal::cause cause) -> Lyre::State::Journal::line
 
+  def self.line_of_prompt: (Lyre::Prompt prompt) -> Hash[Symbol, untyped]
+
   def self.milliseconds: (Time time) -> Integer
 
   def initialize: () -> void
@@ -57,6 +59,8 @@ class Lyre::State::Journal::Incoming
   def saying_from: (Lyre::State::Journal::line line) -> Lyre::State::Journal::Saying
 
   def prompt_from: (Hash[Symbol, untyped] saved) -> Lyre::Prompt
+
+  def attachments_from: (Hash[Symbol, untyped] saved) -> Array[Lyre::Attachment]
 
   def prompts_from: (Array[Hash[Symbol, untyped]] saved) -> Array[Lyre::Prompt]
 

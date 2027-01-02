@@ -33,6 +33,8 @@ class Lyre::Channel::Matrix
 
   def send_text: (String room, String text, id: String) -> Array[Lyre::Channel::Shown]
 
+  def fetch_attachment: (String reference, stopped: ^() -> bool) -> String
+
   def show_typing: (String room, bool active) -> void
 
   def stop: () -> void

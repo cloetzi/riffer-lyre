@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/attachments"
 require "support/fake_channel"
 require "support/owner_prompt"
 require "tmpdir"
@@ -92,6 +93,20 @@ describe Lyre::Daemon::Router do
       prompt = Lyre::TimeStamp.owner_prompt("stop", text:, sent_at: now, ref: "$2")
 
       assert_equal([:post, "!home", prompt], asked.last)
+    end
+
+    it "passes on the attachments, with a word for each behind the owner's own words" do
+      start
+      channel.say("", id: "$1", sender: "@owner", sent_at: now, attachments: [Attachments.photo])
+      prompt = Lyre::TimeStamp.owner_prompt(
+        "",
+        text: "[photo]",
+        sent_at: now,
+        ref: "$1",
+        attachments: [Attachments.photo]
+      )
+
+      assert_equal([[:post, "!home", prompt]], asked)
     end
 
     it "ignores that a message replies to one that Lyre does not know" do

@@ -66,6 +66,21 @@ describe Lyre::History do
       )
     end
 
+    it "has a word in place of an attachment, also a second time, and names its file no more" do
+      sent = {kind: "photo", media_type: "image/jpeg", sha256: "abc"}
+      once = Lyre::History.last_said([owner("[photo]", said: "", attachments: [sent])], 1)
+      message = once.first.message
+
+      assert_equal(
+        ["[photo]", "", [{**sent, sha256: nil}], once],
+        [
+          message.fetch(:content).split("] ", 2).last,
+          *message.values_at(:said, :attachments),
+          Lyre::History.last_said(once, 1)
+        ]
+      )
+    end
+
     it "puts the time in front of a message once, however often it is carried" do
       once = Lyre::History.last_said([owner("First")], 1)
 

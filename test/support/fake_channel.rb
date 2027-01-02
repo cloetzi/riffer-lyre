@@ -30,8 +30,24 @@ class FakeChannel
 
   def wait_until_started = @started.pop(timeout: WAIT_SECONDS)
 
-  def say(text, room: "!home", sender: "@owner:example.org", id: "$#{@said += 1}", sent_at: Time.now, reply_to: nil)
-    @on_message.call(Lyre::Channel::Message.new(channel: "matrix", room:, sender:, text:, id:, sent_at:, reply_to:))
+  def say(
+    text,
+    room: "!home",
+    sender: "@owner:example.org",
+    id: "$#{@said += 1}",
+    sent_at: Time.now,
+    reply_to: nil,
+    attachments: []
+  )
+    @on_message.call(
+      Lyre::Channel::Message.new(channel: "matrix", room:, sender:, text:, id:, sent_at:, reply_to:, attachments:)
+    )
+  end
+
+  def fetch_attachment(reference, stopped:)
+    raise Lyre::Channel::NotFetched, "stopped" if stopped.call
+
+    "bytes of #{reference}"
   end
 
   def move_to(position) = @moved.call(position)

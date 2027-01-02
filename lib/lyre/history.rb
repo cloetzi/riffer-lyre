@@ -60,16 +60,21 @@ module Lyre::History
   end
 
   def said(saved, recorded_at)
-    content = saved[:said] || text_of(saved)
+    words = saved[:said] || text_of(saved)
+    content = Lyre::Placeholder.add_saved(words, saved)
     return if content.strip.empty?
 
     origin = saved.slice(:source, :ref, :job)
     if origin.fetch(:source) == "owner"
-      origin = {**origin, said: content}
+      origin = {**origin, said: words, attachments: without_files(saved)}.compact
       content = Lyre::TimeStamp.add(content, Time.new(recorded_at.to_s))
     end
 
     copy({role: saved.fetch(:role), content:, **origin}, recorded_at)
+  end
+
+  def without_files(saved)
+    saved[:attachments]&.map { |attachment| {**attachment, sha256: nil} }
   end
 
   def copy(message, recorded_at)

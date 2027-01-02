@@ -88,7 +88,8 @@ sees a failed send.
 
 A channel implements `Lyre::Channel::_Channel`: `start` receives messages and
 position updates from one thread, `send_text` sends (called from many room
-threads at once), `stop`/`close` end it. The Matrix channel talks to the Rust
+threads at once), `fetch_attachment` gets a photo or recording whose reference
+came with a message, `stop`/`close` end it. The Matrix channel talks to the Rust
 sidecar in `sidecar/` over JSON lines (`sidecar/src/protocol.rs`); everything
 that decides whom to trust (message checks, room safety, login emoji) lives in
 the Rust program.

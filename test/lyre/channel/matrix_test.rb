@@ -78,7 +78,8 @@ describe Lyre::Channel::Matrix do
           text: "Hello",
           id: "$1",
           sent_at: Time.at(1.5),
-          reply_to: nil
+          reply_to: nil,
+          attachments: []
         ),
         received.pop(timeout: 5)
       )

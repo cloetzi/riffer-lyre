@@ -28,9 +28,9 @@ describe Lyre::State::Journal::Recent do
 
   describe "#apply" do
     it "takes a message that came in" do
-      recent.apply({type: "received", id: "$1", room: "!home", text: "Hello"})
+      recent.apply({type: "received", id: "$1", room: "!home", text: "", attachments: [{kind: "photo"}]})
 
-      assert_equal("Hello", recent.piece_of("$1", "!home"))
+      assert_equal("[photo]", recent.piece_of("$1", "!home"))
     end
 
     it "keeps the last messages, and one that comes again only once" do

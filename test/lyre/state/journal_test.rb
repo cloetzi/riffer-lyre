@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/attachments"
 require "support/owner_prompt"
 require "tmpdir"
 
@@ -22,7 +23,8 @@ describe Lyre::State::Journal do
       text: "Hello \u{1F44B}",
       id:,
       sent_at: Time.at(1.5),
-      reply_to: nil
+      reply_to: nil,
+      attachments: []
     )
   end
 
@@ -52,6 +54,22 @@ describe Lyre::State::Journal do
     end
 
     assert_equal([Errno::ETIMEDOUT, [], []], [failure, journal.entries, reopened.entries])
+  end
+
+  it "has the attachments of a message and of its prompts after a restart, without their bytes" do
+    message = received("$1").with(attachments: [Attachments.photo])
+    sent = [Attachments.photo(sha256: "abc"), Attachments.photo(kind: "voice")]
+    joined = prompt.with(ref: "$2", attachments: sent)
+    journal.receive(message)
+    journal.receive(received("$2"))
+    journal.start("$1", [prompt.with(attachments: sent)])
+    journal.join("$1", joined)
+    first, second = reopened.entries
+
+    assert_equal(
+      [message, [prompt.with(attachments: sent)], [joined]],
+      [first.cause, first.prompts, second.prompts]
+    )
   end
 
   it "reads what it has noted" do

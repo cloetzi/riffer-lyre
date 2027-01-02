@@ -1,0 +1,32 @@
+class Lyre::Attachments
+  class Fetched < Data
+    attr_reader prompt: Lyre::Prompt
+    attr_reader lines: Array[String]
+
+    def self.new: (prompt: Lyre::Prompt, lines: Array[String]) -> instance
+  end
+
+  MAX_BYTES: Integer
+  MOST: Integer
+  ONLY_TEXT: String
+  TOO_MANY: String
+  TOO_LARGE: String
+  GONE: String
+
+  @conversation: String
+  @conversations: Lyre::State::Conversations
+  @fetch: ^(String reference, ^() -> bool stopped) -> String
+
+  def initialize: (
+    String conversation,
+    Lyre::State::Conversations conversations
+  ) { (String reference, ^() -> bool stopped) -> String } -> void
+
+  def fetch: (Lyre::Prompt prompt, stopped: ^() -> bool) -> Fetched
+
+  def release: () -> void
+
+  private
+
+  def take: (Lyre::Attachment attachment, ^() -> bool stopped) -> [Lyre::Attachment, String?]
+end

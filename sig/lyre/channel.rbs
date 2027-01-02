@@ -6,6 +6,13 @@ module Lyre::Channel
       moved: ^(String position) -> void
     ) { (Message) -> void } -> void
     def send_text: (String room, String text, id: String) -> Array[Shown]
+
+    # Called from the threads of the rooms, several at a time, and never from
+    # the thread that calls the block of `start`. Raises NotFetched when it may
+    # work later, and soon after `stopped` returns true, or AttachmentGone when
+    # it never can.
+    def fetch_attachment: (String reference, stopped: ^() -> bool) -> String
+
     def show_typing: (String room, bool active) -> void
     def stop: () -> void
     def close: () -> void
@@ -19,6 +26,7 @@ module Lyre::Channel
     attr_reader id: String
     attr_reader sent_at: Time
     attr_reader reply_to: String?
+    attr_reader attachments: Array[Lyre::Attachment]
 
     def self.new: (
       channel: String,
@@ -27,7 +35,8 @@ module Lyre::Channel
       text: String,
       id: String,
       sent_at: Time,
-      reply_to: String?
+      reply_to: String?,
+      attachments: Array[Lyre::Attachment]
     ) -> instance
   end
 
@@ -42,5 +51,11 @@ module Lyre::Channel
   end
 
   class RoomGone < StandardError
+  end
+
+  class NotFetched < StandardError
+  end
+
+  class AttachmentGone < StandardError
   end
 end

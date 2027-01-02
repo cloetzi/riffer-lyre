@@ -1,8 +1,12 @@
 # frozen_string_literal: true
 
 class Lyre::State::Conversations
-  def initialize(sessions, settings:, fingerprint:, clock:)
+  # @dynamic media
+  attr_reader :media
+
+  def initialize(sessions, media:, settings:, fingerprint:, clock:)
     @sessions = sessions
+    @media = media
     @settings = settings
     @fingerprint = fingerprint
     @clock = clock
@@ -15,6 +19,7 @@ class Lyre::State::Conversations
     offers = {}
     @offers = offers
     @episodes = sessions.conversations.to_h { |id| [id, build(id)] }
+    tidy_media
   end
 
   def episodes(id)
@@ -56,9 +61,17 @@ class Lyre::State::Conversations
       @offers.each { |id, offers| offers.replace(@sessions.offers(id)) }
       @unreviewed = unreviewed
     end
+
+    tidy_media
+  end
+
+  def release_media(conversation)
+    tidy_media if @media.release(conversation)
   end
 
   private
+
+  def tidy_media = @media.tidy { all.flat_map(&:media) }
 
   def all = @mutex.synchronize { @episodes.values }
 
@@ -80,7 +93,12 @@ class Lyre::State::Conversations
       settings: @settings,
       fingerprint: @fingerprint,
       clock: @clock,
-      closed: -> (episode) { @mutex.synchronize { @unreviewed << episode } }
+      closed: -> (episode) { note_closed(episode) }
     )
+  end
+
+  def note_closed(episode)
+    @mutex.synchronize { @unreviewed << episode }
+    tidy_media
   end
 end

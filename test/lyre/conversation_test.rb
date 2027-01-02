@@ -230,6 +230,28 @@ describe Lyre::Conversation do
       assert_equal([:cancelled, "What time is it?"], [reason, folder.said.first])
     end
 
+    it "asks the model nothing more when the turn was stopped while messages joined, and goes on with the next" do
+      with_greeter do |served|
+        provider = ScriptedProvider.answer_with({tool_calls: [greeting]}, {content: "Noon."})
+        requests = 0
+        stop = false
+        joining = lambda do
+          requests += 1
+          stop = requests == 2
+          []
+        end
+
+        reasons = served.open do |conversation|
+          [turn(conversation, "Greet me.", stopped: -> { stop }, joining:), turn(conversation, "Well?")]
+        end
+
+        assert_equal(
+          [%i[cancelled completed], ["Greet me.", "Hello from greet", "Well?"], 2, []],
+          [reasons, contents(provider.calls.last).reject(&:empty?), provider.calls.size, notices]
+        )
+      end
+    end
+
     it "does not repeat a message whose turn ran a tool, because the tool would run again" do
       with_greeter do |served|
         call = {tool_calls: [greeting]}
