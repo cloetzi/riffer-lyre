@@ -1,0 +1,5 @@
+{"request":"run","workspace":"room-1","code":"1 + 1"}
+{"request":"put","workspace":"room-1","path":"data/orders.csv","size":6}
+{"request":"get","workspace":"room-1","path":"data/orders.csv"}
+{"request":"reset","workspace":"room-1"}
+{"request":"reset_all"}

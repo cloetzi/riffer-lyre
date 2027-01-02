@@ -1,0 +1,67 @@
+class Sandbox::Evaluator
+  type result = Hash[String, String | bool | nil]
+
+  PROGRAM: String
+  ENVIRONMENT: Array[String]
+  MEMORY: Integer
+  RUN_SECONDS: Integer
+  STOP_SECONDS: Integer
+  CHUNK: Integer
+  MOST_LEFT_OUTPUT: Integer
+  LARGEST_REPORT: Integer
+  ENDED: String
+
+  @temporary: String
+  @env: Hash[String, String]
+  @memory: Integer?
+  @run_seconds: Integer | Float
+  @workspaces: Array[String]
+  @commands: IO
+  @reports: IO
+  @output: IO
+  @pid: Integer
+  @process: Thread?
+
+  def initialize: (
+    String temporary,
+    env: Hash[String, String],
+    memory: Integer?,
+    ?run_seconds: Integer | Float
+  ) -> void
+
+  def values?: (String workspace) -> bool
+
+  def run: (String workspace, String folder, String code, IO connection) -> result
+
+  def drop: (String workspace) -> void
+
+  def close: () -> void
+
+  def clear: () -> void
+
+  private
+
+  def running?: () -> bool
+
+  def start: () -> void
+
+  def spawn_options: (
+    IO commands,
+    IO reports,
+    IO output
+  ) -> Hash[Symbol | Integer | Array[Symbol], String | Integer | bool | IO]
+
+  def kill: () -> void
+
+  def command: (Hash[String, String] fields) -> void
+
+  def wait_for_report: (IO connection, Sandbox::CutText output) -> result
+
+  def readable: (Array[IO] ios, Integer | Float seconds) -> Array[IO]
+
+  def read_output: (Sandbox::CutText output) -> void
+
+  def finish: (Sandbox::CutText output, result report) -> result
+
+  def clock: () -> Float
+end

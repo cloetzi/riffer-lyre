@@ -1,0 +1,27 @@
+class Sandbox::Workspaces
+  type answer = Hash[String, String | Integer | bool | nil]
+
+  @folders: Sandbox::Folders
+  @evaluator: Sandbox::Evaluator
+  @turn: Thread::Mutex
+
+  def initialize: (Sandbox::Folders folders, Sandbox::Evaluator evaluator) -> void
+
+  def run: (String workspace, String code, IO connection) { () -> void } -> answer?
+
+  def store: (String workspace, String path, String bytes) -> answer?
+
+  def read: (String workspace, String path) -> [answer?, String]
+
+  def reset: (String workspace) -> answer?
+
+  def reset_all: () -> answer?
+
+  def end_values: () -> void
+
+  private
+
+  def take_turn: () { () -> answer? } -> answer?
+
+  def refusal: (String reason) -> answer
+end

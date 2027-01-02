@@ -1,0 +1,29 @@
+class Sandbox::Server
+  IDLE_SECONDS: Integer
+  CONNECTION_SECONDS: Integer
+  LONGEST_LINE: Integer
+  NOT_UNDERSTOOD: String
+
+  @workspaces: Sandbox::Workspaces
+  @idle_seconds: Integer | Float
+
+  def initialize: (Sandbox::Workspaces workspaces, ?idle_seconds: Integer | Float) -> void
+
+  def serve: (TCPServer listener) -> void
+
+  private
+
+  def handle: (TCPSocket connection) -> void
+
+  def parse: (String line) -> Hash[String, untyped]
+
+  def answer: (TCPSocket connection, Hash[String, untyped] request) -> void
+
+  def run: (TCPSocket connection, String workspace, String code) -> void
+
+  def put: (TCPSocket connection, String workspace, String path, untyped size) -> void
+
+  def refuse: (TCPSocket connection, ?String reason) -> void
+
+  def write: (TCPSocket connection, Sandbox::Workspaces::answer? event, ?String bytes) -> void
+end
