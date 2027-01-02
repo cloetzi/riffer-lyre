@@ -12,8 +12,8 @@ requested_tests = ENV.delete("TEST")&.split(",")
 whole_suite = requested_tests.nil? && !ENV.key?("TESTOPTS")
 
 Rake::TestTask.new(:test) do |t|
-  t.libs << "test" << "lib"
-  t.test_files = FileList[*(requested_tests || "test/**/*_test.rb")]
+  t.libs << "test" << "lib" << "sandbox/lib"
+  t.test_files = FileList[*(requested_tests || ["test/**/*_test.rb", "sandbox/test/**/*_test.rb"])]
   t.ruby_opts << "-rsupport/coverage" if whole_suite
   t.warning = false
 end
@@ -44,7 +44,7 @@ namespace(:rbs) do
 
   desc("Fail if a sig/ file has no lib/ counterpart (a file or a Zeitwerk namespace directory)")
   task(:lint_stale) do
-    stale = (Dir["sig/**/*.rbs"] - Dir["sig/_private/**/*.rbs"]).reject do |file|
+    stale = (Dir["{,sandbox/}sig/**/*.rbs"] - Dir["{,sandbox/}sig/_private/**/*.rbs"]).reject do |file|
       lib_path = file.sub("sig/", "lib/").delete_suffix(".rbs")
       File.exist?("#{lib_path}.rb") || Dir.exist?(lib_path)
     end
@@ -56,7 +56,7 @@ namespace(:rbs) do
   task(:lint_inline) do
     require_relative "rakelib/sig_check"
 
-    offences = SigCheck.inline_annotations(read_files("lib/**/*.rb"))
+    offences = SigCheck.inline_annotations(read_files("{,sandbox/}lib/**/*.rb"))
     abort(offences.join("\n")) unless offences.empty?
   end
 
@@ -64,9 +64,9 @@ namespace(:rbs) do
   task(:lint_data) do
     require_relative "rakelib/sig_check"
 
-    signatures = read_files("sig/**/*.rbs")
+    signatures = read_files("{,sandbox/}sig/**/*.rbs")
     offences = SigCheck.reopened_data_classes(signatures) +
-      SigCheck.mismatched_data_members(read_files("lib/**/*.rb"), signatures)
+      SigCheck.mismatched_data_members(read_files("{,sandbox/}lib/**/*.rb"), signatures)
     abort(offences.join("\n")) unless offences.empty?
   end
 
@@ -94,7 +94,7 @@ namespace(:rbs) do
 end
 
 namespace(:steep) do
-  desc("Type-check lib/ with Steep")
+  desc("Type-check lib/ and sandbox/ with Steep")
   task(:check) do
     sh("steep check --no-daemon #{ENV.fetch("STEEP_OPTS", "")}".strip)
   end

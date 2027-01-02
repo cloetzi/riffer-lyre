@@ -1,0 +1,3 @@
+module Sandbox
+  LARGEST_FILE: Integer
+end

@@ -5,6 +5,7 @@ require "simplecov"
 
 SimpleCov.start do
   enable_coverage(:branch)
-  cover("lib/**/*.rb")
+  cover("lib/**/*.rb", "sandbox/lib/**/*.rb")
+  skip("sandbox/lib/sandbox/boxes.rb")
   minimum_coverage(branch: 100)
 end

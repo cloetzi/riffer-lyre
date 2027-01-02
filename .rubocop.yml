@@ -50,12 +50,21 @@ Bottrall/NoInheritance:
     - Riffer::Skills::Backend
 
 # This is the one place where a thread's end is noticed. An error that is not a
-# StandardError ends a thread too, and nothing else would tell anyone.
+# StandardError ends a thread too, and nothing else would tell anyone. The
+# sandbox runs code that may raise anything, and answers with what it raised.
 Lint/RescueException:
   Exclude:
     - "lib/lyre/worker.rb"
+    - "sandbox/lib/sandbox/boxes.rb"
+
+# It owns the process in which the sandbox runs code, and that code can replace
+# the process-wide $stdout and $stderr, so it has to put them back.
+Bottrall/AmbientState:
+  EntryPoints:
+    - "sandbox/lib/sandbox/boxes.rb"
 
 Bottrall/NoMocking:
   # The gem's own code, which tests fake by injection rather than patching.
   OwnedNamespaces:
     - Lyre
+    - Sandbox

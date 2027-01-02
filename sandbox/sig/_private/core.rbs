@@ -1,0 +1,22 @@
+# The gem's signatures of these methods leave out arguments that Ruby takes.
+
+class Sandbox::Evaluator
+  def spawn: (
+    Hash[String, String] env,
+    String ruby,
+    String warnings,
+    String encoding,
+    String program,
+    Hash[Symbol | Integer | Array[Symbol], String | Integer | bool | IO] options
+  ) -> Integer
+end
+
+class IO
+  def self.select: (Array[IO] read, nil, nil, Integer | Float seconds) -> [Array[IO], Array[IO], Array[IO]]?
+                 | ...
+end
+
+class TCPServer
+  def self.new: (String host, Integer port) -> TCPServer
+              | ...
+end

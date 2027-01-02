@@ -1,0 +1,3 @@
+class Ruby::Box
+  def eval: (String code) -> Binding
+end

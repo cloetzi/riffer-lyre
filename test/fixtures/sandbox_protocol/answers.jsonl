@@ -1,0 +1,6 @@
+{"event":"started"}
+{"event":"finished","output":"","value":"2","error":null,"lost":false,"new_folder":true,"new_values":true}
+{"event":"stored","new_folder":false}
+{"event":"file","size":6}
+{"event":"reset"}
+{"event":"refused","reason":"There is no such file."}

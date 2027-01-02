@@ -11,3 +11,13 @@ target(:lib) do
 
   configure_code_diagnostics(D::Ruby.all_error)
 end
+
+target(:sandbox) do
+  signature("sandbox/sig")
+
+  check("sandbox/lib", "sandbox/server.rb", "sandbox/inner.rb")
+
+  library("fileutils", "find", "json", "socket")
+
+  configure_code_diagnostics(D::Ruby.all_error)
+end

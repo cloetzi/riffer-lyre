@@ -1,0 +1,38 @@
+class Sandbox::Boxes
+  type report = Hash[String, String | bool]
+
+  CODE: String
+  CHECK_SECONDS: Float
+  END_SECONDS: Integer
+
+  @commands: IO
+  @reports: IO
+  @stdout: IO
+  @stderr: IO
+  @process: Integer
+  @bindings: Hash[String, Binding]
+
+  def initialize: (IO commands, IO reports) -> void
+
+  def serve: () -> void
+
+  private
+
+  def run: (String workspace, String folder, String code) -> report
+
+  def evaluate: (String workspace, String folder, String code) -> report
+
+  def describe: (Exception error, String folder) -> String
+
+  def end_children: () -> void
+
+  def end_threads: () -> void
+
+  def other_threads: () -> Array[Thread]
+
+  def restore_outputs: () -> void
+
+  def restored: (Integer number, IO kept) -> IO
+
+  def clock: () -> Float
+end

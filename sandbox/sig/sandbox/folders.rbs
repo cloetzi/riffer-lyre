@@ -1,0 +1,32 @@
+class Sandbox::Folders
+  NAME: Regexp
+  OUTSIDE: String
+  FULL: String
+  NO_FILE: String
+  TOO_LARGE: String
+
+  @root: String
+  @write: ^(String path, String bytes) -> void
+
+  def self.delete: (String path) -> void
+
+  def initialize: (String root, ?write: ^(String path, String bytes) -> void) -> void
+
+  def path: (String workspace) -> String
+
+  def exist?: (String workspace) -> bool
+
+  def make: (String workspace) -> void
+
+  def store: (String workspace, String name, String bytes) -> String?
+
+  def read: (String workspace, String name) -> [String, String?]
+
+  def remove: (String workspace) -> void
+
+  def clear: () -> void
+
+  private
+
+  def inside?: (String workspace, String name) -> bool
+end

@@ -1,0 +1,14 @@
+class Sandbox::CutText
+  LIMIT: Integer
+
+  @kept: String
+  @size: Integer
+
+  def self.of: (String text) -> String
+
+  def initialize: () -> void
+
+  def <<: (String bytes) -> Sandbox::CutText
+
+  def to_s: () -> String
+end
