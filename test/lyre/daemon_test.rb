@@ -21,15 +21,31 @@ describe Lyre::Daemon do
     router
   end
 
-  def worker(name)
+  def connecting_router(name)
+    router(name).tap do |router|
+      recorded = events
+      router.define_singleton_method(:start) do |**|
+        recorded << [name, :start]
+        sleep
+      end
+    end
+  end
+
+  def worker(name, &started)
     worker = Object.new
     recorded = events
-    worker.define_singleton_method(:start) { |**| recorded << [name, :start] }
+    worker.define_singleton_method(:start) do |**|
+      recorded << [name, :start]
+      started&.call
+    end
+
     worker.define_singleton_method(:close) { recorded << [name, :close] }
     worker
   end
 
-  def run_daemon(*routers) = Lyre::Daemon.run(routers, worker(:background), worker(:jobs), stopping:)
+  def run_daemon(*routers, &)
+    Lyre::Daemon.run(routers, worker(:background), worker(:jobs, &), stopping:)
+  end
 
   def recorded = Array.new(events.size) { events.pop }
 
@@ -54,6 +70,28 @@ describe Lyre::Daemon do
       )
     end
 
+    it "closes everything when it is stopped while a channel still connects, and starts nothing more" do
+      running = Thread.new { run_daemon(connecting_router(:matrix), router(:signal)) }
+      started = events.pop(timeout: 10)
+      stopping << nil
+      ended = running.join(10)
+      running.kill
+
+      assert_equal(
+        [
+          %i[matrix start],
+          true,
+          [
+            *%i[matrix signal].product([:stop]),
+            %i[jobs close],
+            %i[background close],
+            *%i[matrix signal].product([:close])
+          ]
+        ],
+        [started, !ended.nil?, recorded]
+      )
+    end
+
     it "returns the problem of a channel that breaks down" do
       matrix = router(:matrix)
       running = Thread.new { run_daemon(matrix) }
@@ -65,8 +103,7 @@ describe Lyre::Daemon do
     end
 
     it "stops all channels, then the jobs and the background work, and only then closes the channels" do
-      stopping << nil
-      run_daemon(router(:matrix), router(:signal))
+      run_daemon(router(:matrix), router(:signal)) { stopping << nil }
 
       steps = %i[matrix signal].product([:start]) +
         [%i[background start], %i[jobs start]] +
