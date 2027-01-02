@@ -51,13 +51,22 @@ class Lyre::State::Episodes
 
   def entries = @carried || read
 
-  def media
-    return [] unless @open
+  def media = @open ? Lyre::State::Transcript.photos_in(entries) : []
 
-    Lyre::State::Transcript
-      .messages_in(entries)
-      .flat_map { |entry| entry.message.fetch(:attachments, []) }
-      .filter_map { |attachment| attachment.fetch(:sha256) }
+  def unproven_photos
+    saved = Lyre::State::Transcript.messages_in(entries)
+    answered = saved.rindex { |entry| entry.message.fetch(:source) == "model" } || 0
+    proven = Lyre::State::Transcript.photos_in(saved.take(answered))
+    Lyre::State::Transcript.photos_in(saved.drop(answered)).uniq - proven
+  end
+
+  def left_out
+    latest = @latest
+    latest && @open ? Lyre::State::Transcript.left_out(@sessions.read(latest.id)) : []
+  end
+
+  def leave_out(photos)
+    photos.each { |sha256| append(Lyre::State::LeftOut.new(sha256:, recorded_at: timestamp)) }
   end
 
   def close(reason, carry: nil)

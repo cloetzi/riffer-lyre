@@ -29,10 +29,15 @@ module Lyre::State::Transcript
       .each_with_index
       .filter_map { |entry, index| [entry.ref, index] if entry.is_a?(Lyre::State::Withdrawal) }
       .to_h
+    left_out = left_out(entries)
     entries.each_with_index.filter_map do |entry, index|
-      entry unless entry.is_a?(Riffer::Rig::Stores::MessageEntry) && index < withdrawn.fetch(entry.message[:ref], 0)
+      next entry unless entry.is_a?(Riffer::Rig::Stores::MessageEntry)
+
+      without_photos(entry, left_out) unless index < withdrawn.fetch(entry.message[:ref], 0)
     end
   end
+
+  def left_out(entries) = entries.filter_map { |entry| entry.sha256 if entry.is_a?(Lyre::State::LeftOut) }
 
   def snapshot(id, entries)
     messages = messages_in(entries).map(&:message)
@@ -58,7 +63,27 @@ module Lyre::State::Transcript
     entries.flat_map { |entry| entry.is_a?(Riffer::Rig::Stores::MessageEntry) ? [entry] : [] }
   end
 
+  def photos_in(entries)
+    messages_in(entries)
+      .flat_map { |entry| entry.message.fetch(:attachments, []) }
+      .filter_map { |attachment| attachment.fetch(:sha256) }
+  end
+
   private
+
+  def without_photos(entry, names)
+    attachments = entry.message[:attachments]
+    return entry unless attachments&.any? { |attachment| names.include?(attachment.fetch(:sha256)) }
+
+    left = attachments.map do |attachment|
+      names.include?(attachment.fetch(:sha256)) ? {**attachment, sha256: nil} : attachment
+    end
+
+    Riffer::Rig::Stores::MessageEntry.new(
+      message: {**entry.message, attachments: left},
+      recorded_at: entry.recorded_at
+    )
+  end
 
   def origin_of(message, prompt)
     case message.role

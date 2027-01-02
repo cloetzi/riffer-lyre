@@ -1,5 +1,6 @@
 class Lyre::Conversation
   TOO_LONG: String
+  PHOTO_REFUSED: String
   STILL_TOO_LONG: String
   BROKEN_OFF: String
 
@@ -23,6 +24,7 @@ class Lyre::Conversation
   @silent: bool
   @unanswerable: ^() -> (:unattended | :stopped)?
   @wrote: ^() -> bool
+  @refusal_told: bool
   @messages: Array[Riffer::Messages::Base]
   @stopped: ^() -> bool
   @runtime: Riffer::Rig::Runtime?
@@ -99,13 +101,21 @@ class Lyre::Conversation
 
   def attempt: (Array[Lyre::Prompt] prompts, Lyre::Turn::_Output output) -> Symbol?
 
+  def ask_model: (Array[Lyre::Prompt] prompts, Lyre::Turn::_Output output) -> Symbol?
+
+  def tell_refusal: () -> void
+
+  def without_refused: (Lyre::Prompt prompt) -> Lyre::Prompt
+
   def join: (Array[Riffer::Messages::Base] messages) -> Array[Riffer::Messages::Base]?
 
   def show_photos: (Array[Riffer::Messages::Base] messages) -> Array[Riffer::Messages::Base]
 
   def keep: (Riffer::Messages::Base message, Lyre::Prompt prompt) -> void
 
-  def keep_images: (Riffer::Messages::User message) -> void
+  def keep_images: (Riffer::Messages::User message) -> Riffer::Messages::User
+
+  def not_kept: (Lyre::Attachment::saved image) -> Lyre::Attachment::saved
 
   def repeat: (Lyre::Turn::_Output output) -> Symbol?
 

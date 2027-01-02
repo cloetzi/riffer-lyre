@@ -1,4 +1,7 @@
 class Lyre::Photos
+  MOST_BYTES: Integer
+  NOT_SHOWN: String
+
   @media: Lyre::State::Media
   @shown: bool
 
@@ -8,9 +11,22 @@ class Lyre::Photos
 
   def keep: (String conversation, Array[Riffer::Messages::User::FilePart] files) -> Array[Lyre::Attachment::saved]
 
-  def add_saved: (Hash[Symbol, untyped] saved) -> Hash[Symbol, untyped]
+  def add_saved: (Array[Hash[Symbol, untyped]] messages) -> Array[Hash[Symbol, untyped]]
+
+  def limit: (Array[Riffer::Messages::Base] messages) -> Array[Riffer::Messages::Base]
 
   private
 
-  def files_of: (Array[Hash[Symbol, untyped]] attachments) -> Array[Riffer::Messages::User::FilePart]
+  def new_budget: () -> Lyre::Photos::Budget
+
+  def with_files: (Hash[Symbol, untyped] saved, Lyre::Photos::Budget budget) -> Hash[Symbol, untyped]
+
+  def within: (Riffer::Messages::User message, Lyre::Photos::Budget budget) -> Riffer::Messages::User
+
+  def files_of: (
+    Array[Hash[Symbol, untyped]] attachments,
+    Lyre::Photos::Budget budget
+  ) -> Array[Riffer::Messages::User::FilePart]
+
+  def file_of: (Hash[Symbol, untyped] attachment, Lyre::Photos::Budget budget) -> Riffer::Messages::User::FilePart?
 end

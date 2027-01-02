@@ -13,6 +13,8 @@ module Lyre::State::Entries
       {type: "line", source: "lyre", **entry.to_h}
     when Lyre::State::Withdrawal
       {type: "withdrawal", **entry.to_h}
+    when Lyre::State::LeftOut
+      {type: "left_out", **entry.to_h}
     when Lyre::State::Closing
       {type: "closing", **entry.to_h}
     when Lyre::State::Review
@@ -48,6 +50,8 @@ module Lyre::State::Entries
       Lyre::State::Line.new(text: saved.fetch(:text), recorded_at:)
     when "withdrawal"
       Lyre::State::Withdrawal.new(ref: saved.fetch(:ref), recorded_at:)
+    when "left_out"
+      Lyre::State::LeftOut.new(sha256: saved.fetch(:sha256), recorded_at:)
     when "closing"
       Lyre::State::Closing.new(reason: saved.fetch(:reason), recorded_at:)
     when "review"

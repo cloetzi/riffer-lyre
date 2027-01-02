@@ -8,6 +8,8 @@ class Lyre::Conversation
   BROKEN_OFF = "The answer to this message broke off: \"%s\"\n" \
     "What was already done for it is above. Go on from there and answer it."
 
+  PHOTO_REFUSED = "My model could not take a picture in this chat, so it goes on without it."
+
   # @dynamic question
   attr_reader :question
 
@@ -112,6 +114,7 @@ class Lyre::Conversation
   def reported
     @messages = []
     @silent = false
+    @refusal_told = false
     @approvals = {}
     @allowed = []
     began = @clock.call
@@ -165,6 +168,7 @@ class Lyre::Conversation
       return [Lyre::Prompt.new(text:, source: "lyre", ref: nil, said: nil, attachments: [])]
     elsif asked.any?
       close
+      @messages = []
       asked.each { |ref| @episodes.withdraw(ref) }
     end
 
@@ -172,6 +176,41 @@ class Lyre::Conversation
   end
 
   def attempt(prompts, output)
+    ask_model(prompts, output)
+  rescue Riffer::Error => e
+    raise unless Lyre::RefusedPhoto.reported_by?(e)
+
+    refused = @episodes.unproven_photos
+    raise if refused.empty?
+
+    close
+    @episodes.leave_out(refused)
+    tell_refusal
+    ask_model(repeated(@prompts), output)
+  end
+
+  def tell_refusal
+    @output.notice(PHOTO_REFUSED) unless @refusal_told
+    @refusal_told = true
+  end
+
+  def without_refused(prompt)
+    sent = prompt.attachments
+    return prompt if sent.empty?
+
+    left_out = @episodes.left_out
+    attachments = sent.map do |attachment|
+      left_out.include?(attachment.sha256) ? attachment.with(sha256: nil) : attachment
+    end
+
+    return prompt if attachments == sent
+
+    tell_refusal
+    prompt.with(attachments:)
+  end
+
+  def ask_model(prompts, output)
+    prompts = prompts.map { |prompt| without_refused(prompt) }
     @prompts = prompts.first(1)
     @rest = prompts.drop(1)
     @unshown = @prompts.fetch(0)
@@ -192,7 +231,7 @@ class Lyre::Conversation
   end
 
   def join(messages)
-    prompts = @rest + @joining.call
+    prompts = @rest + @joining.call.map { |prompt| without_refused(prompt) }
     @rest = []
     @silent = false if prompts.any?
     @prompts += prompts
@@ -202,7 +241,7 @@ class Lyre::Conversation
       @photos.add(message, prompt.attachments)
     end
 
-    show_photos(messages) + joined unless @stopped.call
+    @photos.limit(show_photos(messages) + joined) unless @stopped.call
   end
 
   def show_photos(messages)
@@ -220,9 +259,18 @@ class Lyre::Conversation
   end
 
   def keep_images(message)
-    @episodes.save_images(message, @photos.keep(id, message.files))
+    kept = @photos.keep(id, message.files)
+    left_out = @episodes.left_out
+    shown = kept.map { |image| left_out.include?(image[:sha256]) ? not_kept(image) : image }
+    @episodes.save_images(message, shown)
     @messages << message
+    return message if shown == kept
+
+    saved = {role: "user", content: message.content, id: message.id, source: "tool", attachments: shown}
+    @photos.add_saved([saved]).map { |with_files| Riffer::Messages::User.from_hash(with_files) }.fetch(0)
   end
+
+  def not_kept(image) = {kind: image[:kind], media_type: image[:media_type], sha256: nil}
 
   def repeat(output)
     stop_reason = attempt(@prompts, output)
@@ -279,7 +327,7 @@ class Lyre::Conversation
       mcp:,
       episode: offered(episode.to_s),
       also: @joins,
-      snapshot: {**snapshot, messages: snapshot.fetch(:messages).map { |message| @photos.add_saved(message) }}
+      snapshot: {**snapshot, messages: @photos.add_saved(snapshot.fetch(:messages))}
     )
   end
 

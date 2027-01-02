@@ -15,6 +15,10 @@ module Lyre::State::Transcript
 
   def standing: (Array[Lyre::State::Entries::entry] entries) -> Array[Lyre::State::Entries::entry]
 
+  def left_out: (Array[Lyre::State::Entries::entry] entries) -> Array[String]
+
+  def photos_in: (Array[Lyre::State::Entries::entry] entries) -> Array[String]
+
   def snapshot: (String? id, Array[Lyre::State::Entries::entry] entries) -> Hash[Symbol, untyped]
 
   def last_at: (Array[Lyre::State::Entries::entry] entries) -> Time
@@ -22,6 +26,8 @@ module Lyre::State::Transcript
   def messages_in: (Array[Lyre::State::Entries::entry] entries) -> Array[Riffer::Rig::Stores::MessageEntry]
 
   private
+
+  def without_photos: (Riffer::Rig::Stores::MessageEntry entry, Array[String] names) -> Riffer::Rig::Stores::MessageEntry
 
   def origin_of: (Riffer::Messages::Base message, Lyre::Prompt prompt) -> Hash[Symbol, untyped]
 

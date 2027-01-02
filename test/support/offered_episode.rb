@@ -23,7 +23,7 @@ module OfferedEpisode
       tell: told.method(:<<).to_proc,
       ask: -> (text, yes) { asked[text] = yes },
       approve: Lyre::Mcp::AskingServer::NOBODY,
-      show: -> (_message) { }
+      show: -> (message) { message }
     )
   end
 end
