@@ -32,6 +32,8 @@ class Lyre::Agent
 
   def speech: () -> Lyre::Config::Speech?
 
+  def sandbox: () -> Lyre::Sandbox?
+
   def channels: () -> Array[Lyre::Config::Channel]
 
   def episodes: () -> Lyre::Config::Episodes

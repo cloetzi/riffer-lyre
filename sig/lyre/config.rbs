@@ -148,6 +148,8 @@ class Lyre::Config
 
   def speech: () -> Speech?
 
+  def sandbox: () -> Lyre::Sandbox?
+
   def timezone: () -> String?
 
   def max_steps: () -> Integer

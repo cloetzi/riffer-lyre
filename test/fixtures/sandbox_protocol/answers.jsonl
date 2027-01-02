@@ -4,3 +4,4 @@
 {"event":"file","size":6}
 {"event":"reset"}
 {"event":"refused","reason":"There is no such file."}
+{"event":"no_folder"}

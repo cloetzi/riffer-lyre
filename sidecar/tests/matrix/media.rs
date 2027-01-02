@@ -118,6 +118,7 @@ async fn says_what_the_sender_claims_about_an_attachment() {
     captioned.info = Some(Box::new(info));
     let music = AudioMessageEventContent::encrypted("song.mp3".into(), file.clone());
     let mut named = FileMessageEventContent::encrypted("letter.pdf".into(), file.clone());
+    named.body = "please read".into();
     named.filename = Some("letter.pdf".into());
     let reference = serde_json::to_string(&file).unwrap();
     let messages = vec![
@@ -127,13 +128,15 @@ async fn says_what_the_sender_claims_about_an_attachment() {
         MessageType::File(named),
     ];
     let claims = [
-        ("my cat", Kind::Photo, "image/jpeg", 7),
-        ("", Kind::Voice, "audio/ogg", 5),
-        ("", Kind::File, "application/octet-stream", 0),
-        ("", Kind::File, "application/octet-stream", 0),
+        ("my cat", Kind::Photo, "image/jpeg", 7, None),
+        ("", Kind::Voice, "audio/ogg", 5, None),
+        ("", Kind::File, "application/octet-stream", 0, Some("song.mp3")),
+        ("please read", Kind::File, "application/octet-stream", 0, Some("letter.pdf")),
     ];
-    let expected = claims.map(|(text, kind, media_type, size)| {
-        (text.to_owned(), vec![Attachment { kind, media_type: media_type.into(), size, reference: reference.clone() }])
+    let expected = claims.map(|(text, kind, media_type, size, filename)| {
+        let filename = filename.map(str::to_owned);
+        let reference = reference.clone();
+        (text.to_owned(), vec![Attachment { kind, media_type: media_type.into(), size, filename, reference }])
     });
     assert_eq!(pass_on(&mut world, messages).await, expected);
 }

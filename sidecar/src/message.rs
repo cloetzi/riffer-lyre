@@ -101,16 +101,20 @@ fn content(message: OriginalSyncRoomMessageEvent) -> Reading {
         MessageType::Emote(emote) => (emote.body, None),
         MessageType::Image(image) => {
             let (media_type, size) = image.info.map(|info| (info.mimetype, info.size)).unwrap_or_default();
-            (caption(image.body, image.filename), Some((Kind::Photo, image.source, media_type, size)))
+            (caption(image.body, image.filename), Some((Kind::Photo, image.source, media_type, size, None)))
         }
         MessageType::Audio(audio) => {
-            let kind = if audio.voice.is_some() { Kind::Voice } else { Kind::File };
+            let (kind, name) = match audio.voice {
+                Some(_) => (Kind::Voice, None),
+                None => (Kind::File, Some(name(&audio.body, audio.filename.as_deref()))),
+            };
             let (media_type, size) = audio.info.map(|info| (info.mimetype, info.size)).unwrap_or_default();
-            (caption(audio.body, audio.filename), Some((kind, audio.source, media_type, size)))
+            (caption(audio.body, audio.filename), Some((kind, audio.source, media_type, size, name)))
         }
         MessageType::File(file) => {
             let (media_type, size) = file.info.map(|info| (info.mimetype, info.size)).unwrap_or_default();
-            (caption(file.body, file.filename), Some((Kind::File, file.source, media_type, size)))
+            let name = name(&file.body, file.filename.as_deref());
+            (caption(file.body, file.filename), Some((Kind::File, file.source, media_type, size, Some(name))))
         }
         MessageType::Notice(_) => return Reading::Nothing,
         MessageType::VerificationRequest(_) => {
@@ -120,7 +124,7 @@ fn content(message: OriginalSyncRoomMessageEvent) -> Reading {
     };
     let Ok(attachments) = attached
         .into_iter()
-        .map(|(kind, source, media_type, size)| attachment(kind, source, media_type, size))
+        .map(|(kind, source, media_type, size, filename)| attachment(kind, source, media_type, size, filename))
         .collect()
     else {
         return Reading::Untrusted;
@@ -140,6 +144,10 @@ fn caption(body: String, filename: Option<String>) -> String {
     if filename.is_some_and(|name| name != body) { body } else { String::new() }
 }
 
+fn name(body: &str, filename: Option<&str>) -> String {
+    filename.unwrap_or(body).to_owned()
+}
+
 struct Unprotected;
 
 fn attachment(
@@ -147,12 +155,14 @@ fn attachment(
     source: MediaSource,
     media_type: Option<String>,
     size: Option<UInt>,
+    filename: Option<String>,
 ) -> Result<Attachment, Unprotected> {
     let MediaSource::Encrypted(file) = source else { return Err(Unprotected) };
     Ok(Attachment {
         kind,
         media_type: media_type.unwrap_or_else(|| "application/octet-stream".into()),
         size: size.map_or(0, u64::from),
+        filename,
         reference: serde_json::to_string(&file).expect("a file is always valid JSON"),
     })
 }

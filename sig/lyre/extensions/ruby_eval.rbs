@@ -11,11 +11,9 @@ module Lyre::Extensions::RubyEval
 
   def self.load: (Lyre::Profile _profile, Hash[String, untyped] settings) -> [Lyre::Extensions::Loaded, Array[String]]
 
-  def self.call: (Lyre::Sandbox sandbox, String workspace) -> Riffer::Rig::Extension
+  def self.call: (Lyre::Sandbox sandbox, String workspace, Lyre::SentFiles files) -> Riffer::Rig::Extension
 
-  def self.workspace: (String conversation) -> String
-
-  def self.tool: (Lyre::Sandbox sandbox, String workspace) -> singleton(Riffer::Tool)
+  def self.tool: (Lyre::Sandbox sandbox, String workspace, Lyre::SentFiles files) -> singleton(Riffer::Tool)
 
   def self.response: (Lyre::Sandbox::Ran | Lyre::Sandbox::Failed | nil result) -> Riffer::Tools::Response
 

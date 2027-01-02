@@ -72,7 +72,11 @@ class Lyre::State::Eraser
       next false unless line[:type] == "message"
 
       message = line.fetch(:message)
-      SAID_BY.include?(message[:source]) && !message[:carried] && redaction.match?(words_of(message))
+      SAID_BY.include?(message[:source]) &&
+        !message[:carried] &&
+        words_of(message).any? { |words|
+          redaction.match?(words)
+        }
     end
   end
 
@@ -86,7 +90,10 @@ class Lyre::State::Eraser
 
   def noted?(redaction, file, text) = redaction.match?(text) || redaction.file(file) != file
 
-  def words_of(message) = message[:said] || Riffer::Messages::Base.from_hash(message).content
+  def words_of(message)
+    words = message[:said] || Riffer::Messages::Base.from_hash(message).content
+    [words, *message.fetch(:attachments, []).filter_map { |attachment| attachment[:filename] }]
+  end
 
   def changed_at(redaction)
     changes = @learned.changes.select do |change|

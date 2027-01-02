@@ -89,12 +89,13 @@ describe Lyre::Channel::Matrix do
 
     it "passes on the attachments of a message" do
       start
-      photo = {"kind" => "photo", "media_type" => "image/jpeg", "size" => 3, "reference" => "file"}
-      sidecar.report({**incoming(""), "attachments" => [photo]})
+      photo = {"kind" => "photo", "media_type" => "image/jpeg", "size" => 3, "filename" => nil, "reference" => "file"}
+      letter = {**photo, "kind" => "file", "filename" => "../my letter.pdf"}
+      sidecar.report({**incoming(""), "attachments" => [photo, letter]})
 
       assert_equal(
-        [Lyre::Attachment.new(kind: "photo", media_type: "image/jpeg", size: 3, reference: "file", sha256: nil)],
-        received.pop(timeout: 5).attachments
+        [["photo", "image/jpeg", 3, nil, "file", nil], ["file", "image/jpeg", 3, "my_letter.pdf", "file", nil]],
+        received.pop(timeout: 5).attachments.map { |sent| sent.to_h.values }
       )
     end
 

@@ -7,7 +7,7 @@ class Sandbox::Workspaces
 
   def initialize: (Sandbox::Folders folders, Sandbox::Evaluator evaluator) -> void
 
-  def run: (String workspace, String code, IO connection) { () -> void } -> answer?
+  def run: (String workspace, String code, IO connection, ?needs_folder: bool) { () -> void } -> answer?
 
   def store: (String workspace, String path, String bytes) -> answer?
 

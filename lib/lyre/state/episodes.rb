@@ -51,7 +51,11 @@ class Lyre::State::Episodes
 
   def entries = @carried || read
 
-  def media = @open ? Lyre::State::Transcript.photos_in(entries) : []
+  def media
+    @open ? Lyre::State::Transcript.attachments_in(entries).filter_map { |saved| saved.fetch(:sha256) } : []
+  end
+
+  def files = @open ? Lyre::State::Transcript.files_in(entries) : {}
 
   def unproven_photos
     saved = Lyre::State::Transcript.messages_in(entries)

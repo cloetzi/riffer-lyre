@@ -22,6 +22,7 @@ class Lyre::Conversation
     offers:,
     approvals:,
     photos:,
+    files:,
     clock:,
     on_turn: -> (_messages, _stop_reason, _seconds, _approvals) { }
   )
@@ -33,6 +34,7 @@ class Lyre::Conversation
     @saved_offers = offers
     @saved_approvals = approvals
     @photos = photos
+    @files = files
     @clock = clock
     @question = Lyre::OpenQuestion.new
     @offers = Lyre::Offers.new(offers, kinds, question)
@@ -342,6 +344,7 @@ class Lyre::Conversation
   def chat
     Lyre::Extensions::Chat.new(
       conversation: id,
+      files: @files,
       forgetting: @forgetting,
       note: -> (started) { note_for(started) },
       offers: @saved_offers,

@@ -15,6 +15,7 @@ class Lyre::Conversation
   @saved_approvals: Lyre::State::Approvals
   @offers: Lyre::Offers
   @photos: Lyre::Photos
+  @files: Lyre::SentFiles
   @unshown: Lyre::Prompt?
   @output: NotedOutput
   @clock: ^() -> Time
@@ -42,6 +43,7 @@ class Lyre::Conversation
     offers: Lyre::State::Offers,
     approvals: Lyre::State::Approvals,
     photos: Lyre::Photos,
+    files: Lyre::SentFiles,
     clock: ^() -> Time,
     ?on_turn: ^(
       Array[Riffer::Messages::Base] messages,

@@ -10,13 +10,19 @@ class Lyre::Attachments
     attr_reader attachment: Lyre::Attachment
     attr_reader line: String?
     attr_reader heard: String?
+    attr_reader place: String?
 
-    def self.new: (attachment: Lyre::Attachment, line: String?, heard: String?) -> instance
+    def self.new: (attachment: Lyre::Attachment, line: String?, heard: String?, place: String?) -> instance
+  end
+
+  class NotStored < StandardError
   end
 
   MAX_BYTES: Integer
   MOST: Integer
-  UNREAD: String
+  NO_SANDBOX: String
+  STORED: String
+  NOT_STORED: String
   NO_IMAGES: String
   NO_SPEECH: String
   OTHER_TYPE: String
@@ -29,13 +35,17 @@ class Lyre::Attachments
   @conversations: Lyre::State::Conversations
   @images: bool
   @speech: Lyre::Config::Speech?
+  @files: Lyre::SentFiles
+  @sandbox: Lyre::Sandbox?
   @fetch: ^(String reference, ^() -> bool stopped) -> String
 
   def initialize: (
     String conversation,
     Lyre::State::Conversations conversations,
     images: bool,
-    speech: Lyre::Config::Speech?
+    speech: Lyre::Config::Speech?,
+    files: Lyre::SentFiles,
+    sandbox: Lyre::Sandbox?
   ) { (String reference, ^() -> bool stopped) -> String } -> void
 
   def fetch: (Lyre::Prompt prompt, stopped: ^() -> bool) -> Fetched
@@ -47,6 +57,14 @@ class Lyre::Attachments
   def with_heard: (Lyre::Prompt prompt, Array[String] heard) -> Lyre::Prompt
 
   def take: (Lyre::Attachment attachment, ^() -> bool stopped) -> Taken
+
+  def with_places: (Lyre::Prompt prompt, Array[String] places) -> Lyre::Prompt
+
+  def take_file: (Lyre::Attachment attachment, Lyre::Sandbox sandbox, ^() -> bool stopped) -> Taken
+
+  def held: (Lyre::Attachment attachment) -> [String, nil]?
+
+  def taken: (Lyre::Attachment attachment, ?line: String?, ?place: String?) -> Taken
 
   def take_photo: (Lyre::Attachment attachment, ^() -> bool stopped) -> Taken
 

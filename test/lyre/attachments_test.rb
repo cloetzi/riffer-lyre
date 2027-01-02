@@ -4,6 +4,7 @@ require "test_helper"
 require "support/attachments"
 require "support/conversation_folder"
 require "support/owner_prompt"
+require "support/running_sandbox"
 require "support/speech_endpoint"
 
 describe Lyre::Attachments do
@@ -20,9 +21,9 @@ describe Lyre::Attachments do
 
   def digest(text) = Digest::SHA256.hexdigest(gif(text))
 
-  def fetch(*sent, images: true, speech: nil, said: "Look", &answer)
+  def fetch(*sent, images: true, speech: nil, sandbox: nil, said: "Look", &answer)
     answer ||= -> (reference, _stopped) { gif(reference) }
-    attachments = folder.attachments(images:, speech:) do |reference, stopped|
+    attachments = folder.attachments(images:, speech:, sandbox:) do |reference, stopped|
       fetched << reference
       answer.call(reference, stopped)
     end
@@ -42,11 +43,11 @@ describe Lyre::Attachments do
       )
     end
 
-    it "fetches no files, and says once that it can't read them" do
+    it "fetches no files without a sandbox, and says so once" do
       result = fetch(photo("a", kind: "file"), photo("b", kind: "file", sha256: "old"))
 
       assert_equal(
-        [[], [nil, nil], [Lyre::Attachments::UNREAD]],
+        [[], [nil, nil], [Lyre::Attachments::NO_SANDBOX]],
         [fetched, names(result), result.lines]
       )
     end
@@ -173,6 +174,73 @@ describe Lyre::Attachments do
       result = hear(voice("a")) { raise Lyre::Channel::AttachmentGone }
 
       assert_equal([[voice("a")], [Lyre::Attachments::GONE]], [result.prompt.attachments, result.lines])
+    end
+  end
+
+  describe "#fetch with a file" do
+    let(:sandbox) { RunningSandbox.new }
+    let(:client) { Lyre::Sandbox.new("127.0.0.1:#{sandbox.port}") }
+
+    after { sandbox.close }
+
+    def send_files(*sent, **, &) = fetch(*sent, sandbox: client, **, &)
+
+    def received
+      Dir[File.join(sandbox.workspaces, "*/received/*")].to_h { |path| [File.basename(path), File.binread(path)] }
+    end
+
+    it "goes on without one that is gone" do
+      result = send_files(Attachments.file) { raise Lyre::Channel::AttachmentGone }
+
+      assert_equal(
+        ["Look", [nil], [Lyre::Attachments::GONE]],
+        [result.prompt.text, names(result), result.lines]
+      )
+    end
+
+    it "fails when the sandbox doesn't take it" do
+      sandbox.stop_listening
+
+      assert_raises_with_message(
+        Lyre::Attachments::NotStored,
+        "I couldn't put your file into the sandbox. The sandbox can't be reached, or is busy."
+      ) { send_files(Attachments.file) }
+    end
+
+    it "puts it into the workspace, and tells only the model where it is" do
+      result = send_files(Attachments.file("a.csv", reference: "a"))
+
+      assert_equal(
+        [
+          "Look\n[It is in the workspace as \"received/a.csv\", 8 bytes.]",
+          "Look",
+          [Attachments.file("a.csv", reference: "a", sha256: digest("a"))],
+          [],
+          {"a.csv" => gif("a")}
+        ],
+        [result.prompt.text, result.prompt.said, result.prompt.attachments, result.lines, received]
+      )
+    end
+
+    it "gives two files with one name two names" do
+      send_files(*%w[a b].map { |reference| Attachments.file("a.csv", reference:) })
+
+      assert_equal({"a.csv" => gif("a"), "a-2.csv" => gif("b")}, received)
+    end
+
+    it "names a file without a name" do
+      send_files(Attachments.file(nil, reference: "a"))
+
+      assert_equal(["file"], received.keys)
+    end
+
+    it "fetches nothing again that it still has, and says once where it is" do
+      first = send_files(Attachments.file).prompt
+      again = folder
+        .attachments(sandbox: client)
+        .fetch(first, stopped: -> { false })
+
+      assert_equal([1, first], [fetched.size, again.prompt])
     end
   end
 

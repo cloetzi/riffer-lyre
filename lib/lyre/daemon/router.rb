@@ -144,7 +144,7 @@ class Lyre::Daemon::Router
     reply_to = message.reply_to
     piece = @journal.piece_of(reply_to, message.room) if reply_to
     attachments = message.attachments
-    content = Lyre::Placeholder.add(said, attachments.map(&:kind))
+    content = Lyre::Placeholder.add(said, attachments)
     text = piece ? "[In reply to: \"#{piece}\"]\n#{content}" : content
     Lyre::TimeStamp.owner_prompt(said, text:, sent_at: message.sent_at, ref: message.id, attachments:)
   end

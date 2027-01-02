@@ -251,6 +251,20 @@ describe Lyre::Config do
       )
     end
 
+    it "has no sandbox without an address, or without the tool that uses it" do
+      settings = {"model" => "mock/model", "sandbox" => {"address" => "sandbox:4000"}}
+      sandboxes = [
+        {"model" => "mock/model"},
+        {**settings, "extensions" => {"disabled" => ["ruby_eval"]}},
+        settings
+      ].map do |written|
+        profile.write_settings(written)
+        Lyre::Config.load(Lyre::Profile.new(profile.path), env: {}).sandbox
+      end
+
+      assert_equal([nil, nil, Lyre::Sandbox], [*sandboxes.first(2), sandboxes.last.class])
+    end
+
     it "refuses a time zone that the machine doesn't have" do
       profile.write_settings("model" => "mock/model", "timezone" => "Mars/Olympus")
 

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "digest"
 require "json"
 require "socket"
 
@@ -23,6 +24,10 @@ class Lyre::Sandbox
   BROKEN_OFF = "The connection to the sandbox broke off. The code may have run in part."
   NOT_UNDERSTOOD = "The sandbox gave an answer that Lyre doesn't understand. The code may have run."
 
+  NO_FOLDER = Failed.new(reason: "The sandbox lost the workspace, so the code didn't run. Try again.")
+  NOT_REACHED = "The sandbox can't be reached, or is busy."
+  NO_OWN_FILES = "The owner's files can't be put into the workspace, so the code didn't run. %s Try again later."
+
   def self.address?(text)
     match = ADDRESS.match(text)
     !match.nil? && PORTS.cover?(match[:port].to_i)
@@ -36,18 +41,42 @@ class Lyre::Sandbox
     @run_seconds = run_seconds
   end
 
-  def run(workspace, code, &)
+  def self.workspace(conversation) = Digest::SHA256.hexdigest(conversation)
+
+  def run(workspace, code, files, &)
+    request = {"request" => "run", "workspace" => workspace, "code" => code}
+    result = connected { |connection| ask(connection, {**request, "needs_folder" => files.any?}, &) }
+    return result unless result.equal?(NO_FOLDER)
+
+    problem = store_all(workspace, files, &)
+    return Failed.new(reason: format(NO_OWN_FILES, problem)) if problem
+
+    result = connected { |connection| ask(connection, {**request, "needs_folder" => false}, &) }
+    result.is_a?(Ran) ? result.with(new_folder: true) : result
+  end
+
+  def store(workspace, path, bytes, files, &)
+    answer = put(workspace, path, bytes, &)
+    return answer if answer.is_a?(String)
+
+    store_all(workspace, files, &) if answer["new_folder"]
+  end
+
+  private
+
+  def connected
     connection = connect
     return Failed.new(reason: UNREACHABLE) unless connection
 
     begin
-      ask(connection, workspace, code, &)
+      connection.timeout = @turn_seconds
+      yield(connection)
+    rescue SystemCallError, IOError
+      Failed.new(reason: BROKEN_OFF)
     ensure
       connection.close
     end
   end
-
-  private
 
   def connect
     Socket.tcp(@host, @port, connect_timeout: CONNECT_SECONDS, resolv_timeout: CONNECT_SECONDS)
@@ -55,16 +84,43 @@ class Lyre::Sandbox
     nil
   end
 
-  def ask(connection, workspace, code, &)
-    connection.puts(JSON.generate({"request" => "run", "workspace" => workspace, "code" => code}))
+  def store_all(workspace, files, &)
+    files.each do |path, bytes|
+      problem = put(workspace, path, bytes, &)
+      next unless problem.is_a?(String)
+
+      connected { |connection| write(connection, {"request" => "reset", "workspace" => workspace}) }
+      return problem
+    end
+
+    nil
+  end
+
+  def put(workspace, path, bytes, &)
+    request = {"request" => "put", "workspace" => workspace, "path" => path, "size" => bytes.bytesize}
+    answer = connected do |connection|
+      write(connection, request, bytes)
+      read_line(connection, "", @turn_seconds, BUSY, &).first
+    end
+
+    return NOT_REACHED unless answer.is_a?(Hash)
+    return answer if answer["event"] == "stored"
+
+    reason = answer["reason"]
+    answer["event"] == "refused" && text?(reason) ? reason : NOT_REACHED
+  end
+
+  def write(connection, request, bytes = "") = connection.write("#{JSON.generate(request)}\n", bytes)
+
+  def ask(connection, request, &)
+    write(connection, request)
     started, rest = read_line(connection, "", @turn_seconds, BUSY, &)
     return started if started.nil? || started.is_a?(Failed)
+    return NO_FOLDER if started["event"] == "no_folder"
     return refusal(started) unless started["event"] == "started"
 
     finished, = read_line(connection, rest, @run_seconds, SILENT, &)
     finished.is_a?(Hash) ? ran(finished) : finished
-  rescue SystemCallError, EOFError
-    Failed.new(reason: BROKEN_OFF)
   end
 
   def read_line(connection, read, seconds, too_late)

@@ -48,7 +48,7 @@ class Sandbox::Server
     workspace, code, path = request.values_at("workspace", "code", "path").map { |text| text if text.is_a?(String) }
     return refuse(connection) unless workspace&.match?(Sandbox::Folders::NAME)
     return write(connection, @workspaces.reset(workspace)) if kind == "reset"
-    return run(connection, workspace, code) if kind == "run" && code
+    return run(connection, workspace, code, needs_folder: request["needs_folder"] == true) if kind == "run" && code
     return refuse(connection) unless path
 
     case kind
@@ -62,8 +62,11 @@ class Sandbox::Server
     end
   end
 
-  def run(connection, workspace, code)
-    finished = @workspaces.run(workspace, code, connection) { write(connection, {"event" => "started"}) }
+  def run(connection, workspace, code, needs_folder:)
+    finished = @workspaces.run(workspace, code, connection, needs_folder:) do
+      write(connection, {"event" => "started"})
+    end
+
     write(connection, finished) if finished
   end
 

@@ -7,12 +7,14 @@ class Sandbox::Workspaces
     @turn = Mutex.new
   end
 
-  def run(workspace, code, connection)
+  def run(workspace, code, connection, needs_folder: false)
     take_turn do
       next if connection.wait_readable(0)
 
-      yield
       new_folder = !@folders.exist?(workspace)
+      next {"event" => "no_folder"} if new_folder && needs_folder
+
+      yield
       @folders.make(workspace) if new_folder
       new_values = !@evaluator.values?(workspace)
       result = @evaluator.run(workspace, @folders.path(workspace), code, connection)

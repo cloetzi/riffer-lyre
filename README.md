@@ -289,11 +289,21 @@ The endpoint has to accept Ogg with Opus, which Matrix sends, and AAC in an M4A 
 
 `address` is the host and the port of the sandbox. Without this setting, the model has no such tool. Lyre starts without the sandbox too: while it can't be reached, each call tells the model so.
 
-Each conversation has its own variables and files, which last from one call to the next. The variables are gone after half an hour without a call in any conversation. The files last until the sandbox restarts. The code of all conversations runs in one Ruby process, so code that crashes it costs every conversation its variables, but no files. The model is told when that happened.
+Each conversation has its own variables and files, which last from one call to the next. The variables are gone after half an hour without a call in any conversation. The files last until the sandbox restarts, except [those that you sent](#send-it-files). The code of all conversations runs in one Ruby process, so code that crashes it costs every conversation its variables, but no files. The model is told when that happened.
 
 Lyre doesn't ask you before it runs code, because the code reaches nothing but the sandbox. A call may take 30 seconds, and one runs at a time. "stop" ends it. Jobs run Ruby in the chat's workspace, but quiet jobs and `lyre ask` have no `ruby_eval`.
 
-To try it without a container, start the sandbox from a checkout. The code can then do everything that your user can, so give it only to a model that you would trust with that:
+#### Send it files
+
+With a sandbox, Lyre takes the files that you send in a chat app, such as a CSV, up to 20 MB each and ten attachments in one message. A file goes into the workspace of the conversation, in the folder `received/`, and the model gets its name and its size but not its content: it has to read the file with Ruby. So the content of a file reaches the model only as the result of a tool, and Lyre never learns from it as if you had said it. Without a sandbox, Lyre says that it can't take files and answers only your words.
+
+Letters and digits of the name stay, and other characters become `_`. A second file with the same name gets a number, such as `orders-2.csv`. When the sandbox can't be reached, Lyre says so, and "retry" sends the file there again. When the sandbox lost its files, Lyre puts yours back before the next code runs.
+
+Lyre keeps your files in the state folder while the episode is open. The name of a file stays in the saved chat, where asking Lyre to forget finds it like any other words.
+
+#### Try it without a container
+
+Start the sandbox from a checkout. The code can then do everything that your user can, so give it only to a model that you would trust with that:
 
 ```sh
 mkdir -p /tmp/sandbox/work /tmp/sandbox/tmp
@@ -595,7 +605,7 @@ When that folder is lost, run `lyre login` again. It finds that the account has 
 - It stays only in encrypted rooms where everyone is in `allowed`. It leaves every other room and says why, because others could read the answers.
 - It reads a message only when it came from a device that its verified owner has signed. It ignores everything else, and says so once in the room. If you wrote such a message yourself, verify that device in your app.
 - It shows that it is typing while it works on an answer, and splits a long answer into several messages.
-- It reads text. When you reply to a message, the model also gets the start of that message, if it is one of the last few hundred. It takes photos [when the model sees them](#let-the-model-see-photos) and voice messages [with a model for speech](#turn-speech-into-text), up to 20 MB each. To files, stickers, videos and locations it answers that it can't read them. It ignores edits and reactions.
+- It reads text. When you reply to a message, the model also gets the start of that message, if it is one of the last few hundred. It takes photos [when the model sees them](#let-the-model-see-photos) and voice messages [with a model for speech](#turn-speech-into-text), up to 20 MB each. It takes files [when it has a sandbox](#send-it-files), up to 20 MB each too. To stickers, videos and locations it answers that it can't read them. It ignores edits and reactions.
 
 ## Run as a daemon
 

@@ -154,10 +154,12 @@ class Lyre::Channel::Matrix
   end
 
   def read_attachment(attachment)
+    filename = attachment.fetch("filename")
     Lyre::Attachment.new(
       kind: attachment.fetch("kind"),
       media_type: attachment.fetch("media_type"),
       size: attachment.fetch("size"),
+      filename: (Lyre::FileName.safe(filename) if filename),
       reference: attachment.fetch("reference"),
       sha256: nil
     )

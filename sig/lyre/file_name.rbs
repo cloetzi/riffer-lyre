@@ -1,0 +1,18 @@
+module Lyre::FileName
+  extend ::Lyre::FileName
+end
+
+module Lyre::FileName
+  LONGEST: Integer
+  LONGEST_ENDING: Integer
+  UNNAMED: String
+  UNSAFE: Regexp
+
+  def safe: (String name) -> String
+
+  def numbered: (String name, Integer number) -> String
+
+  private
+
+  def parts: (String name) -> [String, String]
+end

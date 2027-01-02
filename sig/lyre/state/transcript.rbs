@@ -17,6 +17,10 @@ module Lyre::State::Transcript
 
   def left_out: (Array[Lyre::State::Entries::entry] entries) -> Array[String]
 
+  def attachments_in: (Array[Lyre::State::Entries::entry] entries) -> Array[Lyre::Attachment::saved]
+
+  def files_in: (Array[Lyre::State::Entries::entry] entries) -> Hash[String, String?]
+
   def photos_in: (Array[Lyre::State::Entries::entry] entries) -> Array[String]
 
   def snapshot: (String? id, Array[Lyre::State::Entries::entry] entries) -> Hash[Symbol, untyped]
@@ -30,6 +34,8 @@ module Lyre::State::Transcript
   def without_photos: (Riffer::Rig::Stores::MessageEntry entry, Array[String] names) -> Riffer::Rig::Stores::MessageEntry
 
   def origin_of: (Riffer::Messages::Base message, Lyre::Prompt prompt) -> Hash[Symbol, untyped]
+
+  def saved_attachment: (Lyre::Attachment sent) -> Hash[Symbol, untyped]
 
   def origin_of_prompt: (Lyre::Prompt prompt) -> Hash[Symbol, untyped]
 end
